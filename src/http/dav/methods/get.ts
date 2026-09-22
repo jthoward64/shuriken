@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
+import { toHttpDate } from "#src/data/http-date.ts";
 import { encodeICalendar } from "#src/data/icalendar/codec.ts";
 import { redactDocumentToBusyOnly } from "#src/data/icalendar/visibility.ts";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
@@ -33,35 +33,6 @@ const ETAG_QUOTES = /^"|"$/gu;
 // ---------------------------------------------------------------------------
 // GET/HEAD handler — RFC 4918 §9.4
 // ---------------------------------------------------------------------------
-
-// RFC 1123 date formatter (required by Last-Modified header)
-const RFC1123_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const RFC1123_MONTHS = [
-	"Jan",
-	"Feb",
-	"Mar",
-	"Apr",
-	"May",
-	"Jun",
-	"Jul",
-	"Aug",
-	"Sep",
-	"Oct",
-	"Nov",
-	"Dec",
-] as const;
-
-const toRfc1123 = (instant: Temporal.Instant): string => {
-	const zdt = instant.toZonedDateTimeISO("UTC");
-	const daysInWeek = 7;
-	const day = RFC1123_DAYS[zdt.dayOfWeek % daysInWeek];
-	const month = RFC1123_MONTHS[zdt.month - 1];
-	const dd = String(zdt.day).padStart(2, "0");
-	const hh = String(zdt.hour).padStart(2, "0");
-	const mm = String(zdt.minute).padStart(2, "0");
-	const ss = String(zdt.second).padStart(2, "0");
-	return `${day}, ${dd} ${month} ${zdt.year} ${hh}:${mm}:${ss} GMT`;
-};
 
 /** Strips the W/ prefix and quotes so ETags compare weakly (RFC 7232 §2.3.2) */
 const normalizeEtag = (tag: string): string =>
@@ -105,7 +76,7 @@ const buildHeaders = (
 				? `${instance.contentType}; charset=utf-8; version=3.0`
 				: `${instance.contentType}; charset=utf-8`,
 		ETag: instance.etag,
-		"Last-Modified": toRfc1123(instance.lastModified),
+		"Last-Modified": toHttpDate(instance.lastModified),
 		"Content-Length": String(byteLength),
 		// DAV clients revalidate explicitly via If-None-Match/PROPFIND rather
 		// than relying on opportunistic caching, and resources are

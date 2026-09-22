@@ -47,3 +47,4 @@ standout features:
 - public share links
 - web ui uses modern web features in order to reduce the amount of js/css that needs to be loaded, and to make it interactive even with javascript disabled
 - all data stored in postgres, no filesystem storage or weird hacks
+- experimental support for webdav push

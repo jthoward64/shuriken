@@ -39,6 +39,7 @@ import type { GroupService } from "#src/services/group/index.ts";
 import type { InstanceService } from "#src/services/instance/index.ts";
 import type { PrincipalRepository } from "#src/services/principal/index.ts";
 import type { PrincipalService } from "#src/services/principal/service.ts";
+import type { PushService } from "#src/services/push/service.ts";
 import type { CalTimezoneRepository } from "#src/services/timezone/index.ts";
 import { collectionResponses } from "./propfind/collection.ts";
 import type { PropfindContext } from "./propfind/context.ts";
@@ -146,6 +147,7 @@ export const propfindHandler = (
 	| GroupService
 	| ComponentRepository
 	| ExternalCalendarRepository
+	| PushService
 > =>
 	Effect.gen(function* () {
 		const depth = yield* parseDepth(req);

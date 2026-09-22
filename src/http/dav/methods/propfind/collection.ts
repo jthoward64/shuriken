@@ -50,6 +50,7 @@ import {
 	documentFor,
 	entityTypeForDataClark,
 } from "./parse.ts";
+import { addPushProps } from "./push-props.ts";
 
 type CollectionPath = Extract<ResolvedDavPath, { kind: "collection" }>;
 
@@ -261,6 +262,18 @@ export const collectionResponses = Effect.fn("dav.propfind.collection")(
 		} else if (collRow.collectionType === "addressbook") {
 			collProps[CARD_SUPPORTED_COLLATION_SET] = CARD_SUPPORTED_COLLATIONS;
 		}
+
+		// Draft section 5: calendars and address books support both triggers,
+		// scheduling collections content updates only
+		yield* addPushProps(
+			collProps,
+			{
+				kind: "collection",
+				id: path.collectionId,
+				collectionType: collRow.collectionType,
+			},
+			ctx.request,
+		);
 
 		// DAV:acl — RFC 3744 §5.5: only when the caller holds read-acl.
 		if (

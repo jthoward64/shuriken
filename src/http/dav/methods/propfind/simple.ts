@@ -36,6 +36,7 @@ import {
 	RESOURCETYPE,
 } from "./ns.ts";
 import { dataClarkForNamespace, loadInstanceData } from "./parse.ts";
+import { addPushProps } from "./push-props.ts";
 
 /**
  * RFC 6764 §6.1 / RFC 5397 §3: the root resource exposes
@@ -127,26 +128,31 @@ export const collectionHomeResponses = Effect.fn("dav.propfind.home")(
 			path.principalId,
 			"principal",
 		);
+		const homeProps: Record<ClarkName, unknown> = {
+			// An ordinary WebDAV collection, NOT a calendar/addressbook —
+			// those resourcetypes belong on the members beneath it.
+			[RESOURCETYPE]: { [cn(DAV_NS, "collection")]: "" },
+			[DISPLAYNAME]: COLLECTION_HOME_DISPLAYNAME[path.namespace],
+			[DAV_OWNER]: {
+				[cn(DAV_NS, "href")]:
+					`${ctx.origin}/dav/principals/${path.principalId}/`,
+			},
+			[CURRENT_USER_PRINCIPAL]: {
+				[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
+			},
+			[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(homePrivileges),
+		};
+		// Draft section 5: a home-set supports content updates, so a client can
+		// learn about a calendar being added or removed
+		yield* addPushProps(
+			homeProps,
+			{ kind: "home", id: path.principalId, namespace: path.namespace },
+			ctx.request,
+		);
 		const responses: Array<DavResponse> = [
 			{
 				href: `${ctx.origin}/dav/principals/${path.principalSeg}/${path.namespace}/`,
-				propstats: splitPropstats(
-					{
-						// An ordinary WebDAV collection, NOT a calendar/addressbook —
-						// those resourcetypes belong on the members beneath it.
-						[RESOURCETYPE]: { [cn(DAV_NS, "collection")]: "" },
-						[DISPLAYNAME]: COLLECTION_HOME_DISPLAYNAME[path.namespace],
-						[DAV_OWNER]: {
-							[cn(DAV_NS, "href")]:
-								`${ctx.origin}/dav/principals/${path.principalId}/`,
-						},
-						[CURRENT_USER_PRINCIPAL]: {
-							[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
-						},
-						[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(homePrivileges),
-					},
-					ctx.request,
-				),
+				propstats: splitPropstats(homeProps, ctx.request),
 			},
 		];
 		if (ctx.depth === 0) {

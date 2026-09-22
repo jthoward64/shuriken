@@ -6,26 +6,14 @@
 // same code runs under Deno, Node, and Bun.
 // ---------------------------------------------------------------------------
 
+import { randomBase64Url } from "#src/data/base64url.ts";
+
 const SESSION_TOKEN_BYTES = 32;
 const HEX_RADIX = 16;
 const HEX_BYTE_WIDTH = 2;
 
-const toBase64Url = (bytes: Uint8Array): string => {
-	let binary = "";
-	for (const b of bytes) {
-		binary += String.fromCharCode(b);
-	}
-	return btoa(binary)
-		.replace(/\+/gu, "-")
-		.replace(/\//gu, "_")
-		.replace(/[=]/gu, "");
-};
-
-export const generateSessionToken = (): string => {
-	const bytes = new Uint8Array(SESSION_TOKEN_BYTES);
-	crypto.getRandomValues(bytes);
-	return toBase64Url(bytes);
-};
+export const generateSessionToken = (): string =>
+	randomBase64Url(SESSION_TOKEN_BYTES);
 
 /** Hex-encoded SHA-256 of `value` (for the session token-hash lookup key). */
 export const sha256Hex = async (value: string): Promise<string> => {

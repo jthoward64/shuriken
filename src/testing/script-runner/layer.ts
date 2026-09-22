@@ -33,6 +33,7 @@ import { MailerServiceLive } from "#src/services/mailer/service.live.ts";
 import { OidcServiceLive } from "#src/services/oidc/service.live.ts";
 import { PrincipalDomainLayer } from "#src/services/principal/index.ts";
 import { ProvisioningDomainLayer } from "#src/services/provisioning/index.ts";
+import { PushDomainLayer } from "#src/services/push/index.ts";
 import { SchedulingDomainLayer } from "#src/services/scheduling/index.ts";
 import { OidcLoginRepositoryLive } from "#src/services/session/oidc-login-repository.live.ts";
 import { SessionRepositoryLive } from "#src/services/session/repository.live.ts";
@@ -123,6 +124,7 @@ export const makeScriptRunnerLayer = (overrides?: Partial<AppConfigType>) => {
 		withTestInfra(CardIndexRepositoryLive),
 		withTestInfra(UserEmailCredentialRepositoryLive),
 		withTestInfra(ExternalCalendarRepositoryLive),
+		PushDomainLayer.pipe(Layer.provide(testInfraLayer)),
 		withTestInfra(ShareLinkRepositoryLive),
 		withTestInfra(SessionRepositoryLive),
 		sessionServiceLayer,

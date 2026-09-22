@@ -22,7 +22,11 @@ import { relations } from "./drizzle/relations.ts";
 // ---------------------------------------------------------------------------
 
 // PgClient (postgres.js pool) built from the configured, Redacted database URL.
-const PgClientLive = Layer.unwrap(
+// Exported as well as consumed here: the WebDAV-Push listener needs PgClient
+// itself for `listen`, which Drizzle does not surface. `acquireForStream`
+// defaults to giving LISTEN its own connection, so it never occupies a pool
+// slot that queries need.
+export const PgClientLive = Layer.unwrap(
 	Effect.gen(function* () {
 		const {
 			database: { url },
@@ -40,10 +44,13 @@ export class DatabaseClient extends Context.Service<DatabaseClient>()(
 	},
 ) {}
 
+// Deliberately NOT pre-provided with PgClientLive: the WebDAV-Push listener
+// needs the same PgClient for LISTEN, and composing both against one instance
+// in src/layers.ts keeps them on a single connection pool.
 export const DatabaseClientLive = Layer.effect(
 	DatabaseClient,
 	DatabaseClient.make,
-).pipe(Layer.provide(PgClientLive));
+);
 
 // The concrete Drizzle DB type, derived from the service's resolved shape so it
 // always matches what `yield* DatabaseClient` produces (avoids drift between a

@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import { Temporal } from "temporal-polyfill";
+import { toHttpDate } from "#src/data/http-date.ts";
 import { type ClarkName, cn } from "#src/data/ir.ts";
 import { readDeadProperties } from "#src/http/dav/methods/dead-properties.ts";
 import type { Propstat } from "#src/http/dav/xml/multistatus.ts";
@@ -19,37 +20,9 @@ const HEX_RADIX = 16;
 // range fromEpochMilliseconds rejects the value.
 const MAX_INSTANT_EPOCH_MS = 8_640_000_000_000_000;
 
-// ---------------------------------------------------------------------------
-// RFC 1123 date formatter  (required by DAV:getlastmodified)
-// ---------------------------------------------------------------------------
-
-const RFC1123_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const RFC1123_MONTHS = [
-	"Jan",
-	"Feb",
-	"Mar",
-	"Apr",
-	"May",
-	"Jun",
-	"Jul",
-	"Aug",
-	"Sep",
-	"Oct",
-	"Nov",
-	"Dec",
-] as const;
-
-export const toRfc1123 = (instant: Temporal.Instant): string => {
-	const zdt = instant.toZonedDateTimeISO("UTC");
-	const daysInWeek = 7;
-	const day = RFC1123_DAYS[zdt.dayOfWeek % daysInWeek];
-	const month = RFC1123_MONTHS[zdt.month - 1];
-	const dd = String(zdt.day).padStart(2, "0");
-	const hh = String(zdt.hour).padStart(2, "0");
-	const mm = String(zdt.minute).padStart(2, "0");
-	const ss = String(zdt.second).padStart(2, "0");
-	return `${day}, ${dd} ${month} ${zdt.year} ${hh}:${mm}:${ss} GMT`;
-};
+// IMF-fixdate formatter, required by DAV:getlastmodified. Re-exported under
+// its historical name so the DAV call sites keep one import path.
+export const toRfc1123 = toHttpDate;
 
 // ---------------------------------------------------------------------------
 // Namespace constants

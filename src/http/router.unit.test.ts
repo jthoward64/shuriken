@@ -40,6 +40,7 @@ import { InstanceService } from "#src/services/instance/index.ts";
 import { OidcService } from "#src/services/oidc/service.ts";
 import { PrincipalService } from "#src/services/principal/service.ts";
 import { ProvisioningService } from "#src/services/provisioning/service.ts";
+import { PushRepository } from "#src/services/push/repository.ts";
 import { DEFAULT_ROLE } from "#src/services/role/policy.ts";
 import { SchedulingService } from "#src/services/scheduling/service.ts";
 import { OidcLoginRepository } from "#src/services/session/oidc-login-repository.ts";
@@ -53,6 +54,7 @@ import { TrashService } from "#src/services/trash/service.ts";
 import { UserRepository, UserService } from "#src/services/user/index.ts";
 import type { UserWithPrincipal } from "#src/services/user/repository.ts";
 import { asDouble } from "#src/testing/doubles.ts";
+import { TestPushServiceLayer } from "#src/testing/env/push.ts";
 import { handleRequest } from "./router.ts";
 
 // ---------------------------------------------------------------------------
@@ -394,6 +396,24 @@ const stubLayers = Layer.mergeAll(
 	Layer.succeed(SubscriptionService, {
 		subscribe: die,
 		unsubscribe: die,
+	}),
+	TestPushServiceLayer,
+	Layer.succeed(PushRepository, {
+		findSubscriptionById: die,
+		upsertSubscription: die,
+		deleteSubscription: die,
+		filterOwnedSubscriptions: die,
+		deleteSubscriptions: die,
+		listSubscriptionsForResource: die,
+		listActiveSubscriptions: die,
+		recordDeliverySuccess: die,
+		recordDeliveryFailure: die,
+		deleteExpired: die,
+		deleteStaleFailing: die,
+		claimOutbox: die,
+		findServerKey: die(),
+		ensureServerKey: die,
+		rotateVapidKey: die,
 	}),
 	Layer.succeed(AclRepoTag, {
 		getAces: die,

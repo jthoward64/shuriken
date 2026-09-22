@@ -93,6 +93,24 @@ export const testAppConfig: AppConfigType = {
 		hstsEnabled: true,
 		permissionsPolicyEnabled: true,
 	},
+	push: {
+		// Enabled so the DAV edge advertises and accepts push in tests; the
+		// delivery worker is a separate layer that tests opt into.
+		enabled: true,
+		vapidPublicKey: "",
+		vapidPrivateKey: Redacted.make(""),
+		vapidSubject: Option.none(),
+		debounceMs: 10,
+		drainBatchSize: 200,
+		deliveryConcurrency: 4,
+		deliveryTimeoutMs: 2000,
+		defaultExpiryDays: 14,
+		maxExpiryDays: 30,
+		invalidRetentionDays: 3,
+		sweepIntervalS: 60,
+		maxRedirects: 3,
+		allowedPrivateHosts: [],
+	},
 	nodeEnv: "test",
 };
 

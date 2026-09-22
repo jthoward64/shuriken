@@ -27,6 +27,7 @@ import type { InstanceRepository } from "#src/services/instance/repository.ts";
 import type { InstanceService } from "#src/services/instance/service.ts";
 import type { PrincipalRepository } from "#src/services/principal/repository.ts";
 import type { PrincipalService } from "#src/services/principal/service.ts";
+import type { PushService } from "#src/services/push/service.ts";
 import type { SchedulingService } from "#src/services/scheduling/service.ts";
 import type {
 	CalTimezoneRepository,
@@ -88,6 +89,7 @@ export interface TestEnvBuilder {
 		| CalIndexRepository
 		| IanaTimezoneService
 		| SchedulingService
+		| PushService
 		| DatabaseClient
 	>;
 	/** Direct store access for advanced assertions. Prefer reading via services. */

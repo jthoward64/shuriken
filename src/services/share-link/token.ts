@@ -6,17 +6,9 @@
 // in Bun, Node, and Deno.
 // ---------------------------------------------------------------------------
 
+import { randomBase64Url } from "#src/data/base64url.ts";
+
 const SHARE_TOKEN_BYTES = 24;
 
-export const generateShareToken = (): string => {
-	const bytes = new Uint8Array(SHARE_TOKEN_BYTES);
-	crypto.getRandomValues(bytes);
-	let binary = "";
-	for (const b of bytes) {
-		binary += String.fromCharCode(b);
-	}
-	return btoa(binary)
-		.replace(/\+/gu, "-")
-		.replace(/\//gu, "_")
-		.replace(/[=]/gu, "");
-};
+export const generateShareToken = (): string =>
+	randomBase64Url(SHARE_TOKEN_BYTES);

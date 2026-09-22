@@ -172,11 +172,22 @@ export type CardDavPrecondition =
 	| "CARDDAV:no-uid-conflict" // 409
 	| "CARDDAV:max-resource-size"; // 413
 
+/**
+ * draft-bitfire-webdav-push-00 section 3.1.3. The `PUSH:` prefix is this
+ * codebase's shorthand for the draft's namespace, mirroring how `CALDAV:` and
+ * `CARDDAV:` stand in for theirs; the router expands it when serializing.
+ */
+export type PushPrecondition =
+	| "PUSH:invalid-subscription" // 403
+	| "PUSH:push-not-available" // 403
+	| "PUSH:no-supported-trigger"; // 403
+
 export type DavPrecondition =
 	| WebDavPrecondition
 	| AclPrecondition
 	| CalDavPrecondition
-	| CardDavPrecondition;
+	| CardDavPrecondition
+	| PushPrecondition;
 
 // Compile-time check: every DavPrecondition must follow "NS:local-name" format.
 // If a precondition string is added that doesn't match, this type assignment fails.
@@ -184,6 +195,7 @@ type _AssertPreconditionHasNamespace = DavPrecondition extends
 	| `DAV:${string}`
 	| `CALDAV:${string}`
 	| `CARDDAV:${string}`
+	| `PUSH:${string}`
 	? true
 	: never;
 const _assertPreconditionHasNamespace: _AssertPreconditionHasNamespace = true;

@@ -1,4 +1,5 @@
 import { Effect, Layer, Option, Redacted } from "effect";
+import { randomBase64Url } from "#src/data/base64url.ts";
 import {
 	CryptoService,
 	type CryptoServiceShape,
@@ -19,23 +20,6 @@ import {
 
 const USERNAME_BYTES = 9; // 12 base64url chars
 const SECRET_BYTES = 24; // 32 base64url chars
-
-const toBase64Url = (bytes: Uint8Array): string => {
-	let binary = "";
-	for (const b of bytes) {
-		binary += String.fromCharCode(b);
-	}
-	return btoa(binary)
-		.replace(/\+/gu, "-")
-		.replace(/\//gu, "_")
-		.replace(/[=]/gu, "");
-};
-
-const randomBase64Url = (byteLength: number): string => {
-	const bytes = new Uint8Array(byteLength);
-	crypto.getRandomValues(bytes);
-	return toBase64Url(bytes);
-};
 
 /** Mints a username/secret pair, stores only the secret's hash */
 const generateAppPassword = Effect.fn("AppPasswordService.generate")(function* (

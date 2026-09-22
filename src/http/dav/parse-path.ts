@@ -6,6 +6,7 @@ import {
 	InstanceId,
 	isUuid,
 	PrincipalId,
+	PushSubscriptionId,
 	UserId,
 	type UuidString,
 } from "#src/domain/ids.ts";
@@ -22,6 +23,9 @@ import { PrincipalRepository } from "#src/services/principal/index.ts";
 import { UserRepository } from "#src/services/user/index.ts";
 
 const TRAILING_SLASH = /\/$/u;
+
+/** "push-subscriptions" plus the registration id, and nothing else */
+const PUSH_SUBSCRIPTION_SEGMENTS = 2;
 
 // ---------------------------------------------------------------------------
 // DAV path resolution — slug/UUID segments to branded ids
@@ -186,6 +190,25 @@ const parseGroupMember = Effect.fn("dav.parsePath.groupMember")(function* (
  *   of whether the segment looked like a UUID, so PUT/MKCOL to a UUID-style URL
  *   is handled correctly.
  */
+/**
+ * /dav/push-subscriptions/:id — a WebDAV-Push registration URL. The id is
+ * always the subscription's UUID, because the server minted the URL itself and
+ * handed it back in `Location`; there is no slug form to resolve, and nothing
+ * below or beside it to address.
+ */
+const parsePushSubscriptionPath = (
+	segments: ReadonlyArray<string>,
+	path: string,
+): Effect.Effect<ResolvedDavPath, DavError> => {
+	const idSeg = decodeURIComponent(segments[1] ?? "");
+	return segments.length === PUSH_SUBSCRIPTION_SEGMENTS && isUuid(idSeg)
+		? Effect.succeed({
+				kind: "pushSubscription",
+				subscriptionId: PushSubscriptionId(idSeg),
+			} satisfies ResolvedDavPath)
+		: Effect.fail(notFound(`Not a push registration URL: ${path}`));
+};
+
 export const parseDavPath = (
 	url: URL,
 ): Effect.Effect<
@@ -219,6 +242,10 @@ export const parseDavPath = (
 	// /dav/ or /dav — root DAV collection
 	if (segments.length === 0) {
 		return Effect.succeed({ kind: "root" } satisfies ResolvedDavPath);
+	}
+
+	if (segments[0] === "push-subscriptions") {
+		return parsePushSubscriptionPath(segments, path);
 	}
 
 	// /dav/users/ tree

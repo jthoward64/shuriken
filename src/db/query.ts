@@ -47,3 +47,28 @@ export const runDbQuery = <A>(
 			}),
 		);
 	});
+
+// ---------------------------------------------------------------------------
+// runDbRaw — the escape hatch for statements drizzle models as raw SQL rather
+// than a query builder (`db.execute`), which therefore carry no `.toSQL()` for
+// runDbQuery to read. Used for session settings and advisory locks, where
+// there is no builder to express the statement.
+//
+// The span/log label is supplied by the caller in place of the captured SQL.
+// ---------------------------------------------------------------------------
+
+export const runDbRaw = <A>(
+	label: string,
+	f: (db: DbClient) => Effect.Effect<A, unknown, never>,
+): Effect.Effect<A, DatabaseError, DatabaseClient> =>
+	Effect.gen(function* () {
+		const db = yield* DatabaseClient;
+		const activeDb = yield* getActiveDb(db);
+		return yield* Effect.logDebug("db.raw", { label }).pipe(
+			Effect.andThen(f(activeDb)),
+			Effect.mapError((e) => new DatabaseError({ cause: e })),
+			Effect.withSpan(`db.raw.${label}`, {
+				attributes: { "db.system": "postgresql" },
+			}),
+		);
+	});

@@ -48,6 +48,15 @@ Reference index for all RFCs relevant to this CalDAV/CardDAV server implementati
 | [RFC 2739](rfc2739.txt) | Calendar Attributes for vCard and LDAP | January 2000 | Defines vCard properties (FBURL, CALADRURI, CALURI) and LDAP schema extensions for storing calendar and free/busy URIs in contact records. |
 | [RFC 9554](rfc9554.txt) | vCard Format Extensions for JSContact | May 2024 | Adds new vCard properties and extends existing ones to align vCard with the JSContact format. Updates RFC 6350. |
 
+## Push
+
+| RFC | Title | Date | Notes |
+|-----|-------|------|-------|
+| [draft-bitfire-webdav-push-00](draft-bitfire-webdav-push-00.txt) | Push for WebDAV (WebDAV-Push) | May 2026 | Notifies WebDAV clients when a resource's contents or properties change, instead of polling. Defines the `transports`/`topic`/`supported-triggers` properties, `push-register` POST, and the `Push-Dont-Notify` header. Web Push is the only defined transport. **Primary push reference.** Independent submission, Experimental, not an IETF consensus document. |
+| [RFC 8030](rfc8030.txt) | Generic Event Delivery Using HTTP Push (Web Push) | December 2016 | Defines the push service protocol: push resources, message delivery by POST, and the `TTL`, `Topic`, and `Urgency` headers. |
+| [RFC 8291](rfc8291.txt) | Message Encryption for Web Push | November 2017 | End-to-end `aes128gcm` encryption of push payloads via ECDH on P-256 plus HKDF with a shared auth secret. Section 5 carries a full worked test vector. |
+| [RFC 8292](rfc8292.txt) | Voluntary Application Server Identification (VAPID) for Web Push | November 2017 | Lets an application server identify itself to a push service with a signed ES256 JWT, binding subscriptions to one server. |
+
 ## Collation and String Comparison
 
 | RFC | Title | Date | Notes |
@@ -86,4 +95,11 @@ RFC 6764  (service discovery for CalDAV + CardDAV)
 
 RFC 4790  (collation registry)
   └── RFC 5051  (i;unicode-casemap collation)
+
+draft-bitfire-webdav-push  (WebDAV-Push)
+  ├── RFC 4918  (WebDAV core)
+  ├── RFC 6578  (collection sync — supplies the sync-token in a push message)
+  └── RFC 8030  (Web Push transport)
+        ├── RFC 8291  (message encryption)
+        └── RFC 8292  (VAPID)
 ```

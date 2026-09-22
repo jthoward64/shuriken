@@ -86,10 +86,11 @@ const openClonedInstance = Effect.fn("pglite.openClonedInstance")(function* () {
 //
 // effect-postgres requires a `@effect/sql-pg` PgClient; we satisfy that tag
 // with a PGlite-backed client from `@effect/sql-pglite` (effect-postgres only
-// uses the shared SqlClient surface — `unsafe` / `withTransaction`).
+// uses the shared SqlClient surface — `unsafe` / `withTransaction`). That tag
+// is also an output of this layer, since the push listener needs `listen`.
 // ---------------------------------------------------------------------------
 export const makePgliteDatabaseLayer = (): Layer.Layer<
-	DatabaseClient,
+	DatabaseClient | PgClient.PgClient,
 	Error
 > => {
 	// Layer<PgliteClient | SqlClient> over a freshly cloned, migrated instance.
@@ -118,7 +119,10 @@ export const makePgliteDatabaseLayer = (): Layer.Layer<
 		pgliteClientLayer,
 	);
 
+	// provideMerge rather than provide: the WebDAV-Push listener resolves
+	// PgClient for LISTEN, and PGlite implements LISTEN/NOTIFY, so exposing the
+	// same client lets the delivery fibers run for real in tests.
 	return Layer.effect(DatabaseClient, makeWithDefaults({ relations })).pipe(
-		Layer.provide(pgClientLayer),
-	) as Layer.Layer<DatabaseClient, Error>;
+		Layer.provideMerge(pgClientLayer),
+	) as Layer.Layer<DatabaseClient | PgClient.PgClient, Error>;
 };

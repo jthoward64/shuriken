@@ -33,6 +33,7 @@ import {
 	InstanceService,
 } from "#src/services/instance/index.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
+import { PushService } from "#src/services/push/service.ts";
 import { SchedulingService } from "#src/services/scheduling/index.ts";
 import { deleteCollection, deleteInstance } from "./copy-move.ts";
 
@@ -41,6 +42,28 @@ import { deleteCollection, deleteInstance } from "./copy-move.ts";
 // ---------------------------------------------------------------------------
 
 /** Handles DELETE for CalDAV/CardDAV instances and collections. */
+/**
+ * Draft section 3.3: DELETE on a registration URL unsubscribes, answering 204
+ * when the registration existed and 404 when it did not. Ownership is part of
+ * the lookup, so another user's registration URL is simply absent rather than
+ * forbidden (section 7.1).
+ */
+const deletePushRegistration = Effect.fn("dav.delete.pushRegistration")(
+	function* (
+		path: Extract<ResolvedDavPath, { kind: "pushSubscription" }>,
+		actingPrincipalId: PrincipalId,
+	) {
+		const push = yield* PushService;
+		const removed = yield* push.unregister(
+			path.subscriptionId,
+			actingPrincipalId,
+		);
+		return removed
+			? new Response(null, { status: HTTP_NO_CONTENT })
+			: yield* notFound("No such push registration");
+	},
+);
+
 export const deleteHandler = (
 	path: ResolvedDavPath,
 	ctx: HttpRequestContext,
@@ -57,6 +80,7 @@ export const deleteHandler = (
 	| BirthdayService
 	| ExternalCalendarRepository
 	| SchedulingService
+	| PushService
 	| DatabaseClient
 > =>
 	Effect.gen(function* () {
@@ -66,6 +90,10 @@ export const deleteHandler = (
 			return yield* unauthorized();
 		}
 		const principal = ctx.auth.principal;
+
+		if (path.kind === "pushSubscription") {
+			return yield* deletePushRegistration(path, principal.principalId);
+		}
 
 		// new-instance/new-collection → resource does not exist (404).
 		// Principal/root/well-known kinds do not support DELETE → 405.

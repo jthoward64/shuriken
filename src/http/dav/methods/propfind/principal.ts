@@ -47,6 +47,7 @@ import {
 	SCHEDULE_OUTBOX_URL,
 	TIMEZONE_SERVICE_SET,
 } from "./ns.ts";
+import { addPushProps } from "./push-props.ts";
 
 type PrincipalPath = Extract<ResolvedDavPath, { kind: "principal" }>;
 
@@ -198,6 +199,14 @@ export const principalResponses = Effect.fn("dav.propfind.principal")(
 					? "GROUP"
 					: "INDIVIDUAL",
 		};
+
+		// Draft section 5: a principal supports property updates, so a client
+		// can follow a change of display name without polling
+		yield* addPushProps(
+			allProps,
+			{ kind: "principal", id: path.principalId },
+			ctx.request,
+		);
 
 		// DAV:acl — RFC 3744 §5.5: only when the caller holds read-acl.
 		if (

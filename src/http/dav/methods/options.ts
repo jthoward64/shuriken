@@ -16,7 +16,7 @@ import type { HttpRequestContext } from "#src/http/context.ts";
 // ---------------------------------------------------------------------------
 
 const DAV_CAPABILITIES =
-	"1, 3, access-control, extended-mkcol, calendar-access, addressbook, calendar-auto-schedule, calendar-no-timezone";
+	"1, 3, access-control, extended-mkcol, calendar-access, addressbook, calendar-auto-schedule, calendar-no-timezone, webdav-push";
 const ALLOWED_METHODS =
 	"OPTIONS, GET, HEAD, POST, PUT, DELETE, PROPFIND, PROPPATCH, MKCOL, REPORT, MKCALENDAR, MKADDRESSBOOK, ACL, COPY, MOVE";
 

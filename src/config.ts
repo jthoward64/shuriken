@@ -648,6 +648,114 @@ export const UiAssetConfig = Config.all({
 	assetRoot: Config.string("uiAssetRoot").pipe(Config.option),
 });
 
+// ---------------------------------------------------------------------------
+// PushConfig — WebDAV-Push (draft-bitfire-webdav-push-00).
+//
+// The VAPID keypair is generated on first use and stored in the database, so
+// a single-container deployment needs none of this set. Providing the two key
+// values here overrides the stored pair, which is how an operator rotates the
+// key or shares one across environments.
+// ---------------------------------------------------------------------------
+
+const DEFAULT_PUSH_DEBOUNCE_MS = 1000;
+const DEFAULT_PUSH_DRAIN_BATCH = 200;
+const DEFAULT_PUSH_DELIVERY_CONCURRENCY = 8;
+const DEFAULT_PUSH_DELIVERY_TIMEOUT_MS = 10_000;
+const DEFAULT_PUSH_EXPIRY_DAYS = 14;
+const DEFAULT_PUSH_MAX_EXPIRY_DAYS = 30;
+const DEFAULT_PUSH_INVALID_RETENTION_DAYS = 3;
+const DEFAULT_PUSH_SWEEP_INTERVAL_S = 60;
+const DEFAULT_PUSH_MAX_REDIRECTS = 3;
+
+export const PushConfig = Config.all({
+	enabled: Config.boolean("pushEnabled").pipe(Config.withDefault(true)),
+	/** Uncompressed P-256 point, base64url. Empty means "use the stored key". */
+	vapidPublicKey: Config.string("pushVapidPublicKey").pipe(
+		Config.withDefault(""),
+	),
+	/** PKCS#8, base64url. Empty means "use the stored key". */
+	vapidPrivateKey: Config.redacted("pushVapidPrivateKey").pipe(
+		Config.withDefault(Redacted.make("")),
+	),
+	/**
+	 * The VAPID `sub` claim: a `mailto:` or `https:` URI a push service
+	 * operator can use to reach whoever runs this server (RFC 8292 section 2).
+	 */
+	vapidSubject: Config.string("pushVapidSubject").pipe(Config.option),
+	/**
+	 * How long to keep draining notifications before forking the delivery
+	 * pass. A burst of writes - an ICS import, a bulk delete - arrives as many
+	 * notifications in quick succession, and waiting this out collapses them
+	 * into one pass instead of one per row.
+	 */
+	debounceMs: Config.int("pushDebounceMs").pipe(
+		Config.withDefault(DEFAULT_PUSH_DEBOUNCE_MS),
+	),
+	/** Resources claimed per drain pass */
+	drainBatchSize: Config.int("pushDrainBatchSize").pipe(
+		Config.withDefault(DEFAULT_PUSH_DRAIN_BATCH),
+	),
+	/** Push messages posted in parallel within one pass */
+	deliveryConcurrency: Config.int("pushDeliveryConcurrency").pipe(
+		Config.withDefault(DEFAULT_PUSH_DELIVERY_CONCURRENCY),
+	),
+	/**
+	 * Per-request budget for a POST to a push service. Unlike the external
+	 * calendar fetcher this one is bounded: a push service that accepts a
+	 * connection and then stalls would otherwise pin a worker fiber for good.
+	 */
+	deliveryTimeoutMs: Config.int("pushDeliveryTimeoutMs").pipe(
+		Config.withDefault(DEFAULT_PUSH_DELIVERY_TIMEOUT_MS),
+	),
+	/** Granted when a client registers without naming an expiry */
+	defaultExpiryDays: Config.int("pushDefaultExpiryDays").pipe(
+		Config.withDefault(DEFAULT_PUSH_EXPIRY_DAYS),
+	),
+	/**
+	 * Ceiling on a requested expiry. Draft section 3.4 asks servers to allow
+	 * at least three days and warns that a distant expiry grows the chance of
+	 * the subscription going stale, so this bounds it rather than honouring
+	 * whatever the client asked for.
+	 */
+	maxExpiryDays: Config.int("pushMaxExpiryDays").pipe(
+		Config.withDefault(DEFAULT_PUSH_MAX_EXPIRY_DAYS),
+	),
+	/**
+	 * How long a subscription may keep failing before it is dropped (draft
+	 * section 4.4). The tolerance keeps a push service outage from punching a
+	 * hole between removal and the client's next re-registration.
+	 */
+	invalidRetentionDays: Config.int("pushInvalidRetentionDays").pipe(
+		Config.withDefault(DEFAULT_PUSH_INVALID_RETENTION_DAYS),
+	),
+	/**
+	 * Safety-net cadence: expires old subscriptions, reaps failing ones, and
+	 * drains anything whose notification was missed while the listener was
+	 * reconnecting.
+	 */
+	sweepIntervalS: Config.int("pushSweepIntervalS").pipe(
+		Config.withDefault(DEFAULT_PUSH_SWEEP_INTERVAL_S),
+	),
+	maxRedirects: Config.int("pushMaxRedirects").pipe(
+		Config.withDefault(DEFAULT_PUSH_MAX_REDIRECTS),
+	),
+	/**
+	 * Hostnames allowed to resolve to a private or loopback address. Push
+	 * endpoints are client-supplied URLs the server then POSTs to, so they run
+	 * through the same SSRF guard as external calendar feeds; a self-hosted
+	 * UnifiedPush server on a LAN address has to be named here to be usable.
+	 */
+	allowedPrivateHosts: Config.string("pushAllowedPrivateHosts").pipe(
+		Config.withDefault(""),
+		Config.map((value) =>
+			value
+				.split(",")
+				.map((host) => host.trim().toLowerCase())
+				.filter((host) => host !== ""),
+		),
+	),
+});
+
 export const AppConfig = Config.all({
 	server: ServerConfig,
 	ui: UiAssetConfig,
@@ -663,6 +771,7 @@ export const AppConfig = Config.all({
 	mail: MailConfig,
 	embed: EmbedConfig,
 	securityHeaders: SecurityHeadersConfig,
+	push: PushConfig,
 	nodeEnv: Config.string("nodeEnv").pipe(Config.withDefault("production")),
 });
 

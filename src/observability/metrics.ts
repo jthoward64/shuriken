@@ -105,3 +105,31 @@ export const repoQueryDurationMs = Metric.timer(
 	"shuriken.repo.query.duration_ms",
 	{ boundaries: durBoundaries },
 );
+
+// ---------------------------------------------------------------------------
+// WebDAV-Push delivery
+// ---------------------------------------------------------------------------
+
+/**
+ * Push messages attempted, by push.outcome ("delivered" | "gone" | "retry" |
+ * "error"). A rising "gone" rate is normal churn as clients reinstall; a
+ * rising "retry" rate means a push service is unhappy with us.
+ */
+export const pushMessagesTotal = Metric.counter("shuriken.push.messages", {
+	description: "Push messages attempted, by delivery outcome",
+});
+
+/** Time spent posting one push message to a push service. */
+export const pushDeliveryDurationMs = Metric.timer(
+	"shuriken.push.delivery.duration_ms",
+	{ boundaries: durBoundaries },
+);
+
+/**
+ * Resources whose pending changes were claimed in one drain pass. Consistently
+ * hitting the batch size means the outbox is filling faster than it drains.
+ */
+export const pushResourcesDrained = Metric.counter(
+	"shuriken.push.resources_drained",
+	{ description: "Resources claimed and merged per drain pass" },
+);

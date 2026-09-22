@@ -3,7 +3,11 @@ import { Effect, Layer, Logger } from "effect";
 import { DevTools } from "effect/unstable/devtools";
 import { CompositeAuthLayer } from "#src/auth/index.ts";
 import { AppConfigLive, AppConfigService, LogLevelLive } from "#src/config.ts";
-import { type DatabaseClient, DatabaseClientLive } from "#src/db/client.ts";
+import {
+	type DatabaseClient,
+	DatabaseClientLive,
+	PgClientLive,
+} from "#src/db/client.ts";
 import { ClientJsServiceLive } from "#src/http/ui/client/index.ts";
 import { CssServiceLive } from "#src/http/ui/css/index.ts";
 import { PageCacheServiceLive } from "#src/http/ui/page-cache/index.ts";
@@ -42,6 +46,9 @@ import { MailerServiceLive } from "#src/services/mailer/service.live.ts";
 import { OidcServiceLive } from "#src/services/oidc/service.live.ts";
 import { PrincipalDomainLayer } from "#src/services/principal/index.ts";
 import { ProvisioningDomainLayer } from "#src/services/provisioning/index.ts";
+import { PushTransportLive } from "#src/services/push/delivery.ts";
+import { PushDomainLayer } from "#src/services/push/index.ts";
+import { PushWorkerLayer } from "#src/services/push/worker.live.ts";
 import { SchedulingDomainLayer } from "#src/services/scheduling/index.ts";
 import { SessionCleanupLayer } from "#src/services/session/cleanup.live.ts";
 import { OidcLoginRepositoryLive } from "#src/services/session/oidc-login-repository.live.ts";
@@ -66,9 +73,16 @@ import { UserDomainLayer } from "#src/services/user/index.ts";
 // DATABASE_URL; we satisfy that dependency here so InfraLayer is self-contained.
 // ---------------------------------------------------------------------------
 
+// One PgClient for the whole process: Drizzle runs its queries through it, and
+// the WebDAV-Push listener takes its LISTEN connection from the same pool
+// (`acquireForStream` gives the stream its own connection without a second
+// pool's worth of sockets).
+const PgClientFull = PgClientLive.pipe(Layer.provide(AppConfigLive));
+
 export const InfraLayer = Layer.mergeAll(
 	AppConfigLive,
-	DatabaseClientLive.pipe(Layer.provide(AppConfigLive)),
+	PgClientFull,
+	DatabaseClientLive.pipe(Layer.provide(PgClientFull)),
 	CryptoServiceLive,
 );
 
@@ -146,6 +160,10 @@ const BaseAppLayer = Layer.mergeAll(
 	withInfra(UserDomainLayer),
 	withInfra(GroupDomainLayer),
 	withInfra(DomainEntityDomainLayer),
+	// Also needs AppConfigService for the VAPID override, so it takes the
+	// whole InfraLayer rather than going through withInfra. Building it
+	// resolves the push key material, minting it on first boot.
+	PushDomainLayer.pipe(Layer.provide(InfraLayer)),
 	withInfra(TimezoneDomainLayer),
 	IanaTimezoneServiceLive,
 	ProvisioningDomainLayer.pipe(Layer.provide(InfraLayer)),
@@ -194,6 +212,12 @@ const ImipInboundFull = ImipInboundServiceLive.pipe(
 	Layer.provide(Layer.mergeAll(BaseAppLayer, CalEditServiceFull)),
 );
 
+// The outbound half of push delivery: a guarded POST to a client-supplied URL,
+// so it needs the SSRF guard as well as configuration.
+const PushTransportFull = PushTransportLive.pipe(
+	Layer.provide(Layer.mergeAll(InfraLayer, NetworkGuardServiceLive)),
+);
+
 export const AppLayer = Layer.mergeAll(
 	BaseAppLayer,
 	SessionCleanupLayer.pipe(Layer.provide(BaseAppLayer)),
@@ -235,6 +259,12 @@ export const AppLayer = Layer.mergeAll(
 	// Bulk-job sweep fiber — reconciles jobs abandoned by a process restart and
 	// evicts expired result blobs (contacts export/bulk-download .vcf bytes).
 	BulkJobSweepLayer.pipe(Layer.provide(BaseAppLayer)),
+	// WebDAV-Push delivery fibers — a LISTEN on the channel the push triggers
+	// notify, plus a sweep. Needs PgClient for LISTEN (Drizzle does not expose
+	// it) and the network guard for the outbound POST to the push service.
+	PushWorkerLayer.pipe(
+		Layer.provide(Layer.mergeAll(BaseAppLayer, PushTransportFull)),
+	),
 );
 
 // ---------------------------------------------------------------------------
@@ -298,6 +328,7 @@ export {
 	PrincipalRepository,
 	PrincipalService,
 } from "#src/services/principal/index.ts";
+export { PushRepository, PushService } from "#src/services/push/index.ts";
 export { SchedulingService } from "#src/services/scheduling/index.ts";
 export { OidcLoginRepository } from "#src/services/session/oidc-login-repository.ts";
 export { SessionRepository } from "#src/services/session/repository.ts";

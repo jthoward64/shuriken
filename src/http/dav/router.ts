@@ -37,6 +37,8 @@ import type {
 } from "#src/services/instance/index.ts";
 import type { PrincipalRepository } from "#src/services/principal/index.ts";
 import type { PrincipalService } from "#src/services/principal/service.ts";
+import type { PushRepository } from "#src/services/push/repository.ts";
+import type { PushService } from "#src/services/push/service.ts";
 import type { SchedulingService } from "#src/services/scheduling/index.ts";
 import type {
 	CalTimezoneRepository,
@@ -67,6 +69,7 @@ import { userMkcolHandler } from "./methods/users/mkcol.ts";
 import { userPropfindHandler } from "./methods/users/propfind.ts";
 import { userProppatchHandler } from "./methods/users/proppatch.ts";
 import { parseDavPath } from "./parse-path.ts";
+import { withPushSuppression } from "./push-dont-notify.ts";
 
 const TRAILING_SLASH = /\/$/u;
 
@@ -135,6 +138,8 @@ type DavServices =
 	| GroupService
 	| ExternalCalendarRepository
 	| SchedulingService
+	| PushService
+	| PushRepository
 	| AppConfigService;
 
 /** Dispatch a DAV request to the appropriate method handler. */
@@ -209,11 +214,14 @@ const GROUP_METHOD_HANDLERS: MethodHandlers = {
 /**
  * Methods allowed on a per-type home collection (/dav/principals/:slug/:ns). It
  * is a virtual container — enumerable, but not itself created, deleted or
- * written — so everything else is 405.
+ * written — so everything else is 405. POST is accepted only to register a
+ * WebDAV-Push subscription for the home, which is how a client learns that a
+ * calendar was added or removed (draft section 5).
  */
 const COLLECTION_HOME_METHOD_HANDLERS: MethodHandlers = {
 	OPTIONS: (path, ctx) => optionsHandler(path, ctx),
 	PROPFIND: propfindHandler,
+	POST: postHandler,
 };
 
 /** Generic per-resource dispatch */
@@ -362,7 +370,7 @@ export const davRouter = (
 		if (path.kind === "collectionHome") {
 			const homeHandler = COLLECTION_HOME_METHOD_HANDLERS[method];
 			if (homeHandler === undefined) {
-				return methodNotAllowedResponse("OPTIONS, PROPFIND");
+				return methodNotAllowedResponse("OPTIONS, PROPFIND, POST");
 			}
 			return yield* homeHandler(path, ctx, req);
 		}
@@ -374,6 +382,10 @@ export const davRouter = (
 		}
 		return yield* handler(path, ctx, req);
 	}).pipe(
+		// Draft section 4.2: the header travels with the request that causes the
+		// change, so it has to be in force around every handler rather than
+		// around any one of them
+		(routed) => withPushSuppression(ctx, routed),
 		Effect.catchTag("DavError", (err) => {
 			// 401s propagate to the outer HTTP edge so it can attach the right
 			// WWW-Authenticate header — basic auth only emits one when

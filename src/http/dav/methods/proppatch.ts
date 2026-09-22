@@ -671,7 +671,8 @@ export const proppatchHandler = (
 			path.kind === "groupMembers" ||
 			path.kind === "groupMember" ||
 			path.kind === "groupMemberNonExistent" ||
-			path.kind === "unknownPrincipal"
+			path.kind === "unknownPrincipal" ||
+			path.kind === "pushSubscription"
 		) {
 			return yield* notFound();
 		}

@@ -66,6 +66,12 @@ describe("optionsHandler", () => {
 		expect(dav.split(",").map((s) => s.trim())).toContain("extended-mkcol");
 	});
 
+	it("includes webdav-push capability (draft-bitfire-webdav-push-00)", async () => {
+		const res = await Effect.runPromise(optionsHandler(fakePath, fakeCtx));
+		const dav = res.headers.get("DAV") ?? "";
+		expect(dav.split(",").map((s) => s.trim())).toContain("webdav-push");
+	});
+
 	it("advertises required methods in the Allow header", async () => {
 		const res = await Effect.runPromise(optionsHandler(fakePath, fakeCtx));
 		const allow = res.headers.get("Allow") ?? "";

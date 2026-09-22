@@ -26,6 +26,7 @@ const WELL_KNOWN: ReadonlyArray<readonly [uri: string, prefix: string]> = [
 	["urn:ietf:params:xml:ns:carddav", "CR"],
 	["urn:ietf:params:xml:ns:ical-types", "IC"],
 	["http://apple.com/ns/ical/", "AI"],
+	["https://bitfire.at/webdav-push", "P"],
 ];
 
 const WELL_KNOWN_URI_TO_PREFIX = new Map<string, string>(

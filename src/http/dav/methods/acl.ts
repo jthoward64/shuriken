@@ -403,7 +403,8 @@ export const aclHandler = (
 			path.kind === "user" ||
 			path.kind === "group" ||
 			path.kind === "groupMember" ||
-			path.kind === "unknownPrincipal"
+			path.kind === "unknownPrincipal" ||
+			path.kind === "pushSubscription"
 		) {
 			return yield* Effect.fail(notFound());
 		}

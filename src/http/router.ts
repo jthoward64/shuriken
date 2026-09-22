@@ -30,6 +30,8 @@ import type {
 	IanaTimezoneService,
 	InstanceRepository,
 	PrincipalRepository,
+	PushRepository,
+	PushService,
 	SchedulingService,
 } from "#src/layers.ts";
 import {
@@ -65,6 +67,7 @@ import type { InstanceService } from "#src/services/instance/index.ts";
 import type { OidcService } from "#src/services/oidc/service.ts";
 import type { PrincipalService } from "#src/services/principal/service.ts";
 import type { ProvisioningService } from "#src/services/provisioning/service.ts";
+import { PUSH_NS } from "#src/services/push/ns.ts";
 import type { OidcLoginRepository } from "#src/services/session/oidc-login-repository.ts";
 import type { SessionService } from "#src/services/session/service.ts";
 import type { ShareLinkService } from "#src/services/share-link/service.ts";
@@ -131,6 +134,8 @@ type AppServices =
 	| ShareLinkService
 	| TaskEditService
 	| TrashService
+	| PushService
+	| PushRepository
 	| BulkJobRepository;
 
 const isDavPath = (pathname: string): boolean =>
@@ -174,12 +179,15 @@ const pathGroup = (pathname: string): string => {
  */
 const splitPrecondition = (
 	precondition: string,
-): ["D" | "C" | "CR", string] => {
+): ["D" | "C" | "CR" | "P", string] => {
 	if (precondition.startsWith("CALDAV:")) {
 		return ["C", precondition.slice("CALDAV:".length)];
 	}
 	if (precondition.startsWith("CARDDAV:")) {
 		return ["CR", precondition.slice("CARDDAV:".length)];
+	}
+	if (precondition.startsWith("PUSH:")) {
+		return ["P", precondition.slice("PUSH:".length)];
 	}
 	// DAV: is the default; the compile-time assertion ensures no other prefix exists
 	return [
@@ -190,16 +198,18 @@ const splitPrecondition = (
 	];
 };
 
+const PRECONDITION_NAMESPACES = {
+	D: "DAV:",
+	C: "urn:ietf:params:xml:ns:caldav",
+	CR: "urn:ietf:params:xml:ns:carddav",
+	P: PUSH_NS,
+} as const;
+
 /** Serialize a DavError to an RFC 4918 §16 XML body. */
 const davErrorBody = (precondition: string): Effect.Effect<string, never> => {
 	const [nsPrefix, localName] = splitPrecondition(precondition);
 
-	const ns =
-		nsPrefix === "D"
-			? "DAV:"
-			: nsPrefix === "C"
-				? "urn:ietf:params:xml:ns:caldav"
-				: "urn:ietf:params:xml:ns:carddav";
+	const ns = PRECONDITION_NAMESPACES[nsPrefix];
 
 	const obj = {
 		"D:error": {

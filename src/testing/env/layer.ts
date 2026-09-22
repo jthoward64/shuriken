@@ -29,6 +29,7 @@ import { makeComponentRepo, makeEntityRepo } from "./entity-repo.ts";
 import { makeGroupRepo } from "./group-repo.ts";
 import { makeInstanceRepo } from "./instance-repo.ts";
 import { makePrincipalRepo } from "./principal-repo.ts";
+import { TestPushServiceLayer } from "./push.ts";
 import type { TestStores } from "./stores.ts";
 import { makeUserRepo } from "./user-repo.ts";
 
@@ -161,6 +162,7 @@ export function makeTestLayer(stores: TestStores) {
 		calIndexRepoLayer,
 		IanaTimezoneServiceLive,
 		schedulingServiceLayer,
+		TestPushServiceLayer,
 		testDbClientLayer,
 	);
 }

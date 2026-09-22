@@ -4,6 +4,7 @@ import type {
 	GroupId,
 	InstanceId,
 	PrincipalId,
+	PushSubscriptionId,
 	UserId,
 } from "#src/domain/ids.ts";
 import type { CollectionNamespace } from "#src/domain/types/collection-namespace.ts";
@@ -79,6 +80,15 @@ export type ResolvedDavPath =
 	| {
 			/** /dav/principals/ — the principal-collection listing */
 			readonly kind: "principalCollection";
+	  }
+	| {
+			/**
+			 * /dav/push-subscriptions/:id — a WebDAV-Push registration URL
+			 * (draft section 3.1.3). Accepts DELETE to unsubscribe; it is not a
+			 * DAV resource in its own right and is not enumerable.
+			 */
+			readonly kind: "pushSubscription";
+			readonly subscriptionId: PushSubscriptionId;
 	  }
 	| {
 			/** /dav/principals/:seg — a single principal home */

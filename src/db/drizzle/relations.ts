@@ -25,6 +25,7 @@ export const relations = defineRelations(schema, (r) => ({
 		group: r.one.group(),
 		ownedCollections: r.many.davCollection(),
 		acls: r.many.davAcl(),
+		pushSubscriptions: r.many.pushSubscription(),
 	},
 	user: {
 		principal: r.one.principal({
@@ -251,6 +252,13 @@ export const relations = defineRelations(schema, (r) => ({
 		user: r.one.user({
 			from: r.userEmailCredential.userId,
 			to: r.user.id,
+			optional: false,
+		}),
+	},
+	pushSubscription: {
+		owner: r.one.principal({
+			from: r.pushSubscription.ownerPrincipalId,
+			to: r.principal.id,
 			optional: false,
 		}),
 	},

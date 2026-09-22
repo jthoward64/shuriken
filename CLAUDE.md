@@ -112,7 +112,8 @@ Note: `Deno.serve` itself is called directly in `src/index.ts` rather than throu
 ## Database
 
 - ORM: **Drizzle**, via **`drizzle-orm/effect-postgres`** (`PgDrizzle.makeWithDefaults({ relations })`) layered over **`@effect/sql-pg`**'s `PgClient`, wired as an Effect `Layer`/`Context.Service` in `src/db/client.ts`. This superseded the older plain `drizzle-orm/postgres-js` + `drizzle({ client, schema })` construction — don't reintroduce that pattern. The relational API is driven by a `relations` object (`src/db/drizzle/relations.ts`), not a `schema` object.
-  - The raw `postgres` npm package is still declared in `deno.json` (a transitive dep of `@effect/sql-pg`) but is not imported directly anywhere in `src/`.
+  - The raw `postgres` npm package is still declared in `deno.json` (a transitive dep of `@effect/sql-pg`) but is not imported directly anywhere in `src/`. `PgClient` itself *is* used directly in one place: the WebDAV-Push listener calls `PgClient.listen`, which Drizzle does not surface. `DatabaseClientLive` therefore requires `PgClient` rather than providing its own, so `src/layers.ts` can build one pool for both.
+  - `runDbQuery` (`src/db/query.ts`) is the entry point for every Drizzle builder. `runDbRaw` is the escape hatch for statements Drizzle models as raw SQL (`db.execute`), which carry no `.toSQL()` — session settings and advisory locks.
   - The plain `postgres({ client, schema })` pattern does still show up in test setup (`src/testing/pglite.ts`, using PGlite for test migrations) — that's a test-only concern, not the production client shape.
 - All queries go through Drizzle; no raw SQL strings outside of Drizzle's `sql` template tag.
 - Schema is defined in `src/db/drizzle/schema/`, one file per concern (e.g. `acl.ts`, `auth.ts`, `cal.ts`, `card.ts`, `dav.ts`, `principal.ts`, `user.ts`, `groups.ts`, `session.ts`, `share-link.ts`, `oidc-login.ts`, `email-credential.ts`, `external-calendar.ts`, `bulk-job.ts`, `types.ts` for shared codecs) plus an `index.ts` that re-exports them for Drizzle's schema wiring.
@@ -183,6 +184,64 @@ Note: `Deno.serve` itself is called directly in `src/index.ts` rather than throu
   - **Link-reference** properties that clients merely follow rather than match — `calendar-home-set`, `addressbook-home-set`, `principal-URL`, `current-user-principal`, `owner`, `schedule-inbox-URL`/`schedule-outbox-URL`, `schedule-default-calendar-URL`, `group-membership` — keep UUID-based hrefs (stable, and the client never compares them to a creation URL).
   - MKCOL/MKCALENDAR/MKADDRESSBOOK `Location` headers: the principal seg is mirrored from the request, and the new collection's slug is used (since that is what the client named it).
 
+## WebDAV-Push
+
+Implements `draft-bitfire-webdav-push-00` (vendored at
+`documentation/rfcs/draft-bitfire-webdav-push-00.txt`, with RFCs 8030/8291/8292),
+which is what DAVx5 speaks. `webdav-push` is advertised in the `DAV:` header.
+
+- **Change detection is a Postgres trigger, not application code.** `dav_instance`
+  is written from ~20 call sites, five of which never touch the HTTP stack (iMIP
+  over LMTP, external-calendar sync, the birthday generator, bulk jobs, trash
+  restore). The triggers in the `20260922140000_push_triggers` migration insert
+  into `push_outbox` and `pg_notify('shuriken_push')`. Never add a parallel
+  application-level notify path; add the write and the trigger covers it.
+- **Topics are derived, not stored**: `base64url(HMAC-SHA256(topicKey, "<type>:<id>"))`
+  truncated to 16 bytes (`src/services/push/topic.ts`). Stable, opaque, no backfill,
+  and short enough for Web Push's 32-char `Topic` header. The topic key is written
+  once and never rotated - changing it would silently change every topic on the server.
+- **A push resource is addressed as `(resource_type, resource_id)`** everywhere it is
+  persisted. Collection homes carry the namespace in the type (`home-cal`,
+  `home-card`, ...) so the pair stays a two-tuple. `src/services/push/resource.ts`
+  owns that mapping and the capability table that drives both the
+  `supported-triggers` property and the section 3.1 downgrade rules.
+- **`Push-Dont-Notify`** (section 4.2) reaches the trigger through the
+  transaction-local GUC `shuriken.push_dont_notify`, set by
+  `withPushSuppression` (`src/http/dav/push-dont-notify.ts`) after filtering the
+  named registrations by ownership. `set_config(..., true)` is transaction-scoped,
+  so it is safe on a pooled connection.
+- **The outbox claim is per resource, not per row** - a transaction-scoped advisory
+  lock, so a resource's pending changes always merge into one message even with
+  several replicas draining. Delivery happens after the commit, which makes it
+  at-most-once; section 1 requires clients to keep polling anyway.
+- **`PgClient` is in the context** (`InfraLayer`), because the push listener needs
+  `listen` and Drizzle does not expose it. Drizzle and the listener share one pool.
+- Crypto (`src/services/push/webpush/`) is Web Crypto only, no dependency. The
+  RFC 8291 section 5 and RFC 8292 section 2.4 vectors are asserted in unit tests;
+  keep them passing.
+- Push preconditions live in `src/domain/errors.ts` as `PushPrecondition` with a
+  `PUSH:` prefix, expanded by the router's 403 renderer alongside `DAV:`/`CALDAV:`.
+- **VAPID tokens are cached per push service**, not per message: `makeVapidSigner`
+  imports the signing key once and holds one token per audience until an hour
+  before it expires. Tracing the delivery path showed a PKCS#8 import plus a
+  fresh ES256 signature on every message, about 29% of delivery time, for a
+  token that is valid for 12 hours and varies only by push-service origin.
+- **Push tests all run against PGlite, never real Postgres.** PGlite is
+  single-connection, so the concurrent-claim tests prove the claim SQL never
+  double-claims or drops rows but do not exercise the advisory lock's skip
+  path; and `PgClient.listen` / `PgliteClient.listen` are separate
+  implementations, so the listener has only run against the latter. Delivery to
+  a real push service is likewise unverified.
+- `uuidv7_created_at(uuid)` (see the `20260922160000_uuidv7_created_at`
+  migration) exposes the creation instant a uuidv7 key already encodes, so the
+  push tables can age rows without a redundant `created_at` column.
+- `src/services/push/e2e.integration.test.ts` drives the whole loop with nothing
+  stubbed but the socket: register over HTTP, mutate over HTTP, and the
+  notification finds its own way out through the trigger, NOTIFY, the listener
+  fiber, the debounce and the drain. PGlite implements LISTEN/NOTIFY, including
+  from inside a trigger, so the listener runs for real in tests. The socket hop
+  is covered separately in `transport.integration.test.ts`.
+
 ## Repository Layout
 
 Top level: `src/` (app code), `documentation/rfcs/` (RFC/spec reference material only — see Documentation section), `scripts/` (CSS build, DB reset/seed), `docker/` + `helm/` (deployment), `external-test-suite/` (litmus, caldav-server-tester, python-caldav conformance suites run against a live server), `TODO.md` (planning notes). Entry points: `src/index.ts` (`Deno.serve` bootstrap), `src/startup.ts` (auth/startup tasks, e.g. first-boot admin password), `src/config.ts` (`AppConfigService`/`AppConfigLive`), `src/layers.ts` (top-level `AppLayer` composition).
@@ -202,13 +261,14 @@ Top level: `src/` (app code), `documentation/rfcs/` (RFC/spec reference material
 Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repository.live.ts` pattern. Notable ones beyond auth/session above:
 - `acl/` — WebDAV ACL (RFC 3744), incl. an `allow-all` permissive-mode implementation.
 - `scheduling/` and `imip/` — CalDAV Scheduling (RFC 6638) / iTIP: outbound message building and dispatch, inbound handling via an LMTP server (`imip/lmtp-server.ts`, `lmtp-protocol.ts`) for receiving iMIP mail, `event-hook.ts`.
+- `push/` — WebDAV-Push (see the WebDAV-Push section): `resource.ts`/`topic.ts`/`capabilities`, `register.ts`, `message.ts`, `drain.ts`, `delivery.ts` (with the `PushTransport` seam), `worker.live.ts`, `webpush/` (RFC 8291 encryption, RFC 8292 VAPID).
 - `principal`, `collection`, `entity`/`component`/`domain-entity` (generic CalDAV/CardDAV object storage), `cal-index`/`card-index` (query indexes), `card-merge`/`contact-merge`, `contact-cleanup`, `group`, `user`, `role`, `provisioning`, `share-link`, `app-password`, `email-credential`, `external-calendar`, `feed`, `birthday`, `bulk-job`, `tombstone`, `trash`, `mailer`, `timezone`, `instance`.
 
 ### Other top-level `src/` directories
-- `src/data/` — format codecs, protocol-agnostic: `icalendar/` (RFC 5545 + `recurrence/` RRULE engine, `freebusy.ts`, `timezone.ts`), `vcard/` (RFC 6350 + `vcard21.ts` legacy support), shared `component-tree.ts`, `content-line.ts`, `ir.ts` (intermediate representation), `etag.ts`.
+- `src/data/` — format codecs, protocol-agnostic: `icalendar/` (RFC 5545 + `recurrence/` RRULE engine, `freebusy.ts`, `timezone.ts`), `vcard/` (RFC 6350 + `vcard21.ts` legacy support), shared `component-tree.ts`, `content-line.ts`, `ir.ts` (intermediate representation), `etag.ts`, `base64url.ts`, `bytes.ts` (`CryptoBytes`, the `Uint8Array<ArrayBuffer>` shape Web Crypto requires), `http-date.ts` (IMF-fixdate, formatted and parsed on Temporal).
 - `src/db/` — see Database section: `client.ts`, `query.ts`, `transaction.ts`, `drizzle/schema/`, `drizzle/migrations/`, `drizzle/relations.ts`.
 - `src/domain/` — core domain types/errors: `errors.ts`, `ids.ts`, `calendar-color.ts`, `virtual-resources.ts`; `types/` (`calendar.ts`, `contact.ts`, `dav.ts`, `path.ts`, `collection-namespace.ts`, `strings.ts`).
-- `src/platform/` — runtime isolation layer (see Runtime Isolation section): `crypto.ts`, `file.ts`.
+- `src/platform/` — runtime isolation layer (see Runtime Isolation section): `crypto.ts`, `file.ts`, `network-guard.ts` (SSRF defence for outbound fetches to user-supplied URLs).
 - `src/observability/` — `metrics.ts`, `prometheus.ts`.
 - `src/testing/` — test helpers/fixtures: `pglite.ts` (PGlite-backed test DB), `factories.ts`, `env.ts`, `__fixtures__/dav-gists/`, `script-runner/`.
 
@@ -255,7 +315,7 @@ Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repos
 
 - RFC plain-text copies live in `documentation/rfcs/`. Consult these before implementing any DAV/CalDAV/CardDAV behaviour.
 - There is currently no `documentation/planning/` directory — planning/TODO-style notes live in `TODO.md` at the repo root instead. If you create planning documents, ask the user where they'd like them kept before assuming `documentation/planning/`.
-- Key RFCs in scope: 4918 (WebDAV), 4791 (CalDAV), 6352 (CardDAV), 3744 (ACL), 6638 (scheduling/iTIP), 6578 (sync), 5545 (iCalendar), 6350 (vCard), and others in `documentation/rfcs/`.
+- Key RFCs in scope: 4918 (WebDAV), 4791 (CalDAV), 6352 (CardDAV), 3744 (ACL), 6638 (scheduling/iTIP), 6578 (sync), 5545 (iCalendar), 6350 (vCard), 8030/8291/8292 (Web Push), `draft-bitfire-webdav-push-00`, and others in `documentation/rfcs/`.
 - An index with descriptions and a dependency map is at `documentation/rfcs/index.md`.
 
 ## Testing
@@ -300,3 +360,21 @@ Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repos
 - The composite auth layer runs, in order: AUTO_LOGIN → session cookie → Basic auth. Session validation is a method inside `CompositeAuthLayer`; the OIDC login/callback/logout routes live at the UI edge (`/ui/auth/*`).
 - `TRUSTED_PROXIES` is **not** an auth method — it gates `X-Forwarded-*` URL reconstruction and SMTP credential override headers (see `src/http/trusted-proxy.ts`).
 - (Proxy auth, where a reverse proxy injected an `X-Remote-User` header, was removed in favour of OIDC.)
+
+## Comments
+
+- Most non-trivial functions should have a comment
+- Comments should not be overly verbose
+- Comments should not refer to events that occurred in the past (e.g., "this was added to fix bug X"). Instead they should describe the function of the code
+- Any text not strictly necessary for understanding the code should not be there
+- Single line comments should be added inline with code over large comment blocks, where possible
+- Never word wrap comments yourself. If that's in a language's style, the formatter will do so. Word wrapping makes diffs ugly and editing hard
+- Comments that can be made single line should be single line, not block comments, and should not be punctuated into complete sentences
+- Files should not have header comments
+- A brief README.md in some directories is acceptable, but it should be terse and clean with minimal markup. The same rules with regard to what goes in a comment apply
+
+Don't justify code or explain why you wrote it, comments exist for the reader to understand the code. Not your state of mind.
+
+## SPDX
+
+- All files must have spdx identifiers

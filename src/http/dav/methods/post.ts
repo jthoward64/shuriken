@@ -15,12 +15,19 @@ import {
 	type DavError,
 	methodNotAllowed,
 	unauthorized,
+	type XmlParseError,
 } from "#src/domain/errors.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
+import {
+	isPushRegisterPost,
+	pushRegisterHandler,
+} from "#src/http/dav/methods/push-register.ts";
 import { buildXml } from "#src/http/dav/xml/builder.ts";
 import { HTTP_OK } from "#src/http/status.ts";
 import { AclService } from "#src/services/acl/index.ts";
+import type { CollectionService } from "#src/services/collection/index.ts";
+import type { PushService } from "#src/services/push/service.ts";
 import { SchedulingService } from "#src/services/scheduling/index.ts";
 import type { OutboxFreeBusyResult } from "#src/services/scheduling/service.ts";
 
@@ -57,10 +64,18 @@ export const postHandler = (
 	req: Request,
 ): Effect.Effect<
 	Response,
-	DavError | DatabaseError,
-	SchedulingService | AclService
+	DavError | DatabaseError | XmlParseError,
+	SchedulingService | AclService | PushService | CollectionService
 > =>
 	Effect.gen(function* () {
+		// POST carries two unrelated requests. WebDAV-Push registration is
+		// posted as XML (draft section 3.1) while an RFC 6638 outbox free-busy
+		// request is iCalendar, so the media type tells them apart before the
+		// body is read.
+		if (isPushRegisterPost(ctx)) {
+			return yield* pushRegisterHandler(path, ctx, req);
+		}
+
 		// Only outbox collections accept POST.
 		if (path.kind !== "collection" || path.namespace !== "outbox") {
 			return yield* methodNotAllowed(
