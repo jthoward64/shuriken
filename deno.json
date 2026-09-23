@@ -28,7 +28,8 @@
 		"ui:js": "deno run -A scripts/build-client-js.ts",
 		"ui:assets": "deno task ui:css && deno task ui:js",
 		"version-bump": "deno run -A scripts/version-bump.ts",
-		"icons": "deno run --allow-read --allow-write --allow-ffi --allow-env --allow-sys scripts/generate-icons.ts"
+		"icons": "deno run --allow-read --allow-write --allow-ffi --allow-env --allow-sys scripts/generate-icons.ts",
+		"fallow": "deno run -A scripts/fallow-summary.ts"
 	},
 	"imports": {
 		"#src/": "./src/",

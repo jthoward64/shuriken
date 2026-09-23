@@ -471,7 +471,8 @@
 				"scripts/build-css.ts",
 				"scripts/build-client-js.ts",
 				"scripts/generate-icons.ts",
-				"scripts/version-bump.ts"
+				"scripts/version-bump.ts",
+				"scripts/fallow-summary.ts"
 			],
 			"plugins": []
 		},
