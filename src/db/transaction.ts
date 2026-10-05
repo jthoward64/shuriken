@@ -12,7 +12,7 @@ import { DatabaseError } from "#src/domain/errors.ts";
 // transparently route their queries to the open transaction.
 // ---------------------------------------------------------------------------
 
-export const TransactionRef: Context.Reference<Option.Option<DbClient>> =
+const TransactionRef: Context.Reference<Option.Option<DbClient>> =
 	Context.Reference<Option.Option<DbClient>>("TransactionRef", {
 		defaultValue: () => Option.none(),
 	});

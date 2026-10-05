@@ -48,7 +48,7 @@ export const PHOTO_TYPE = "X-IMAGETYPE";
 /** `X-IMAGETYPE` value for an actual image. */
 export const PHOTO_TYPE_PHOTO = "PHOTO";
 
-export const FRIENDLY_BASES: ReadonlySet<string> = new Set([
+const FRIENDLY_BASES: ReadonlySet<string> = new Set([
 	"FN",
 	"N",
 	"KIND",
@@ -77,7 +77,7 @@ export const FRIENDLY_BASES: ReadonlySet<string> = new Set([
 	...RELATION_SOURCE_PROPS,
 ]);
 
-export const METADATA_BASES: ReadonlySet<string> = new Set([
+const METADATA_BASES: ReadonlySet<string> = new Set([
 	"VERSION",
 	"UID",
 	"PRODID",

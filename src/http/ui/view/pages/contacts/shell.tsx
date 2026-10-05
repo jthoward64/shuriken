@@ -17,7 +17,7 @@ import { IconClose, IconMenu } from "../../components/icons.tsx";
 // header, the list/preview split — the split itself stays two-up from lg+).
 // ---------------------------------------------------------------------------
 
-export const CONTACTS_DRAWER_ID = "contacts-drawer";
+const CONTACTS_DRAWER_ID = "contacts-drawer";
 
 export const ContactsShell = ({
 	label,

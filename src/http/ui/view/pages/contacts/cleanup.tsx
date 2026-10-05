@@ -80,11 +80,7 @@ export const CleanupError = ({ message }: { message: string }): VNode => (
 
 // --- One scan suggestion ----------------------------------------------------
 
-export const CleanupSuggestion = ({
-	s,
-}: {
-	s: CleanupSuggestionData;
-}): VNode => (
+const CleanupSuggestion = ({ s }: { s: CleanupSuggestionData }): VNode => (
 	<li
 		data-suggestion=""
 		class="card card-pad flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"

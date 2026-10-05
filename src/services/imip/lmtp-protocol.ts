@@ -41,7 +41,7 @@ export interface LmtpLimits {
 const DEFAULT_MAX_DATA_BYTES = 25 * 1024 * 1024; // 25 MiB, matches the DAV XML/external-calendar body caps' order of magnitude
 const DEFAULT_MAX_RECIPIENTS = 100;
 
-export const DEFAULT_LMTP_LIMITS: LmtpLimits = {
+const DEFAULT_LMTP_LIMITS: LmtpLimits = {
 	maxDataBytes: DEFAULT_MAX_DATA_BYTES,
 	maxRecipients: DEFAULT_MAX_RECIPIENTS,
 };

@@ -15,7 +15,7 @@ export const isInlinePhoto = (photo: string): boolean =>
 	photo.startsWith("data:");
 
 /** The streaming endpoint for a contact's embedded photo. */
-export const photoEndpoint = (instanceId: string): string =>
+const photoEndpoint = (instanceId: string): string =>
 	`/ui/contacts/${instanceId}/photo`;
 
 /**

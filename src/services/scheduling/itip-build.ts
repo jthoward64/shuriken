@@ -2,20 +2,12 @@
 // Pure iTIP message builders (RFC 5546 / RFC 6638)
 // ---------------------------------------------------------------------------
 
-import { Temporal } from "temporal-polyfill";
+import { makeDtstamp } from "#src/data/icalendar/ensure-dtstamp.ts";
 import type { IrComponent, IrDocument, IrProperty } from "#src/data/ir.ts";
 import { isSchedulable } from "./itip-extract.ts";
 
 /** An IR document already narrowed to the iCalendar variant */
 type IcalDocument = Extract<IrDocument, { kind: "icalendar" }>;
-
-/** A freshly stamped DTSTAMP, as every outgoing iTIP message carries */
-const makeDtstampProp = (): IrProperty => ({
-	name: "DTSTAMP",
-	parameters: [],
-	value: { type: "DATE_TIME", value: Temporal.Now.zonedDateTimeISO("UTC") },
-	isKnown: true,
-});
 
 /** Rebuild a VCALENDAR around the given components, with METHOD forced to `method` */
 const asItipMessage = (
@@ -97,7 +89,7 @@ const asReplyComponent = (
 				p.value.value.toLowerCase() === replyingCalAddress.toLowerCase()
 			);
 		})
-		.map((p) => (p.name === "DTSTAMP" ? makeDtstampProp() : p)),
+		.map((p) => (p.name === "DTSTAMP" ? makeDtstamp() : p)),
 });
 
 /** Map the schedulable components of a document, leaving others untouched */

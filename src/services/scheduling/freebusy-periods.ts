@@ -85,7 +85,7 @@ const recurringPeriods = (
  * master's occurrence at their RECURRENCE-ID; the recurrence expansion excludes
  * that slot from the master, so an override is emitted as a one-shot period.
  */
-export const componentPeriods = (
+const componentPeriods = (
 	root: IrComponent,
 	comp: IrComponent,
 	window: FreeBusyWindow,

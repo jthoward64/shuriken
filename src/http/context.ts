@@ -16,9 +16,6 @@ export const RequestIdRef = Context.Reference<Option.Option<RequestId>>(
 	{ defaultValue: () => Option.none() },
 );
 
-// The reference is itself an Effect that yields the current value.
-export const getRequestId = RequestIdRef;
-
 export const newRequestId = (): RequestId => mkRequestId(crypto.randomUUID());
 
 // ---------------------------------------------------------------------------

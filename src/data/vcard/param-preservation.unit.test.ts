@@ -1,11 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { Effect } from "effect";
-import { decodeVCard, encodeVCard } from "./codec.ts";
-import { downgradeToV3 } from "./downgrade-v3.ts";
-import { upgradeToV4 } from "./upgrade-v4.ts";
-
-const LINE_BREAK = /\r?\n/u;
+import { downRaw, lines, upRaw, vcard } from "#src/testing/vcard-version.ts";
 
 // ---------------------------------------------------------------------------
 // Client parameters must survive every 3.0 ↔ 4.0 mapping.
@@ -19,31 +14,6 @@ const LINE_BREAK = /\r?\n/u;
 // Parameter *names* come back upper-cased — RFC 6350 §3.3 makes them
 // case-insensitive — so assertions compare against the upper-case form.
 // ---------------------------------------------------------------------------
-
-const vcard = (...ls: Array<string>) => `${ls.join("\r\n")}\r\n`;
-
-const lines = (out: string): Array<string> =>
-	out
-		.replace(/\r?\n[ \t]/gu, "")
-		.split(LINE_BREAK)
-		.map((l) => l.trim())
-		.filter((l) => l !== "");
-
-const upRaw = (text: string): Promise<string> =>
-	Effect.runPromise(
-		decodeVCard(text).pipe(
-			Effect.map(upgradeToV4),
-			Effect.flatMap(encodeVCard),
-		),
-	);
-
-const downRaw = (text: string): Promise<string> =>
-	Effect.runPromise(
-		decodeVCard(text).pipe(
-			Effect.map(downgradeToV3),
-			Effect.flatMap(encodeVCard),
-		),
-	);
 
 /** Every 3.0-mapped property, each tagged with its own `X-KEEP` value. */
 const TAGGED_V3 = vcard(

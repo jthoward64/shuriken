@@ -232,7 +232,7 @@ export const photoMetaProps = (photo: string): ReadonlyArray<IrProperty> =>
 // --- Generic ("other") property (de)serialisation -------------------------
 
 /** Parse a `NAME=value;NAME=value` string into IR parameters. */
-export const parseParamString = (raw: string): ReadonlyArray<IrParameter> =>
+const parseParamString = (raw: string): ReadonlyArray<IrParameter> =>
 	raw
 		.split(";")
 		.map((s) => s.trim())

@@ -9,7 +9,8 @@ const DTSTAMP_REQUIRED: ReadonlySet<string> = new Set([
 	"VFREEBUSY",
 ]);
 
-const makeDtstamp = (): IrProperty => ({
+/** A DTSTAMP property carrying the current store time */
+export const makeDtstamp = (): IrProperty => ({
 	name: "DTSTAMP",
 	parameters: [],
 	value: { type: "DATE_TIME", value: Temporal.Now.zonedDateTimeISO("UTC") },

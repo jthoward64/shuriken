@@ -35,7 +35,7 @@ export const escapeText = (value: string): string =>
  * (CATEGORIES, NICKNAME, …) — those keep `escapeText` so each list item is
  * fully escaped before being joined with literal commas.
  */
-export const escapeStructuredField = (value: string): string =>
+const escapeStructuredField = (value: string): string =>
 	value.replace(/\\/gu, "\\\\").replace(/\n/gu, "\\n");
 
 /**

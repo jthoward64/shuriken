@@ -11,7 +11,7 @@ import {
 	needPrivileges,
 } from "#src/domain/errors.ts";
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
-import { Slug } from "#src/domain/types/path.ts";
+import { Slug, slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import { isReadOnlyCollection } from "#src/services/collection/read-only-guard.ts";
 import { CollectionRepository } from "#src/services/collection/repository.ts";
@@ -48,13 +48,6 @@ const FORM_OWNED_PROPS = new Set([
 	"ATTENDEE",
 	"ORGANIZER",
 ]);
-
-const SLUG_MAX_BODY = 120;
-
-const slugFromUid = (uid: string): Slug => {
-	const safe = uid.replace(/[^A-Za-z0-9._-]/gu, "_").slice(0, SLUG_MAX_BODY);
-	return Slug(`${safe || "event"}.ics`);
-};
 
 const wrapInDoc = (vevent: IrComponent): IrDocument => ({
 	kind: "icalendar",
@@ -183,7 +176,7 @@ const create = (
 		const doc = wrapInDoc(vevent);
 		const canonical = yield* encodeICalendar(doc);
 		const etag = ETag(yield* makeEtag(canonical));
-		const slug = slugFromUid(uid);
+		const slug = slugFromUid(uid, "event", ".ics");
 		const contentLength = new TextEncoder().encode(canonical).byteLength;
 
 		const result = yield* withTransaction(

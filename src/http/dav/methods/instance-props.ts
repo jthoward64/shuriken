@@ -50,7 +50,7 @@ const ISO_YEAR_DIGITS = 4;
 const ISO_FIELD_DIGITS = 2;
 
 /** Format an Instant as the ISO 8601 datetime DAV:creationdate requires. */
-export const toIso8601Utc = (instant: Temporal.Instant): string => {
+const toIso8601Utc = (instant: Temporal.Instant): string => {
 	const zdt = instant.toZonedDateTimeISO("UTC");
 	const p2 = (n: number): string => String(n).padStart(ISO_FIELD_DIGITS, "0");
 	const p4 = (n: number): string => String(n).padStart(ISO_YEAR_DIGITS, "0");

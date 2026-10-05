@@ -14,8 +14,8 @@ import { IconEdit } from "../../components/icons.tsx";
 // without stealing focus. Its Edit button opens the real edit dialog.
 // ---------------------------------------------------------------------------
 
-export const CONTACT_HOVER_CARD_ID = "contact-hover-card";
-export const CONTACT_HOVER_CARD_BODY_ID = "contact-hover-card-body";
+const CONTACT_HOVER_CARD_ID = "contact-hover-card";
+const CONTACT_HOVER_CARD_BODY_ID = "contact-hover-card-body";
 
 export const ContactHoverCardContainer = (): VNode => (
 	<div

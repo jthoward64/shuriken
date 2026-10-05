@@ -25,8 +25,8 @@ import { RelationList, type ResolvedRelation } from "./relations.tsx";
 // the `closest("form")` queries the mounted New/Edit forms rely on.
 // ---------------------------------------------------------------------------
 
-export const CONTACTS_PANE_ID = "contacts-pane";
-export const CONTACTS_PANE_BODY_ID = "contacts-pane-body";
+const CONTACTS_PANE_ID = "contacts-pane";
+const CONTACTS_PANE_BODY_ID = "contacts-pane-body";
 
 // Preference is the single canonical `preferred` flag (parse-vcard folds any
 // legacy `TYPE=pref` into it and strips the token), so `types` never carries `pref`.
@@ -421,7 +421,7 @@ export const ContactsPaneContainer = (): VNode => (
 );
 
 // Empty state shown in the desktop pane before a contact is selected.
-export const PanePlaceholder = (): VNode => (
+const PanePlaceholder = (): VNode => (
 	<div class="flex h-full items-center justify-center p-6 text-center text-muted text-sm">
 		Select a contact to preview.
 	</div>

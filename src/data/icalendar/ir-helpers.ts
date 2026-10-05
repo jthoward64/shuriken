@@ -22,7 +22,7 @@ export const getDtstartProp = (comp: IrComponent): IrProperty | undefined =>
 	comp.properties.find((p) => p.name === "DTSTART");
 
 /** Retrieve the DTEND (or DUE for VTODO) property, or undefined if absent. */
-export const getDtendProp = (comp: IrComponent): IrProperty | undefined =>
+const getDtendProp = (comp: IrComponent): IrProperty | undefined =>
 	comp.properties.find((p) => p.name === "DTEND") ??
 	comp.properties.find((p) => p.name === "DUE");
 

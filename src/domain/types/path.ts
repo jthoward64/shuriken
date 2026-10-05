@@ -62,6 +62,28 @@ const INSTANCE_SLUG_RE = /^[A-Za-z0-9._~!$&'()*+,;=:@-]{1,128}$/u;
 export const isValidInstanceSlug = (s: string): boolean =>
 	s !== "." && s !== ".." && INSTANCE_SLUG_RE.test(s);
 
+/** The extension a stored DAV object slug carries, fixed by its media type */
+export type SlugExtension = ".ics" | ".vcf";
+
+const UID_UNSAFE_RE = /[^A-Za-z0-9._-]/gu;
+const SLUG_UID_MAX_BODY = 120;
+
+/**
+ * Derive a stored instance slug from a component UID.
+ *
+ * UIDs are client-supplied and may carry characters that {@link isValidSlug}
+ * rejects, so anything outside the tight charset becomes `_`. When nothing
+ * usable survives, `fallback` names the object instead.
+ */
+export const slugFromUid = (
+	uid: string,
+	fallback: string,
+	extension: SlugExtension,
+): Slug => {
+	const safe = uid.replace(UID_UNSAFE_RE, "_").slice(0, SLUG_UID_MAX_BODY);
+	return Slug(`${safe || fallback}${extension}`);
+};
+
 // ---------------------------------------------------------------------------
 // ResolvedDavPath — after slug→UUID resolution at the HTTP edge
 // All internal code receives one of these; never a raw slug.

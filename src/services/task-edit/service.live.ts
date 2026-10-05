@@ -11,7 +11,7 @@ import {
 	InternalError,
 } from "#src/domain/errors.ts";
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
-import { Slug } from "#src/domain/types/path.ts";
+import { Slug, slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { EntityRepository } from "#src/services/entity/index.ts";
@@ -44,13 +44,6 @@ const FORM_OWNED_PROPS = new Set([
 	"PERCENT-COMPLETE",
 	"RRULE",
 ]);
-
-const SLUG_MAX_BODY = 120;
-
-const slugFromUid = (uid: string): Slug => {
-	const safe = uid.replace(/[^A-Za-z0-9._-]/gu, "_").slice(0, SLUG_MAX_BODY);
-	return Slug(`${safe || "task"}.ics`);
-};
 
 const wrapInDoc = (vtodo: IrComponent): IrDocument => ({
 	kind: "icalendar",
@@ -204,7 +197,7 @@ const create = (
 		);
 		const canonical = yield* encodeICalendar(doc);
 		const etag = ETag(yield* makeEtag(canonical));
-		const slug = slugFromUid(uid);
+		const slug = slugFromUid(uid, "task", ".ics");
 		const contentLength = new TextEncoder().encode(canonical).byteLength;
 
 		const result = yield* withTransaction(

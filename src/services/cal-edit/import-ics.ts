@@ -11,7 +11,7 @@ import {
 	needPrivileges,
 } from "#src/domain/errors.ts";
 import { type CollectionId, EntityId } from "#src/domain/ids.ts";
-import { Slug } from "#src/domain/types/path.ts";
+import { slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import { isReadOnlyCollection } from "#src/services/collection/read-only-guard.ts";
 import type { CollectionRepository } from "#src/services/collection/repository.ts";
@@ -45,12 +45,6 @@ export interface ImportIcsResult {
 	/** Populated only when mode === "error" and at least one conflict was hit. */
 	readonly conflicts: ReadonlyArray<string>;
 }
-
-const SLUG_MAX_BODY = 120;
-const slugFromUid = (uid: string): Slug => {
-	const safe = uid.replace(/[^A-Za-z0-9._-]/gu, "_").slice(0, SLUG_MAX_BODY);
-	return Slug(`${safe || "event"}.ics`);
-};
 
 const uidOf = (component: IrComponent): Option.Option<string> => {
 	const uid = component.properties.find((p) => p.name.toUpperCase() === "UID");
@@ -160,7 +154,7 @@ const writeEventGroup = Effect.fn("cal-edit.import.writeGroup")(
 			entityId: eid,
 			contentType: "text/calendar",
 			etag,
-			slug: slugFromUid(input.group.uid),
+			slug: slugFromUid(input.group.uid, "event", ".ics"),
 			contentLength,
 		});
 	},

@@ -42,7 +42,7 @@ export interface TaskFormBodyProps {
 	readonly form: TaskFormData;
 }
 
-export const TaskFormBody = ({ form }: TaskFormBodyProps): VNode => (
+const TaskFormBody = ({ form }: TaskFormBodyProps): VNode => (
 	<div class="space-y-5">
 		<Field for="summary" label="Title" required>
 			<TextInput

@@ -21,7 +21,7 @@ export const CREATIONDATE = cn(DAV_NS, "creationdate");
 export const SYNC_TOKEN = cn(DAV_NS, "sync-token");
 // calendarserver-org `getctag` — older change-detection token, equivalent to
 // sync-token but widely required by Apple/Thunderbird/DAVx5 clients.
-export const CALENDARSERVER_NS = "http://calendarserver.org/ns/";
+const CALENDARSERVER_NS = "http://calendarserver.org/ns/";
 export const GETCTAG = cn(CALENDARSERVER_NS, "getctag");
 export const CURRENT_USER_PRINCIPAL = cn(DAV_NS, "current-user-principal");
 export const CAL_DESCRIPTION = cn(CALDAV_NS, "calendar-description");
@@ -83,7 +83,7 @@ export const CAL_USER_TYPE = cn(CALDAV_NS, "calendar-user-type");
 // one <collation> child per supported collation; on calendar collections the
 // child is in the CalDAV namespace, on address-books it is in the CardDAV
 // namespace (each spec defines its own child element).
-export const COLLATION_NAMES: ReadonlyArray<string> = [
+const COLLATION_NAMES: ReadonlyArray<string> = [
 	"i;ascii-casemap",
 	"i;octet",
 	"i;unicode-casemap",

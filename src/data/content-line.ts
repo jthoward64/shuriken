@@ -32,7 +32,7 @@ const SurrogatePairMin = 0x1_00_00;
 // Types (Schema-derived)
 // ---------------------------------------------------------------------------
 
-export const ContentLineParamSchema = Schema.Struct({
+const ContentLineParamSchema = Schema.Struct({
 	name: Schema.String,
 	// Individual values after splitting at unquoted commas (RFC 5545 §3.2).
 	// Single-value params have exactly one entry.

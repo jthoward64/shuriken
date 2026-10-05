@@ -22,7 +22,7 @@ import { type Brand, Option } from "effect";
 export type PushResourceUrl = string & Brand.Brand<"PushResourceUrl">;
 
 /** Matches the CHECK constraint on push_subscription.push_resource */
-export const PUSH_RESOURCE_MAX_LENGTH = 2048;
+const PUSH_RESOURCE_MAX_LENGTH = 2048;
 
 /**
  * Parses and normalizes a push resource. `None` when the value is not an

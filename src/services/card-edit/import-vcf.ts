@@ -12,7 +12,7 @@ import {
 } from "#src/domain/errors.ts";
 import { type CollectionId, EntityId } from "#src/domain/ids.ts";
 
-import { Slug } from "#src/domain/types/path.ts";
+import { slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import { fireAndForgetBirthdayRegenerate } from "#src/services/birthday/event-hook.ts";
 import type { BirthdayService } from "#src/services/birthday/service.ts";
@@ -76,12 +76,6 @@ const splitVcards = (text: string): ReadonlyArray<string> => {
 		}
 	}
 	return chunks;
-};
-
-const SLUG_MAX_BODY = 120;
-const slugFromUid = (uid: string): Slug => {
-	const safe = uid.replace(/[^A-Za-z0-9._-]/gu, "_").slice(0, SLUG_MAX_BODY);
-	return Slug(`${safe || "card"}.vcf`);
 };
 
 const uidOf = (root: IrComponent): Option.Option<string> => {
@@ -230,7 +224,7 @@ const storeCard = Effect.fn("card-edit.import.storeCard")(function* (input: {
 		entityId: eid,
 		contentType: "text/vcard",
 		etag,
-		slug: slugFromUid(input.uid),
+		slug: slugFromUid(input.uid, "card", ".vcf"),
 		contentLength,
 	});
 });

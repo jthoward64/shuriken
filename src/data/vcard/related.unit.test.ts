@@ -1,43 +1,16 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { Effect } from "effect";
-import { decodeVCard, encodeVCard } from "./codec.ts";
-import { downgradeToV3 } from "./downgrade-v3.ts";
-import { upgradeToV4 } from "./upgrade-v4.ts";
+import {
+	down,
+	downRaw,
+	lines,
+	up,
+	upRaw,
+	vcard,
+} from "#src/testing/vcard-version.ts";
 
-const LINE_BREAK = /\r?\n/u;
 const ITEM_GROUP_PREFIX = /^item\d+\./u;
 const EMPTY_LINE = /^$/u;
-
-const vcard = (...ls: Array<string>) => `${ls.join("\r\n")}\r\n`;
-
-/** Unfold first — a preserved label easily pushes RELATED past the fold width. */
-const lines = (out: string): Array<string> =>
-	out
-		.replace(/\r?\n[ \t]/gu, "")
-		.split(LINE_BREAK)
-		.map((l) => l.trim())
-		.filter((l) => l !== "");
-
-const upRaw = (text: string): Promise<string> =>
-	Effect.runPromise(
-		decodeVCard(text).pipe(
-			Effect.map(upgradeToV4),
-			Effect.flatMap(encodeVCard),
-		),
-	);
-
-const downRaw = (text: string): Promise<string> =>
-	Effect.runPromise(
-		decodeVCard(text).pipe(
-			Effect.map(downgradeToV3),
-			Effect.flatMap(encodeVCard),
-		),
-	);
-
-const up = (text: string): Promise<Array<string>> => upRaw(text).then(lines);
-const down = (text: string): Promise<Array<string>> =>
-	downRaw(text).then(lines);
 
 const relatedOf = (ls: Array<string>): string =>
 	ls.find((l) => l.startsWith("RELATED")) ?? "";

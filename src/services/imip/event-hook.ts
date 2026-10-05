@@ -65,7 +65,7 @@ const resolveVtimezoneComponent = (
 		);
 	});
 
-export const dispatchForInstance = (
+const dispatchForInstance = (
 	method: ImipMethod,
 	instanceId: InstanceId,
 	organizerUserId: UserId,

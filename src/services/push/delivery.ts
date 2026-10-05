@@ -158,7 +158,7 @@ const buildHeaders = Effect.fn("push.buildHeaders")(function* (
 });
 
 /** Encrypts the message body for one subscription */
-export const encryptFor = Effect.fn("push.encryptFor")(function* (
+const encryptFor = Effect.fn("push.encryptFor")(function* (
 	subscription: PushSubscriptionRow,
 	body: string,
 ) {

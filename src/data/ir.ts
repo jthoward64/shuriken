@@ -6,19 +6,18 @@ import type { Temporal } from "temporal-polyfill";
 // has no built-in support for Temporal types.
 // ---------------------------------------------------------------------------
 
-export const PlainDateSchema: Schema.Schema<Temporal.PlainDate> =
-	Schema.declare(
-		(u): u is Temporal.PlainDate =>
-			typeof u === "object" &&
-			u !== null &&
-			typeof (u as Temporal.PlainDate).year === "number" &&
-			typeof (u as Temporal.PlainDate).month === "number" &&
-			typeof (u as Temporal.PlainDate).day === "number" &&
-			!("hour" in u),
-		{ identifier: "Temporal.PlainDate" },
-	);
+const PlainDateSchema: Schema.Schema<Temporal.PlainDate> = Schema.declare(
+	(u): u is Temporal.PlainDate =>
+		typeof u === "object" &&
+		u !== null &&
+		typeof (u as Temporal.PlainDate).year === "number" &&
+		typeof (u as Temporal.PlainDate).month === "number" &&
+		typeof (u as Temporal.PlainDate).day === "number" &&
+		!("hour" in u),
+	{ identifier: "Temporal.PlainDate" },
+);
 
-export const ZonedDateTimeSchema: Schema.Schema<Temporal.ZonedDateTime> =
+const ZonedDateTimeSchema: Schema.Schema<Temporal.ZonedDateTime> =
 	Schema.declare(
 		(u): u is Temporal.ZonedDateTime =>
 			typeof u === "object" &&
@@ -28,7 +27,7 @@ export const ZonedDateTimeSchema: Schema.Schema<Temporal.ZonedDateTime> =
 		{ identifier: "Temporal.ZonedDateTime" },
 	);
 
-export const PlainDateTimeSchema: Schema.Schema<Temporal.PlainDateTime> =
+const PlainDateTimeSchema: Schema.Schema<Temporal.PlainDateTime> =
 	Schema.declare(
 		(u): u is Temporal.PlainDateTime =>
 			typeof u === "object" &&
@@ -43,7 +42,7 @@ export const PlainDateTimeSchema: Schema.Schema<Temporal.PlainDateTime> =
 // IrParameter
 // ---------------------------------------------------------------------------
 
-export const IrParameterSchema = Schema.Struct({
+const IrParameterSchema = Schema.Struct({
 	name: Schema.String,
 	// Raw parameter value exactly as it appears after the "=" in the content line.
 	// Multi-value parameters (RFC 5545 §3.2) are stored as a comma-joined string
@@ -159,7 +158,7 @@ const IrValueCalAddressSchema = Schema.Struct({
 	value: Schema.String,
 });
 
-export const IrValueSchema = Schema.Union([
+const IrValueSchema = Schema.Union([
 	IrValueTextSchema,
 	IrValueIntegerSchema,
 	IrValueFloatSchema,
@@ -194,7 +193,7 @@ export type IrValueType = IrValue["type"];
 // IrProperty
 // ---------------------------------------------------------------------------
 
-export const IrPropertySchema = Schema.Struct({
+const IrPropertySchema = Schema.Struct({
 	name: Schema.String,
 	parameters: Schema.Array(IrParameterSchema),
 	value: IrValueSchema,

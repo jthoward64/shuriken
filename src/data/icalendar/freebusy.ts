@@ -103,7 +103,7 @@ export const coalescePeriods = (
 const pad2 = (n: number) => String(n).padStart(PAD2, "0");
 const pad4 = (n: number) => String(n).padStart(PAD4, "0");
 
-export const formatUtcDt = (instant: Temporal.Instant): string => {
+const formatUtcDt = (instant: Temporal.Instant): string => {
 	const d = instant.toZonedDateTimeISO("UTC");
 	return `${pad4(d.year)}${pad2(d.month)}${pad2(d.day)}T${pad2(d.hour)}${pad2(d.minute)}${pad2(d.second)}Z`;
 };
@@ -112,7 +112,7 @@ export const formatUtcDt = (instant: Temporal.Instant): string => {
 // RFC 5545 §3.1: fold lines > 75 octets with CRLF + SP
 // ---------------------------------------------------------------------------
 
-export const foldLine = (line: string): string => {
+const foldLine = (line: string): string => {
 	if (line.length <= FOLD_LIMIT) {
 		return line;
 	}

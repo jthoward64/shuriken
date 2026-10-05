@@ -19,8 +19,8 @@ import { IconEdit } from "../../components/icons.tsx";
 // real edit dialog instead of editing inline.
 // ---------------------------------------------------------------------------
 
-export const EVENT_HOVER_CARD_ID = "event-hover-card";
-export const EVENT_HOVER_CARD_BODY_ID = "event-hover-card-body";
+const EVENT_HOVER_CARD_ID = "event-hover-card";
+const EVENT_HOVER_CARD_BODY_ID = "event-hover-card-body";
 
 export const EventHoverCardContainer = (): VNode => (
 	<div

@@ -22,12 +22,13 @@ import {
 	randomBytes,
 	utf8Bytes,
 } from "#src/data/bytes.ts";
-import { PushCryptoError } from "#src/services/push/errors.ts";
+import type { PushCryptoError } from "#src/services/push/errors.ts";
 import {
 	exportPublicKeyRaw,
 	generateEphemeralKeyPair,
 	importSubscriptionPublicKey,
 } from "./keys.ts";
+import { tryCrypto } from "./try-crypto.ts";
 
 /** RFC 8188 section 2.1: the salt in the content coding header */
 const SALT_BYTES = 16;
@@ -53,15 +54,6 @@ const LAST_RECORD_DELIMITER = 0x02;
 const KEY_INFO_PREFIX = utf8Bytes("WebPush: info\0");
 const CEK_INFO = utf8Bytes("Content-Encoding: aes128gcm\0");
 const NONCE_INFO = utf8Bytes("Content-Encoding: nonce\0");
-
-const tryCrypto = <A>(
-	operation: string,
-	f: () => Promise<A>,
-): Effect.Effect<A, PushCryptoError> =>
-	Effect.tryPromise({
-		try: f,
-		catch: (cause) => new PushCryptoError({ operation, cause }),
-	});
 
 interface HkdfInput {
 	readonly operation: string;

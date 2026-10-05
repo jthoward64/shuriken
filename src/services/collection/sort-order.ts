@@ -36,9 +36,6 @@ export const DEFAULT_SORT_ORDER: Readonly<Record<CollectionSortKind, number>> =
 		generated: 1000,
 	};
 
-export const defaultSortOrder = (kind: CollectionSortKind): number =>
-	DEFAULT_SORT_ORDER[kind];
-
 export interface SortableCollection {
 	/** Creation-ordered uuid; lexicographic compare == chronological order. */
 	readonly id: string;

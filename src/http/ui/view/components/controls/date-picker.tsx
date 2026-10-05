@@ -30,7 +30,7 @@ export type DateFieldMode = "date" | "datetime";
  * rather than a fixed instant. Saying so is the difference between a choice and
  * a surprise, so a datetime field says it by default.
  */
-export const FLOATING_TIME_NOTE = "Local time, saved without a timezone.";
+const FLOATING_TIME_NOTE = "Local time, saved without a timezone.";
 
 const NATIVE_TYPE: Record<DateFieldMode, string> = {
 	date: "date",

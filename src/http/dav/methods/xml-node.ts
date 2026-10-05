@@ -6,12 +6,6 @@
 export const isXmlNode = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** True when `value` is an element node or an array of them */
-export const isXmlNodeOrArray = (
-	value: unknown,
-): value is Record<string, unknown> | ReadonlyArray<unknown> =>
-	typeof value === "object" && value !== null;
-
 /** Reads a child of `node` as a string, or undefined when absent or structured */
 export const xmlText = (
 	node: Record<string, unknown>,

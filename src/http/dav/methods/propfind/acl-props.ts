@@ -15,11 +15,11 @@ import { CALDAV_NS, CARDDAV_NS, DAV_NS } from "./ns.ts";
  * Convert a DavPrivilege string ("DAV:read", "CALDAV:schedule-deliver", …)
  * to Clark notation so the multistatus builder can translate it to a prefix.
  */
-export const DAV_PREFIX = "DAV:";
-export const CALDAV_PREFIX = "CALDAV:";
-export const CARDDAV_PREFIX = "CARDDAV:";
+const DAV_PREFIX = "DAV:";
+const CALDAV_PREFIX = "CALDAV:";
+const CARDDAV_PREFIX = "CARDDAV:";
 
-export const privilegeToClark = (p: DavPrivilege): ClarkName => {
+const privilegeToClark = (p: DavPrivilege): ClarkName => {
 	if (p.startsWith(DAV_PREFIX)) {
 		return cn(DAV_NS, p.slice(DAV_PREFIX.length));
 	}

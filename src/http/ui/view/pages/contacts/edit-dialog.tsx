@@ -9,7 +9,7 @@ import type { VNode } from "preact";
 // ---------------------------------------------------------------------------
 
 export const EDIT_CONTACT_POPOVER_ID = "edit-contact-popover";
-export const EDIT_CONTACT_POPOVER_BODY_ID = "edit-contact-popover-body";
+const EDIT_CONTACT_POPOVER_BODY_ID = "edit-contact-popover-body";
 
 export const EditContactPopoverContainer = (): VNode => (
 	<dialog

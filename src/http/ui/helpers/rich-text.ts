@@ -103,7 +103,7 @@ export const sanitizeRichText = (
 	});
 
 /** Renders HTML as readable plain text, preserving list and paragraph structure */
-export const richTextToPlainText = (
+const richTextToPlainText = (
 	html: string,
 ): Effect.Effect<string, InternalError> =>
 	Effect.try({

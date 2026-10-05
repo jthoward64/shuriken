@@ -1,37 +1,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { Effect } from "effect";
-import { decodeVCard, encodeVCard } from "./codec.ts";
-import { downgradeToV3 } from "./downgrade-v3.ts";
-import { upgradeToV4 } from "./upgrade-v4.ts";
-
-const LINE_BREAK = /\r?\n/u;
-
-const vcard = (...parts: Array<string>) => `${parts.join("\r\n")}\r\n`;
-
-// Unfold before splitting: a base64 photo is always folded across many lines.
-const lines = (out: string): Array<string> =>
-	out
-		.replace(/\r?\n[ \t]/gu, "")
-		.split(LINE_BREAK)
-		.map((l) => l.trim())
-		.filter((l) => l !== "");
-
-const up = (text: string): Promise<Array<string>> =>
-	Effect.runPromise(
-		decodeVCard(text).pipe(
-			Effect.map(upgradeToV4),
-			Effect.flatMap(encodeVCard),
-		),
-	).then(lines);
-
-const down = (text: string): Promise<Array<string>> =>
-	Effect.runPromise(
-		decodeVCard(text).pipe(
-			Effect.map(downgradeToV3),
-			Effect.flatMap(encodeVCard),
-		),
-	).then(lines);
+import { down, up, vcard } from "#src/testing/vcard-version.ts";
 
 const photoOf = (ls: Array<string>): string =>
 	ls.find((l) => l.startsWith("PHOTO")) ?? "";

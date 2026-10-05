@@ -21,7 +21,7 @@ export const CALENDAR_COLOR: ClarkName = cn(APPLE_ICAL_NS, "calendar-color");
 // calendar-color, we emit a deterministic pick so client UIs render distinct
 // tiles instead of "no colour" placeholders. Values are RGB with full alpha
 // (#RRGGBBAA per Apple's convention).
-export const DEFAULT_CALENDAR_COLORS: ReadonlyArray<string> = [
+const DEFAULT_CALENDAR_COLORS: ReadonlyArray<string> = [
 	"#F44336FF",
 	"#FF9800FF",
 	"#FFC107FF",

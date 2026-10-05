@@ -34,14 +34,14 @@ const decodeJsonValue = Schema.decodeUnknownOption(
 
 const DEFAULT_PORT = 3000;
 
-export const ServerConfig = Config.all({
+const ServerConfig = Config.all({
 	port: Config.int("port").pipe(Config.withDefault(DEFAULT_PORT)),
 	host: Config.string("host").pipe(Config.withDefault("::")),
 });
 
 const DEFAULT_METRICS_PORT = 9464;
 
-export const MetricsConfig = Config.all({
+const MetricsConfig = Config.all({
 	/**
 	 * Exposes the Prometheus `/metrics` endpoint on a dedicated listener
 	 * (`metricsPort`). Kept off the main HTTP port so the endpoint is never
@@ -58,7 +58,7 @@ export const MetricsConfig = Config.all({
 	),
 });
 
-export const DatabaseConfig = Config.all({
+const DatabaseConfig = Config.all({
 	url: Config.redacted("databaseUrl"),
 });
 
@@ -87,7 +87,7 @@ const roleMapEntries = (parsed: unknown): ReadonlyArray<[string, string]> =>
 			)
 		: [];
 
-export const AuthConfig = Config.all({
+const AuthConfig = Config.all({
 	/**
 	 * Auto-login email. When set, all requests are authenticated as this user
 	 * without credential checks. Use for development or single-user self-hosted
@@ -244,7 +244,7 @@ export const AuthConfig = Config.all({
 // mechanism, which is unauthenticated and token-scoped by design.
 // ---------------------------------------------------------------------------
 
-export const SharingConfig = Config.all({
+const SharingConfig = Config.all({
 	/**
 	 * Who can search the user directory when granting access:
 	 *   - "admin_only"  — only admin/super_admin can search at all; everyone
@@ -278,7 +278,7 @@ const logLevel = Config.string("logLevel").pipe(
 	),
 );
 
-export const LogConfig = Config.all({
+const LogConfig = Config.all({
 	level: logLevel.pipe(Config.withDefault(undefined)),
 });
 
@@ -294,7 +294,7 @@ const DEFAULT_RRULE_TIME_BUDGET_MS = 250;
 // list rather than failing the request.
 // ---------------------------------------------------------------------------
 
-export const RecurrenceConfig = Config.all({
+const RecurrenceConfig = Config.all({
 	/** Hard cap on occurrences enumerated per RRULE expansion call. */
 	rruleMaxOccurrences: Config.int("rruleMaxOccurrences").pipe(
 		Config.withDefault(DEFAULT_RRULE_MAX_OCCURRENCES),
@@ -318,7 +318,7 @@ const DEFAULT_BIRTHDAY_STARTUP_JITTER_MAX_S = 900; // up to 15 min
 const DEFAULT_BIRTHDAY_SWEEP_SPREAD_S = 3600; // spread one sweep over up to 1 hour
 const DEFAULT_TRASH_RETENTION_DAYS = 30;
 
-export const ExternalCalendarConfig = Config.all({
+const ExternalCalendarConfig = Config.all({
 	/**
 	 * How often the background scheduler wakes up to look for due external
 	 * calendars. The actual sync cadence per URL is governed by each row's
@@ -423,7 +423,7 @@ const mailProfilesFrom = (parsed: unknown): ReadonlyArray<MailProfileShape> =>
 				.map((p) => ({ ...p, password: Redacted.make(p.password) }))
 		: [];
 
-export const MailConfig = Config.all({
+const MailConfig = Config.all({
 	/**
 	 * Enables outbound mail. When false (the default), every send is a no-op;
 	 * EmailCredentialService still resolves so callers can preview but the
@@ -544,7 +544,7 @@ const TrashConfig = Config.all({
 	),
 });
 
-export const EmbedConfig = Config.all({
+const EmbedConfig = Config.all({
 	/**
 	 * Exposes chrome-less `/ui/embed/{calendar,contacts,tasks}` variants of the
 	 * authenticated panes, meant to be iframed into another internal tool the
@@ -644,7 +644,7 @@ export const SecurityHeadersConfig = Config.all({
 // UI_ASSET_ROOT explicitly. See src/http/ui/asset-root.ts.
 // ---------------------------------------------------------------------------
 
-export const UiAssetConfig = Config.all({
+const UiAssetConfig = Config.all({
 	assetRoot: Config.string("uiAssetRoot").pipe(Config.option),
 });
 
@@ -667,7 +667,7 @@ const DEFAULT_PUSH_INVALID_RETENTION_DAYS = 3;
 const DEFAULT_PUSH_SWEEP_INTERVAL_S = 60;
 const DEFAULT_PUSH_MAX_REDIRECTS = 3;
 
-export const PushConfig = Config.all({
+const PushConfig = Config.all({
 	enabled: Config.boolean("pushEnabled").pipe(Config.withDefault(true)),
 	/** Uncompressed P-256 point, base64url. Empty means "use the stored key". */
 	vapidPublicKey: Config.string("pushVapidPublicKey").pipe(
@@ -756,7 +756,7 @@ export const PushConfig = Config.all({
 	),
 });
 
-export const AppConfig = Config.all({
+const AppConfig = Config.all({
 	server: ServerConfig,
 	ui: UiAssetConfig,
 	metrics: MetricsConfig,

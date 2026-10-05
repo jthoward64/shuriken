@@ -20,8 +20,9 @@ import { Effect, Schema } from "effect";
 import { Temporal } from "temporal-polyfill";
 import { toBase64Url } from "#src/data/base64url.ts";
 import { utf8Bytes } from "#src/data/bytes.ts";
-import { PushCryptoError } from "#src/services/push/errors.ts";
+import type { PushCryptoError } from "#src/services/push/errors.ts";
 import { importVapidPrivateKey } from "./keys.ts";
+import { tryCrypto } from "./try-crypto.ts";
 
 const MS_PER_SECOND = 1000;
 
@@ -29,7 +30,7 @@ const MS_PER_SECOND = 1000;
  * RFC 8292 section 2: the token SHOULD expire within 24 hours. Held well
  * inside that so clock skew at the push service cannot reject a fresh token.
  */
-export const VAPID_TOKEN_LIFETIME_HOURS = 12;
+const VAPID_TOKEN_LIFETIME_HOURS = 12;
 
 /** Re-sign this long before expiry, so a cached token is never served stale */
 const REFRESH_MARGIN_HOURS = 1;
@@ -87,16 +88,13 @@ const signToken = Effect.fn("push.vapid.sign")(function* (
 		),
 	);
 	const signingInput = `${JWT_HEADER}.${payload}`;
-	const signature = yield* Effect.tryPromise({
-		try: async () => {
-			const raw = await crypto.subtle.sign(
-				SIGN_ALGORITHM,
-				key,
-				utf8Bytes(signingInput),
-			);
-			return new Uint8Array(raw);
-		},
-		catch: (cause) => new PushCryptoError({ operation: "signVapidJwt", cause }),
+	const signature = yield* tryCrypto("signVapidJwt", async () => {
+		const raw = await crypto.subtle.sign(
+			SIGN_ALGORITHM,
+			key,
+			utf8Bytes(signingInput),
+		);
+		return new Uint8Array(raw);
 	});
 	return `${signingInput}.${toBase64Url(signature)}`;
 });

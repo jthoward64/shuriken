@@ -33,7 +33,7 @@ import {
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { PushService } from "#src/services/push/service.ts";
 
-export const PUSH_DONT_NOTIFY_HEADER = "Push-Dont-Notify";
+const PUSH_DONT_NOTIFY_HEADER = "Push-Dont-Notify";
 
 /** The GUC the trigger functions read; see the push triggers migration */
 const GUC_NAME = "shuriken.push_dont_notify";

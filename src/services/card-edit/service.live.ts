@@ -12,7 +12,7 @@ import {
 	notFound,
 } from "#src/domain/errors.ts";
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
-import { Slug } from "#src/domain/types/path.ts";
+import { Slug, slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import { fireAndForgetBirthdayRegenerate } from "#src/services/birthday/event-hook.ts";
 import { BirthdayService } from "#src/services/birthday/service.ts";
@@ -32,13 +32,6 @@ import type { ContactFormData } from "./types.ts";
 // Create / update flow mirrors the external-calendar sync writer: build IR,
 // encode, etag, then atomically persist entity + component tree + instance.
 // ---------------------------------------------------------------------------
-
-const SLUG_MAX_BODY = 120;
-
-const slugFromUid = (uid: string): Slug => {
-	const safe = uid.replace(/[^A-Za-z0-9._-]/gu, "_").slice(0, SLUG_MAX_BODY);
-	return Slug(`${safe || "contact"}.vcf`);
-};
 
 const wrapInDoc = (
 	vcard: ReturnType<typeof buildVcardComponent>,
@@ -130,7 +123,7 @@ const create = (
 		const vcard = buildVcardComponent(uid, form);
 		const canonical = yield* encodeVCard(wrapInDoc(vcard));
 		const etag = ETag(yield* makeEtag(canonical));
-		const slug = slugFromUid(uid);
+		const slug = slugFromUid(uid, "contact", ".vcf");
 		const contentLength = new TextEncoder().encode(canonical).byteLength;
 
 		const { entityId, instanceId } = yield* withTransaction(

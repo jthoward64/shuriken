@@ -14,6 +14,7 @@ import { Effect, Option } from "effect";
 import { fromBase64Url, toBase64Url } from "#src/data/base64url.ts";
 import type { CryptoBytes } from "#src/data/bytes.ts";
 import { PushCryptoError } from "#src/services/push/errors.ts";
+import { tryCrypto } from "./try-crypto.ts";
 
 const P256 = { name: "ECDH", namedCurve: "P-256" } as const;
 const P256_SIGN = { name: "ECDSA", namedCurve: "P-256" } as const;
@@ -22,15 +23,6 @@ const P256_SIGN = { name: "ECDSA", namedCurve: "P-256" } as const;
 export const P256_PUBLIC_KEY_BYTES = 65;
 /** RFC 8291 section 3.2: the authentication secret is 16 octets */
 export const AUTH_SECRET_BYTES = 16;
-
-const tryCrypto = <A>(
-	operation: string,
-	f: () => Promise<A>,
-): Effect.Effect<A, PushCryptoError> =>
-	Effect.tryPromise({
-		try: f,
-		catch: (cause) => new PushCryptoError({ operation, cause }),
-	});
 
 /** Decodes base64url, failing with a typed error rather than throwing */
 export const decodeBase64UrlOrFail = (

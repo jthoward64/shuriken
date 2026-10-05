@@ -710,7 +710,7 @@ const syncOne = (
 		});
 	}).pipe(Effect.catch((err) => logUnexpected(id, err)));
 
-export const ExternalCalendarSyncServiceLive = Layer.effect(
+const ExternalCalendarSyncServiceLive = Layer.effect(
 	ExternalCalendarSyncService,
 	Effect.gen(function* () {
 		const repo = yield* ExternalCalendarRepository;

@@ -25,8 +25,8 @@ import { EventFormBody } from "./event-form.tsx";
 // ---------------------------------------------------------------------------
 
 export const NEW_EVENT_POPOVER_ID = "new-event-popover";
-export const EDIT_EVENT_POPOVER_ID = "edit-event-popover";
-export const EDIT_EVENT_POPOVER_BODY_ID = "edit-event-popover-body";
+const EDIT_EVENT_POPOVER_ID = "edit-event-popover";
+const EDIT_EVENT_POPOVER_BODY_ID = "edit-event-popover-body";
 
 // Shared header: a title plus a native close button (command="request-close"
 // needs no JS, and still gives an unsaved-edits confirm a chance to veto it via

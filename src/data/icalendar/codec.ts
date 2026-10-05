@@ -38,6 +38,7 @@ import {
 	type IrValue,
 	type IrValueType,
 } from "../ir.ts";
+import { tryConvert } from "../try-convert.ts";
 import { ICAL_DEFAULT_TYPES } from "./known.ts";
 
 // ---------------------------------------------------------------------------
@@ -286,25 +287,11 @@ const convertIrToRawComponent = (ir: IrComponent): RawComponent => ({
 // ---------------------------------------------------------------------------
 
 // Property decoding throws on malformed values; surface that as a schema issue
-const rawToIr = (
-	raw: RawComponent,
-): Effect.Effect<IrComponent, SchemaIssue.InvalidValue> =>
-	Effect.try({
-		try: () => convertRawToIrComponent(raw),
-		catch: (e) =>
-			new SchemaIssue.InvalidValue(Option.some(raw), { message: String(e) }),
-	});
+const rawToIr = tryConvert(convertRawToIrComponent);
 
-// Property encoding throws on values it cannot represent (e.g. a named-zone
-// DATE_TIME with no TZID parameter); surface that as a schema issue
-const irToRaw = (
-	ir: IrComponent,
-): Effect.Effect<RawComponent, SchemaIssue.InvalidValue> =>
-	Effect.try({
-		try: () => convertIrToRawComponent(ir),
-		catch: (e) =>
-			new SchemaIssue.InvalidValue(Option.some(ir), { message: String(e) }),
-	});
+// Property encoding throws on values it cannot represent, e.g. a named-zone
+// DATE_TIME with no TZID parameter
+const irToRaw = tryConvert(convertIrToRawComponent);
 
 const ICalPropertyInferrer = RawComponentSchema.pipe(
 	Schema.decodeTo(Schema.toType(IrComponentSchema), {
@@ -360,7 +347,7 @@ const ICalDocumentCodec = Schema.toType(IrComponentSchema).pipe(
  *          →[ICalPropertyInferrer]    IrComponent
  *          →[ICalDocumentCodec]       IrDocument
  */
-export const ICalendarCodec: Schema.Codec<IrDocument, string> =
+const ICalendarCodec: Schema.Codec<IrDocument, string> =
 	TextToRawComponentCodec.pipe(
 		Schema.decodeTo(ICalPropertyInferrer),
 		Schema.decodeTo(ICalDocumentCodec),

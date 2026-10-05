@@ -31,7 +31,7 @@ export const KNOWN_ROLES = ["normal", "admin", "super_admin"] as const;
 export type Role = (typeof KNOWN_ROLES)[number];
 export const DEFAULT_ROLE: Role = "normal";
 
-export const isKnownRole = (raw: string): raw is Role =>
+const isKnownRole = (raw: string): raw is Role =>
 	(KNOWN_ROLES as ReadonlyArray<string>).includes(raw);
 
 export const normaliseRole = (raw: string): Role =>

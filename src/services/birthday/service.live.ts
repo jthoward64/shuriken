@@ -15,7 +15,7 @@ import {
 	type InstanceId,
 	type PrincipalId,
 } from "#src/domain/ids.ts";
-import { Slug } from "#src/domain/types/path.ts";
+import { Slug, slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import { CardIndexRepository } from "#src/services/card-index/repository.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
@@ -64,12 +64,6 @@ const wrapInVcalendar = (vevent: IrComponent): IrDocument => ({
 		components: [vevent],
 	},
 });
-
-const SLUG_MAX_BODY = 120;
-const slugFromUid = (uid: string): Slug => {
-	const safe = uid.replace(/[^A-Za-z0-9._-]/gu, "_").slice(0, SLUG_MAX_BODY);
-	return Slug(`${safe || "birthday"}.ics`);
-};
 
 // Concurrent `regenerate` calls for the same target collection (e.g. two
 // fire-and-forget triggers from bulk vCard writes racing the scheduler tick)
@@ -175,7 +169,7 @@ const insertBirthday = Effect.fn("BirthdayService.insert")(function* (
 		entityId: EntityId(entityRow.id),
 		contentType: "text/calendar",
 		etag: payload.etag,
-		slug: slugFromUid(payload.uid),
+		slug: slugFromUid(payload.uid, "birthday", ".ics"),
 		contentLength: payload.contentLength,
 	});
 });
