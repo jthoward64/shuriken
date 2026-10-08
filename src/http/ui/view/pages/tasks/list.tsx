@@ -1,5 +1,7 @@
 import type { VNode } from "preact";
-import { Button, LinkButton } from "../../components/button.tsx";
+import { taskUrls } from "#src/http/ui/routes/item-urls.ts";
+import { Button } from "../../components/button.tsx";
+import { DetailPaneContainer } from "../../components/detail-pane.tsx";
 import {
 	Badge,
 	type BadgeTone,
@@ -8,16 +10,21 @@ import {
 	Table,
 } from "../../components/display.tsx";
 import { Checkbox } from "../../components/form/form.tsx";
+import { IconRepeat } from "../../components/icons.tsx";
 import { Breadcrumb, PageHeader } from "../../components/page-header.tsx";
 import { Pagination } from "../../components/pagination.tsx";
+import { AssetTags, TASKS_ASSETS } from "../../shell/assets.tsx";
 
 import { SidebarShell } from "../sidebar-shell.tsx";
+import {
+	EditTaskPopoverContainer,
+	NEW_TASK_POPOVER_ID,
+	NewTaskPopover,
+} from "./task-popovers.tsx";
 
 // ---------------------------------------------------------------------------
-// Tasks list page — one calendar's VTODOs in a plain sortable table (no
-// FullCalendar grid; recurrence just shows a "repeats" label like the
-// calendar page's no-JS event list). Mirrors the Contacts list page's
-// sidebar + table + pagination shape.
+// Tasks list page - one calendar's VTODOs in a table. A title opens the detail
+// pane, Edit opens the edit dialog, and both fall back to pages without JS.
 // ---------------------------------------------------------------------------
 
 export interface CalendarOption {
@@ -131,40 +138,52 @@ const StatusBadge = ({ row }: { row: TaskRow }): VNode => (
 	<Badge tone={statusTone(row)}>{row.statusLabel}</Badge>
 );
 
-const taskColumns = (
-	writable: boolean,
-	collectionId: string,
-): ReadonlyArray<Column<TaskRow>> => [
+const taskColumns = (writable: boolean): ReadonlyArray<Column<TaskRow>> => [
 	{
 		header: "Done",
 		headerHidden: true,
 		shrink: true,
-		cell: (t) => (
-			<form
-				method="POST"
-				action={`/ui/api/tasks/${collectionId}/tasks/${t.id}/toggle`}
-				class="contents"
-			>
-				<button
-					type="submit"
-					disabled={!writable}
-					aria-label={t.completed ? "Mark as not done" : "Mark as done"}
-					class="flex size-5 items-center justify-center rounded border border-line text-xs disabled:opacity-40"
+		cell: (t) => {
+			const toggle = taskUrls(t.id).toggle;
+			return (
+				<form
+					method="POST"
+					action={toggle}
+					hx-post={toggle}
+					hx-swap="none"
+					class="contents"
 				>
-					{t.completed ? "✓" : ""}
-				</button>
-			</form>
-		),
+					<button
+						type="submit"
+						disabled={!writable}
+						aria-label={t.completed ? "Mark as not done" : "Mark as done"}
+						class="flex size-5 items-center justify-center rounded border border-line text-xs disabled:opacity-40"
+					>
+						{t.completed ? "✓" : ""}
+					</button>
+				</form>
+			);
+		},
 	},
 	{
 		header: "Title",
 		cell: (t) => (
-			<span class={t.completed ? "text-muted line-through" : undefined}>
-				{t.title}
+			// Without JS the detail page opens in a new tab; with JS it opens in the pane
+			<a
+				href={taskUrls(t.id).preview()}
+				target="_blank"
+				rel="noopener"
+				data-open-pane
+				class={`inline-flex items-center gap-1.5 hover:underline ${t.completed ? "text-muted line-through" : "text-fg"}`}
+			>
 				{t.recurring ? (
-					<span class="ml-1 text-subtle text-xs">(repeats)</span>
+					<IconRepeat
+						class="size-3.5 shrink-0 text-subtle"
+						aria-label="Repeats"
+					/>
 				) : null}
-			</span>
+				{t.title}
+			</a>
 		),
 	},
 	{
@@ -175,18 +194,19 @@ const taskColumns = (
 	},
 	{
 		header: "Priority",
-		cell: (t) => <span class="text-muted">{t.priorityLabel ?? "—"}</span>,
+		cell: (t) => <span class="text-muted">{t.priorityLabel ?? "-"}</span>,
 	},
 	{ header: "Status", cell: (t) => <StatusBadge row={t} /> },
 	{
 		header: "",
 		align: "right",
 		shrink: true,
-		cell: (t) => (
-			<a href={`/ui/tasks/${t.id}`} target="_blank" rel="noopener" class="link">
-				Open
-			</a>
-		),
+		cell: (t) =>
+			writable ? (
+				<a href={taskUrls(t.id).edit} data-edit-task class="link">
+					Edit
+				</a>
+			) : null,
 	},
 ];
 
@@ -225,12 +245,13 @@ export const TasksListPage = ({
 					title="Tasks"
 					actions={
 						selectedWritable && (
-							<LinkButton
-								href={`/ui/tasks/new?calendar=${selectedId}`}
+							<Button
 								variant="primary"
+								commandfor={NEW_TASK_POPOVER_ID}
+								command="show-modal"
 							>
 								New task
-							</LinkButton>
+							</Button>
 						)
 					}
 				/>
@@ -250,18 +271,36 @@ export const TasksListPage = ({
 				</Button>
 			</form>
 
-			<Table
-				columns={taskColumns(selectedWritable, selectedId)}
-				rows={tasks}
-				getKey={(t) => t.id}
-				empty={<EmptyState title="No tasks here." />}
-			/>
+			{/* Re-fetched in place after any write */}
+			<div
+				id="task-list"
+				class="space-y-4"
+				hx-get={listUrl(selectedId, showCompleted, page)}
+				hx-trigger="shuriken:tasks-refresh from:body"
+				hx-select="#task-list"
+				hx-swap="outerHTML"
+			>
+				<Table
+					columns={taskColumns(selectedWritable)}
+					rows={tasks}
+					getKey={(t) => t.id}
+					empty={<EmptyState title="No tasks here." />}
+				/>
 
-			<Pagination
-				label="Tasks pages"
-				page={page}
-				totalPages={totalPages}
-				hrefFor={(n) => listUrl(selectedId, showCompleted, n)}
+				<Pagination
+					label="Tasks pages"
+					page={page}
+					totalPages={totalPages}
+					hrefFor={(n) => listUrl(selectedId, showCompleted, n)}
+				/>
+			</div>
+
+			<AssetTags assets={TASKS_ASSETS} />
+			{selectedWritable ? <NewTaskPopover collectionId={selectedId} /> : null}
+			<EditTaskPopoverContainer />
+			<DetailPaneContainer
+				label="Task details"
+				closeOn={["shuriken:tasks-refresh"]}
 			/>
 		</SidebarShell>
 	);

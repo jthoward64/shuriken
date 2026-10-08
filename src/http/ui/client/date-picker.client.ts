@@ -15,4 +15,4 @@ import { initDatePickers } from "./controls/date-picker.ts";
 // ---------------------------------------------------------------------------
 
 document.addEventListener("DOMContentLoaded", initDatePickers);
-document.addEventListener("htmx:afterSettle", initDatePickers);
+document.addEventListener("htmx:after:settle", initDatePickers);

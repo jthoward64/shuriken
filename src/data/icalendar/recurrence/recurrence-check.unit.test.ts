@@ -509,4 +509,22 @@ describe("getOccurrenceInstantsInRange", () => {
 		});
 		expect(starts(occ)).toEqual(["2024-04-11T12:30:00Z"]);
 	});
+
+	it("counts EXDATE slots toward COUNT (RFC 5545 section 3.8.5.1)", () => {
+		const vevent = makeVevent(
+			"count-exdate@test",
+			zdtProp("DTSTART", "2026-01-01T09:00:00Z[UTC]"),
+			"FREQ=DAILY;COUNT=3",
+			[zdtListProp("EXDATE", ["2026-01-02T09:00:00Z[UTC]"])],
+		);
+		const occ = getOccurrenceInstantsInRange(vcal(vevent), vevent, {
+			queryStart: inst("2026-01-01T00:00:00Z"),
+			queryEnd: inst("2026-02-01T00:00:00Z"),
+			zone: UTC,
+		});
+		expect(starts(occ)).toEqual([
+			"2026-01-01T09:00:00Z",
+			"2026-01-03T09:00:00Z",
+		]);
+	});
 });

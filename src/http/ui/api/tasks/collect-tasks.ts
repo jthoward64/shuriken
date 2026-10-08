@@ -1,4 +1,5 @@
 import { Effect, Option } from "effect";
+import { editTargetOf } from "#src/data/icalendar/series.ts";
 import type {
 	DatabaseError,
 	DavError,
@@ -82,7 +83,7 @@ export const collectTasks = (
 			if (tree === undefined) {
 				continue;
 			}
-			const vtodo = tree.components.find((c) => c.name === "VTODO");
+			const vtodo = Option.getOrUndefined(editTargetOf(tree, "VTODO"));
 			if (!vtodo) {
 				continue;
 			}

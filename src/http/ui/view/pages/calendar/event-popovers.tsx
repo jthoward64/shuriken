@@ -1,5 +1,6 @@
 import type { VNode } from "preact";
 import type { SharePanelData } from "#src/http/ui/helpers/share-panel.ts";
+import { eventCreateUrl } from "#src/http/ui/routes/item-urls.ts";
 import {
 	type EventFormData,
 	emptyEventForm,
@@ -20,7 +21,7 @@ import { EventFormBody } from "./event-form.tsx";
 // path stays the full edit page.
 //
 // Submits carry both `method`/`action` (no-JS full POST → redirect → reload)
-// and `hx-post` (JS → 204 + HX-Trigger `shuriken:calendar-refresh`, which the
+// and `hx-post` (JS → 200 + HX-Trigger `shuriken:calendar-refresh`, which the
 // calendar script uses to close the dialog and refetch without a reload).
 // ---------------------------------------------------------------------------
 
@@ -32,7 +33,7 @@ const EDIT_EVENT_POPOVER_BODY_ID = "edit-event-popover-body";
 // needs no JS, and still gives an unsaved-edits confirm a chance to veto it via
 // the dialog's cancelable `cancel` event). `type="button"` keeps it from
 // submitting a surrounding form.
-const PopoverHeader = ({
+export const PopoverHeader = ({
 	titleId,
 	title,
 	popoverId,
@@ -66,7 +67,7 @@ export const NewEventPopover = ({
 	collectionId: string;
 	form?: EventFormData;
 }): VNode => {
-	const action = `/ui/api/calendar/${collectionId}/events/create`;
+	const action = eventCreateUrl(collectionId);
 	return (
 		<dialog
 			id={NEW_EVENT_POPOVER_ID}
@@ -124,12 +125,14 @@ export const EventEditPopoverForm = ({
 	action,
 	deleteAction,
 	sharePanel,
+	ruleNote,
 }: {
 	title: string;
 	form: EventFormData;
 	action: string;
 	deleteAction: string;
 	sharePanel?: SharePanelData;
+	ruleNote?: string;
 }): VNode => (
 	<>
 		<PopoverHeader
@@ -144,7 +147,12 @@ export const EventEditPopoverForm = ({
 			hx-swap="none"
 			class="mt-4"
 		>
-			<EventFormBody form={form} idPrefix="edit-" autofocus />
+			<EventFormBody
+				form={form}
+				idPrefix="edit-"
+				autofocus
+				ruleNote={ruleNote}
+			/>
 			<div class="flex flex-wrap items-center gap-3 pt-5">
 				<Button type="submit" variant="primary">
 					Save changes

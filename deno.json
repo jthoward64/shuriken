@@ -73,8 +73,6 @@
 		"@std/expect": "jsr:@std/expect@^1.0.19",
 		"@std/fs": "jsr:@std/fs@^1.0.24",
 		"fullcalendar": "npm:fullcalendar@^7.0.0",
-		"@fullcalendar/rrule": "npm:@fullcalendar/rrule@^7.0.0",
-		"rrule": "npm:rrule@^2.6.0",
 		"@resvg/resvg-js": "npm:@resvg/resvg-js@^2.6.2",
 		"png-to-ico": "npm:png-to-ico@^2.1.8",
 		"@catenarycloud/linteffect": "npm:@catenarycloud/linteffect@0.0.7"

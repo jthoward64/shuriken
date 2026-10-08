@@ -1,6 +1,6 @@
 - Comments cleanup
-- Calendar UI overhaul
-- Tasks UI overhaul
+- Calendar UI overhaul (plan: documentation/planning/calendar-rework.md)
+- Tasks UI overhaul (same plan)
 - Automatic screenshot generation
 - UI tests
 - E2E tests

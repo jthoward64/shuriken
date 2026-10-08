@@ -101,8 +101,8 @@ describe("buildVeventComponent / parseVeventToForm round-trip", () => {
 		});
 	});
 
-	// The UI only offers a date for the bound, which widens to midnight local
-	it("widens a date-only UNTIL to midnight for timed events", () => {
+	// UNTIL is an inclusive bound on start times, so the final day keeps its occurrence
+	it("bounds a date-only UNTIL at the series' start time on that day", () => {
 		const v = buildVeventComponent("evt-6", {
 			...emptyEventForm,
 			summary: "X",
@@ -116,7 +116,7 @@ describe("buildVeventComponent / parseVeventToForm round-trip", () => {
 		);
 		expect(rrule?.value).toMatchObject({
 			type: "RECUR",
-			value: "FREQ=DAILY;UNTIL=20260701T000000",
+			value: "FREQ=DAILY;UNTIL=20260701T090000",
 		});
 	});
 

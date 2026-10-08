@@ -57,7 +57,9 @@ export const embedCalendarEventsHandler = (
 		// Public/anonymous widget — no edit affordance ever applies.
 		const events = perCalendar
 			.flat()
-			.map((ev) => toFullCalendarEvent(ev, false));
+			.map((ev) =>
+				toFullCalendarEvent(ev, { readable: false, writable: false }),
+			);
 
 		return Response.json(events, {
 			status: HTTP_OK,

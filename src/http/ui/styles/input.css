@@ -634,13 +634,10 @@
 		border-right: 1px solid rgb(var(--line));
 	}
 
-	/* Contacts preview pane — a popover (`popover="auto"`, opened by contacts.js
-	   via showPopover on every screen size). Mobile: a full-bleed, square-
-	   cornered sheet covering the viewport. Desktop: a right-anchored panel over
-	   a dimmed backdrop that keeps the list visible behind it; clicking the
-	   backdrop
-	   dismisses it. */
-	.contacts-pane {
+	/* Detail pane (contacts, events, tasks) - a popover opened by
+	   client/detail-pane.ts. Mobile: a full-bleed sheet. Desktop: a right-anchored
+	   panel over a dimmed backdrop; clicking the backdrop dismisses it. */
+	.detail-pane {
 		margin: 0 0 0 auto;
 		height: 100dvh;
 		max-height: none;
@@ -649,10 +646,10 @@
 		padding: 0;
 		background: transparent;
 	}
-	.contacts-pane::backdrop {
+	.detail-pane::backdrop {
 		background: rgb(0 0 0 / 0.3);
 	}
-	.contacts-pane-panel {
+	.detail-pane-panel {
 		height: 100%;
 		overflow-y: auto;
 		scrollbar-gutter: stable;
@@ -660,12 +657,12 @@
 		border-radius: 0;
 	}
 	@media (min-width: 1024px) {
-		.contacts-pane {
+		.detail-pane {
 			width: min(30rem, calc(100vw - 2rem));
 			height: calc(100dvh - 2rem);
 			margin: 1rem 1rem 1rem auto;
 		}
-		.contacts-pane-panel {
+		.detail-pane-panel {
 			border-width: 1px;
 			border-radius: 0.375rem;
 		}
@@ -801,6 +798,27 @@ html:not(.js) [data-js-only] {
 	display: none;
 }
 
+/* Edit-form choices (view/pages/calendar/form-sections.tsx): each section
+   renders the inputs for every choice and shows the ones its control picks,
+   so switching needs no JS. Unlayered for the same reason as the rules above:
+   the shown halves carry grid utilities that would otherwise win. */
+.when-fields:has(input[name="allDay"]:checked) [data-when="timed"],
+.when-fields:not(:has(input[name="allDay"]:checked)) [data-when="all-day"] {
+	display: none;
+}
+.repeat-fields:has(select[name="recurrenceFreq"] option[value=""]:checked)
+	[data-repeat="ends"],
+.repeat-fields:not(
+		:has(select[name="recurrenceEnds"] option[value="count"]:checked)
+	)
+	[data-ends="count"],
+.repeat-fields:not(
+		:has(select[name="recurrenceEnds"] option[value="until"]:checked)
+	)
+	[data-ends="until"] {
+	display: none;
+}
+
 /* HTMX request indicators: hidden until an ancestor/self is mid-request. The
    show rules own the flex layout, so the element needs no `display` utility of
    its own (which is exactly what would defeat the `display: none`). */
@@ -873,18 +891,18 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 /* column off-screen. `prefers-reduced-motion` opts out.               */
 /* ------------------------------------------------------------------ */
 @media (prefers-reduced-motion: no-preference) {
-	.contacts-pane {
+	.detail-pane {
 		transform: translateX(100%);
 		transition:
 			transform 0.25s ease,
 			overlay 0.25s ease allow-discrete,
 			display 0.25s ease allow-discrete;
 	}
-	.contacts-pane:popover-open {
+	.detail-pane:popover-open {
 		transform: translateX(0);
 	}
 	@starting-style {
-		.contacts-pane:popover-open {
+		.detail-pane:popover-open {
 			transform: translateX(100%);
 		}
 	}

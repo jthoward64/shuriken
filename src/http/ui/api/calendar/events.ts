@@ -24,6 +24,7 @@ import type { InstanceRepository } from "#src/services/instance/repository.ts";
 import {
 	applyVisibilityToEventView,
 	collectCalendarEvents,
+	eventAccessOf,
 	toFullCalendarEvent,
 } from "./collect-events.ts";
 
@@ -42,10 +43,8 @@ export const parseInstantParam = (
 // GET /ui/api/calendar/:collectionId/events?start=…&end=…
 //
 // Returns FullCalendar-compatible JSON for events in the given calendar.
-// Filtering by start/end is approximate: findOverlappingRange returns a correct
-// superset (including recurring masters that precede the window); the rrule
-// plugin expands occurrences on the client. See collect-events.ts for the
-// shared data path and FullCalendar mapping.
+// Occurrences are expanded server-side; see collect-events.ts for the data
+// path and FullCalendar mapping.
 // ---------------------------------------------------------------------------
 
 export const calendarEventsHandler = (
@@ -80,7 +79,7 @@ export const calendarEventsHandler = (
 			collectionId,
 			"collection",
 		);
-		const hasFullRead = collectionPrivileges.includes("DAV:read");
+		const access = eventAccessOf(collectionPrivileges);
 
 		const rangeStart = parseInstantParam(ctx.url.searchParams.get("start"));
 		const rangeEnd = parseInstantParam(ctx.url.searchParams.get("end"));
@@ -106,7 +105,7 @@ export const calendarEventsHandler = (
 			// fingerprint itself — otherwise a caller whose access level just
 			// changed could get a stale 304 built from their previous tier's
 			// cached body.
-			hasFullRead,
+			access,
 		});
 		const notModified = notModifiedPageResponse(ctx.headers, etag);
 		if (notModified !== undefined) {
@@ -118,12 +117,10 @@ export const calendarEventsHandler = (
 			rangeStart,
 			rangeEnd,
 		);
-		const visibleViews = hasFullRead
+		const visibleViews = access.readable
 			? views
 			: views.map((ev) => applyVisibilityToEventView(ev, "free_busy"));
-		const events = visibleViews.map((ev) =>
-			toFullCalendarEvent(ev, hasFullRead),
-		);
+		const events = visibleViews.map((ev) => toFullCalendarEvent(ev, access));
 
 		return withPageCacheHeaders(
 			new Response(encodeJson(events), {

@@ -2,6 +2,8 @@
 import { Effect, Option } from "effect";
 import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
+import { instantOf } from "#src/data/icalendar/occurrences.ts";
+import { UTC } from "#src/data/icalendar/resolve-floating.ts";
 import type { IrDeadProperties } from "#src/data/ir.ts";
 import { resolveCalendarColor, toCssHex } from "#src/domain/calendar-color.ts";
 import type {
@@ -18,19 +20,20 @@ import {
 	collectCalendarEventsForInstances,
 } from "#src/http/ui/api/calendar/collect-events.ts";
 import {
-	filterViewsByRange,
 	findUncoveredSharedInstances,
+	sharedInstanceAccess,
 } from "#src/http/ui/api/calendar/shared-instances.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
 import { buildNavContext } from "#src/http/ui/helpers/nav-context.ts";
 import type { UiPageOpts } from "#src/http/ui/helpers/page-opts.ts";
 import { listOwnedAndShared } from "#src/http/ui/helpers/shared-collections.ts";
+import { parsePlainYearMonth } from "#src/http/ui/helpers/temporal-parse.ts";
 import {
-	parsePlainDate,
-	parsePlainDateTime,
-	parsePlainYearMonth,
-} from "#src/http/ui/helpers/temporal-parse.ts";
+	formatWhen,
+	monthLabel,
+	recurrenceLabel,
+} from "#src/http/ui/helpers/when-format.ts";
 import {
 	notModifiedPageResponse,
 	PageCacheService,
@@ -75,97 +78,12 @@ const SUBSCRIBE_INTERVALS = SYNC_INTERVAL_OPTIONS.map((o) => ({
 // prev/next nav, and FullCalendar's initialDate in sync.
 // ---------------------------------------------------------------------------
 
-const MONTH_NAMES = [
-	"January",
-	"February",
-	"March",
-	"April",
-	"May",
-	"June",
-	"July",
-	"August",
-	"September",
-	"October",
-	"November",
-	"December",
-] as const;
-
-// Indexed by Temporal `dayOfWeek` − 1 (ISO: Monday = 1 … Sunday = 7).
-const WEEKDAY_NAMES = [
-	"Mon",
-	"Tue",
-	"Wed",
-	"Thu",
-	"Fri",
-	"Sat",
-	"Sun",
-] as const;
-
 /** Parse a `YYYY-MM` param to a PlainYearMonth; fall back to the current month
  * on absence or malformed input. */
 const resolveYearMonth = (raw: string | null): Temporal.PlainYearMonth =>
 	Option.getOrElse(parsePlainYearMonth(raw ?? ""), () =>
 		Temporal.Now.plainDateISO().toPlainYearMonth(),
 	);
-
-const pad2 = (n: number): string => String(n).padStart(2, "0");
-
-const to12Hour = (hour: number, minute: number): string => {
-	const period = hour < 12 ? "AM" : "PM";
-	const h12 = hour % 12 === 0 ? 12 : hour % 12;
-	return `${h12}:${pad2(minute)} ${period}`;
-};
-
-/** Weekday and date, e.g. "Mon, Apr 7" */
-const dayLabel = (date: Temporal.PlainDate | Temporal.PlainDateTime): string =>
-	`${WEEKDAY_NAMES[date.dayOfWeek - 1]}, ${MONTH_NAMES[date.month - 1]} ${date.day}`;
-
-/** Human date/time label for the fallback list; unparseable values show raw. */
-const formatWhen = (ev: CalendarEventView): string => {
-	if (ev.allDay) {
-		return Option.match(parsePlainDate(ev.start), {
-			onNone: () => ev.start,
-			onSome: dayLabel,
-		});
-	}
-	return Option.match(parsePlainDateTime(ev.start), {
-		onNone: () => ev.start,
-		onSome: (dt) => `${dayLabel(dt)} · ${to12Hour(dt.hour, dt.minute)}`,
-	});
-};
-
-/** Human recurrence label from the raw RRULE (FREQ + INTERVAL). */
-const recurrenceLabel = (rruleRaw: string | null): Option.Option<string> => {
-	if (rruleRaw === null) {
-		return Option.none();
-	}
-	let freq = "";
-	let interval = 1;
-	for (const part of rruleRaw.split(";")) {
-		const [k, v] = part.split("=", 2);
-		if (k === "FREQ" && v !== undefined) {
-			freq = v.toUpperCase();
-		} else if (k === "INTERVAL" && v !== undefined) {
-			const n = Number.parseInt(v, 10);
-			if (Number.isFinite(n) && n > 0) {
-				interval = n;
-			}
-		}
-	}
-	const unit: Record<string, string> = {
-		DAILY: "day",
-		WEEKLY: "week",
-		MONTHLY: "month",
-		YEARLY: "year",
-	};
-	const u = unit[freq];
-	if (u === undefined) {
-		return Option.some("Repeats");
-	}
-	return Option.some(
-		interval === 1 ? `Repeats ${u}ly` : `Every ${interval} ${u}s`,
-	);
-};
 
 const utcInstant = (date: Temporal.PlainDate): Temporal.Instant =>
 	date.toZonedDateTime("UTC").toInstant();
@@ -285,6 +203,10 @@ export const calendarViewHandler = (
 		// client's cached copy, skip the expensive per-calendar event queries
 		// below entirely rather than only skipping the HTML transfer.
 		const pageCache = yield* PageCacheService;
+		const sharedAccessOf = yield* sharedInstanceAccess(
+			principal.principalId,
+			uncoveredInstances,
+		);
 		const etag = yield* pageEtag(pageCache.startupToken, {
 			page: "calendar",
 			principal: principal.principalId,
@@ -302,7 +224,11 @@ export const calendarViewHandler = (
 				c.writable,
 				c.hasFullRead,
 			]),
-			uncovered: uncoveredInstances.map((i) => [i.id, i.etag]),
+			uncovered: uncoveredInstances.map((i) => [
+				i.id,
+				i.etag,
+				sharedAccessOf(i.id),
+			]),
 		});
 		const notModified = notModifiedPageResponse(ctx.headers, etag);
 		if (notModified !== undefined) {
@@ -317,15 +243,11 @@ export const calendarViewHandler = (
 			const perCalendar = yield* Effect.forEach(visibleCalendars, (o) => {
 				const views =
 					o.id === SHARED_EVENTS_CALENDAR_ID
-						? collectCalendarEventsForInstances(uncoveredInstances).pipe(
-								Effect.map((vs) =>
-									filterViewsByRange(
-										vs,
-										utcInstant(monthStart),
-										utcInstant(monthEnd),
-									),
-								),
-							)
+						? collectCalendarEventsForInstances(uncoveredInstances, {
+								start: utcInstant(monthStart),
+								end: utcInstant(monthEnd),
+								zone: UTC,
+							})
 						: collectCalendarEvents(
 								// Not the synthetic entry (checked above), so this is a real
 								// collection id.
@@ -333,15 +255,18 @@ export const calendarViewHandler = (
 								utcInstant(monthStart),
 								utcInstant(monthEnd),
 							);
+				// Individually shared events carry their own access, not their calendar's
+				const readableOf = (ev: CalendarEventView): boolean =>
+					o.id === SHARED_EVENTS_CALENDAR_ID
+						? sharedAccessOf(ev.instanceId).readable
+						: o.hasFullRead;
 				return views.pipe(
 					Effect.map((vs) =>
 						vs.map((ev) => ({
-							ev: o.hasFullRead
+							ev: readableOf(ev)
 								? ev
 								: applyVisibilityToEventView(ev, "free_busy"),
-							collectionId: o.id,
 							color: o.color,
-							readable: o.hasFullRead,
 						})),
 					),
 				);
@@ -349,16 +274,21 @@ export const calendarViewHandler = (
 			events = perCalendar
 				.flat()
 				.sort((a, b) =>
-					a.ev.start < b.ev.start ? -1 : a.ev.start > b.ev.start ? 1 : 0,
+					Temporal.Instant.compare(
+						instantOf(a.ev.start, UTC),
+						instantOf(b.ev.start, UTC),
+					),
 				)
-				.map(({ ev, collectionId, color, readable }) => ({
-					id: ev.id,
-					collectionId,
+				.map(({ ev, color }) => ({
+					key: ev.id,
+					id: ev.instanceId,
+					recurrenceId: Option.getOrNull(ev.recurrenceId),
 					title: ev.title,
 					color,
-					when: formatWhen(ev),
-					recurrence: Option.getOrNull(recurrenceLabel(ev.rruleRaw)),
-					readable,
+					when: formatWhen(ev.start),
+					recurrence: Option.getOrNull(
+						Option.map(ev.rruleRaw, recurrenceLabel),
+					),
 				}));
 		}
 
@@ -378,7 +308,7 @@ export const calendarViewHandler = (
 				selfPrincipalId={principal.principalId}
 				visibleIds={visibleCalendars.map((o) => o.id)}
 				monthValue={yearMonth.toString()}
-				monthLabel={`${MONTH_NAMES[yearMonth.month - 1]} ${yearMonth.year}`}
+				monthLabel={monthLabel(yearMonth)}
 				prevMonth={yearMonth.subtract({ months: 1 }).toString()}
 				nextMonth={nextYm.toString()}
 				monthStartIso={monthStart.toString()}

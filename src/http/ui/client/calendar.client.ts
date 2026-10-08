@@ -13,12 +13,12 @@
 //   * Booting FullCalendar (reading config from #fullcalendar data-* attributes,
 //     one event source per visible calendar), replacing the #cal-fallback list.
 //   * Driving the event dialogs: seed + open the New-event dialog on a
-//     calendar drag-select; load the Edit-event fragment on an event click; and
+//     calendar drag-select; open the detail pane on an event click, and the
+//     Edit-event dialog from its Edit button; and
 //     on a `shuriken:calendar-refresh` trigger (emitted by import/create/update/
 //     delete) close any open dialog and refetch — or reload if FullCalendar is
 //     not loaded.
 
-import rrulePlugin from "@fullcalendar/rrule";
 import { Calendar, type EventSourceInput, joinClassNames } from "fullcalendar";
 import dayGridPlugin from "fullcalendar/daygrid";
 import interactionPlugin from "fullcalendar/interaction";
@@ -30,6 +30,10 @@ import listPlugin from "fullcalendar/list";
 // theming instead comes from the class-name-prop options below.
 import "fullcalendar/skeleton.css";
 import timeGridPlugin from "fullcalendar/timegrid";
+import { Temporal } from "temporal-polyfill";
+import { eventUrls } from "../routes/item-urls.ts";
+import { REPEAT_ICON_PATHS } from "../view/components/repeat-icon-paths.ts";
+import { installDetailPane, openDetailPane } from "./detail-pane.ts";
 
 // These ids MUST match src/http/ui/view/pages/calendar/event-popovers.tsx and
 // the `new-` idPrefix on its EventFormBody (client code is self-contained, so
@@ -60,6 +64,70 @@ interface FcEventSourceInput {
 	readonly color?: string;
 	readonly textColor?: string;
 }
+// Each occurrence of a series has its own event id; the instance id addresses the stored event
+const instanceIdOf = (event: {
+	readonly id: string;
+	readonly extendedProps: Record<string, unknown>;
+}): string => {
+	const id = event.extendedProps.instanceId;
+	return typeof id === "string" ? id : event.id;
+};
+
+// The occurrence's slot in its series, or null for a one-off event
+const recurrenceIdOf = (event: {
+	readonly extendedProps: Record<string, unknown>;
+}): string | null => {
+	const key = event.extendedProps.recurrenceId;
+	return typeof key === "string" ? key : null;
+};
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+// The repeat icon, drawn without Preact; matches IconRepeat
+const repeatIcon = (): SVGSVGElement => {
+	const svg = document.createElementNS(SVG_NS, "svg");
+	for (const [k, v] of Object.entries({
+		viewBox: "0 0 24 24",
+		fill: "none",
+		stroke: "currentColor",
+		"stroke-width": "2",
+		"stroke-linecap": "round",
+		"stroke-linejoin": "round",
+		class: "inline-block size-3 shrink-0 align-[-1px] mr-1",
+		role: "img",
+		"aria-label": "Repeats",
+	})) {
+		svg.setAttribute(k, v);
+	}
+	for (const d of REPEAT_ICON_PATHS) {
+		const path = document.createElementNS(SVG_NS, "path");
+		path.setAttribute("d", d);
+		svg.append(path);
+	}
+	return svg;
+};
+
+// A recurring event's content: FullCalendar's own time and title, with the repeat icon before the title
+const recurringEventContent = (info: {
+	readonly timeText: string;
+	readonly timeClass: string;
+	readonly titleClass: string;
+	readonly event: { readonly title: string };
+}): { domNodes: Array<Node> } => {
+	const nodes: Array<Node> = [];
+	if (info.timeText !== "") {
+		const time = document.createElement("div");
+		time.className = info.timeClass;
+		time.textContent = info.timeText;
+		nodes.push(time);
+	}
+	const title = document.createElement("div");
+	title.className = info.titleClass;
+	title.append(repeatIcon(), info.event.title);
+	nodes.push(title);
+	return { domNodes: nodes };
+};
+
 const toFcEventSource = (input: FcEventSourceInput): EventSourceInput => ({
 	id: input.id,
 	url: input.url,
@@ -216,17 +284,15 @@ const closeDialogById = (id: string): void => {
 	}
 };
 
-// --- Hover card (read-only preview, shown on hover + click) -----------------
-// A `popover="manual"` element — not a <dialog> — so it's non-modal and its
-// show/hide is entirely driven from here (no light-dismiss), letting hover and
-// click share the same logic. Positioned next to the trigger via
+// --- Hover card (compact read-only preview) ----------------------------------
+// A `popover="manual"` element, not a <dialog>, so it is non-modal and its
+// show/hide is driven entirely from here. Positioned next to the trigger via
 // getBoundingClientRect, clamped to the viewport.
 const HOVER_OPEN_DELAY_MS = 300;
 const HOVER_CLOSE_DELAY_MS = 200;
 let hoverOpenTimer: number | undefined;
 let hoverCloseTimer: number | undefined;
-// Bumped on every open/click so a slow, superseded fetch never shows stale
-// content after a newer hover/click already resolved.
+// Bumped on every open so a slow, superseded fetch never shows stale content
 let hoverCardToken = 0;
 
 const clearHoverOpenTimer = (): void => {
@@ -265,7 +331,7 @@ const hideHoverCard = (): void => {
 	}
 };
 
-// Fetch + show immediately — used by click, and by the debounced hover open.
+// Fetch + show, after the hover delay; without popover support there is simply no card
 const showHoverCardNow = (url: string, anchor: Element): void => {
 	clearHoverOpenTimer();
 	clearHoverCloseTimer();
@@ -276,7 +342,6 @@ const showHoverCardNow = (url: string, anchor: Element): void => {
 		typeof card.togglePopover !== "function" ||
 		!htmx
 	) {
-		window.location.href = url;
 		return;
 	}
 	const token = ++hoverCardToken;
@@ -310,9 +375,13 @@ const scheduleHoverCardClose = (): void => {
 	hoverCloseTimer = window.setTimeout(hideHoverCard, HOVER_CLOSE_DELAY_MS);
 };
 
-// Open the real Edit dialog for a hover-card's Edit button (or, absent htmx,
-// fall back to navigating there) — the same logic eventClick used before the
-// hover card took over the click gesture.
+// "YYYY-MM-DD" a day earlier; FullCalendar's all-day end is exclusive, the form's last day is not
+const dayBefore = (isoDate: string): string =>
+	Temporal.PlainDate.from(isoDate.slice(0, "YYYY-MM-DD".length))
+		.subtract({ days: 1 })
+		.toString();
+
+// Open the Edit dialog for the detail pane's Edit button, or navigate there without htmx
 const openEditDialog = (url: string): void => {
 	const htmx = getHtmx();
 	if (!htmx) {
@@ -329,6 +398,8 @@ const openEditDialog = (url: string): void => {
 };
 
 (() => {
+	installDetailPane();
+
 	// --- Long-op guard + control enhancement ---------------------------------
 	let inFlight = 0;
 	const guard = (e: BeforeUnloadEvent): string => {
@@ -399,6 +470,18 @@ const openEditDialog = (url: string): void => {
 		}
 	};
 
+	// Seeds the New-event form from a drag-selection; ids follow EventWhenFields with the `new-` prefix
+	const seedNewEvent = (allDay: boolean, start: string, end: string): void => {
+		setChecked("new-allDay", allDay);
+		if (allDay) {
+			setInputValue("new-when-date-start", start);
+			setInputValue("new-when-date-end", dayBefore(end));
+			return;
+		}
+		setInputValue("new-when-start", start.slice(0, "YYYY-MM-DDTHH:mm".length));
+		setInputValue("new-when-end", end.slice(0, "YYYY-MM-DDTHH:mm".length));
+	};
+
 	// Inline dialogs (New event, Add calendar → Create) open natively via
 	// `commandfor`/`command="show-modal"`. Lazily-loaded dialogs (Feeds,
 	// Subscribe) use a real link (no-JS follows it to a full page); with JS,
@@ -423,24 +506,9 @@ const openEditDialog = (url: string): void => {
 			openEditDialog(editTrigger.href);
 			return;
 		}
-		// Sidebar "upcoming events" rows — a real link to the full edit page
-		// (no-JS fallback, and shared-events rows with no edit route); with JS,
-		// jump straight to the edit dialog instead of navigating away — but only
-		// when the row is actually editable (`data-editable`); a free-busy-only
-		// or otherwise non-full-read row has no edit route to open (it would
-		// 403), so it shows the read-only preview card instead, same as hover.
-		const previewTrigger = el.closest("[data-hover-preview]");
-		if (
-			previewTrigger instanceof HTMLAnchorElement &&
-			previewTrigger.dataset.hoverPreview
-		) {
-			e.preventDefault();
-			if (previewTrigger.dataset.editable) {
-				hideHoverCard();
-				openEditDialog(previewTrigger.href);
-			} else {
-				showHoverCardNow(previewTrigger.dataset.hoverPreview, previewTrigger);
-			}
+		// Fallback-list rows and the hover card's Open button: detail-pane.ts opens the pane, the hover card gets out of the way
+		if (el.closest("[data-open-pane]")) {
+			hideHoverCard();
 		}
 	});
 
@@ -475,8 +543,7 @@ const openEditDialog = (url: string): void => {
 		scheduleHoverCardClose();
 	});
 
-	// Keep the card open while the pointer is over it (so the Edit button is
-	// reachable), and let it close once the pointer leaves it.
+	// Keep the card open while the pointer is over it, so its links and Open button are reachable
 	const hoverCardEl = byId(HOVER_CARD_ID);
 	hoverCardEl?.addEventListener("mouseenter", clearHoverCloseTimer);
 	hoverCardEl?.addEventListener("mouseleave", scheduleHoverCardClose);
@@ -652,13 +719,7 @@ const openEditDialog = (url: string): void => {
 		const initialMobile = isMobile();
 
 		calendar = new Calendar(el, {
-			plugins: [
-				dayGridPlugin,
-				timeGridPlugin,
-				listPlugin,
-				interactionPlugin,
-				rrulePlugin,
-			],
+			plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
 			initialView: initialMobile ? "listWeek" : "dayGridMonth",
 			initialDate: el.dataset.initialDate || undefined,
 			height: fillsViewport() ? "100%" : "auto",
@@ -725,36 +786,32 @@ const openEditDialog = (url: string): void => {
 			// Seed the New-event dialog's date fields from the drag-selection, then
 			// open it (mirrors the no-JS button's command="show-modal" path).
 			select: (info) => {
-				setInputValue("new-start", info.startStr);
-				setInputValue("new-end", info.endStr);
-				setChecked("new-allDay", info.allDay);
+				seedNewEvent(info.allDay, info.startStr, info.endStr);
 				openDialog(byId(NEW_POPOVER_ID));
 			},
-			// Hover shows the read-only preview card; click jumps straight to the
-			// real edit dialog (see openEditDialog above). The event's own calendar
-			// (its source id) owns the URL.
+			// Hover shows the compact card; click opens the detail pane, both for the clicked occurrence
 			eventMouseEnter: (info) => {
-				const collectionId = info.event.source?.id ?? el.dataset.active ?? "";
-				const url = `/ui/calendar/${collectionId}/events/${info.event.id}/preview`;
+				const url = eventUrls(instanceIdOf(info.event)).preview(
+					recurrenceIdOf(info.event),
+					"hover",
+				);
 				scheduleHoverCardOpen(url, info.el);
 			},
 			eventMouseLeave: () => {
 				scheduleHoverCardClose();
 			},
-			// A free-busy-only (or otherwise non-full-read) event has no edit
-			// route to open (it would 403) — click falls back to showing the
-			// same read-only preview card hover would, instead of opening a
-			// dialog that immediately breaks.
 			eventClick: (info) => {
-				const collectionId = info.event.source?.id ?? el.dataset.active ?? "";
-				if (info.event.extendedProps.readable === false) {
-					const url = `/ui/calendar/${collectionId}/events/${info.event.id}/preview`;
-					showHoverCardNow(url, info.el);
-					return;
-				}
 				hideHoverCard();
-				openEditDialog(`/ui/calendar/${collectionId}/events/${info.event.id}`);
+				openDetailPane(
+					eventUrls(instanceIdOf(info.event)).preview(
+						recurrenceIdOf(info.event),
+					),
+				);
 			},
+			eventContent: (info) =>
+				info.event.extendedProps.recurring === true
+					? recurringEventContent(info)
+					: true,
 		});
 
 		el.hidden = false;

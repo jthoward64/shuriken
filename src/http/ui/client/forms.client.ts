@@ -25,4 +25,4 @@ const initControls = (): void => {
 };
 
 document.addEventListener("DOMContentLoaded", initControls);
-document.addEventListener("htmx:afterSettle", initControls);
+document.addEventListener("htmx:after:settle", initControls);

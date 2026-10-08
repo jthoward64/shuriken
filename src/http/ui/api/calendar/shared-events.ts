@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { UTC } from "#src/data/icalendar/resolve-floating.ts";
 import type {
 	DatabaseError,
 	DavError,
@@ -15,17 +16,20 @@ import {
 } from "#src/http/ui/page-cache/index.ts";
 import { SHARED_READ_PRIVILEGES } from "#src/services/acl/read-privileges.ts";
 import { AclRepository } from "#src/services/acl/repository.ts";
+import type { AclService } from "#src/services/acl/service.ts";
 import { CollectionRepository } from "#src/services/collection/repository.ts";
 import type { ComponentRepository } from "#src/services/component/index.ts";
 import type { InstanceRepository } from "#src/services/instance/repository.ts";
 import {
+	applyVisibilityToEventView,
 	collectCalendarEventsForInstances,
+	expansionWindow,
 	toFullCalendarEvent,
 } from "./collect-events.ts";
 import { parseInstantParam } from "./events.ts";
 import {
-	filterViewsByRange,
 	findUncoveredSharedInstances,
+	sharedInstanceAccess,
 } from "./shared-instances.ts";
 
 // ---------------------------------------------------------------------------
@@ -45,6 +49,7 @@ export const sharedCalendarEventsHandler = (
 	Response,
 	DavError | DatabaseError | InternalError,
 	| AclRepository
+	| AclService
 	| CollectionRepository
 	| ComponentRepository
 	| InstanceRepository
@@ -74,13 +79,17 @@ export const sharedCalendarEventsHandler = (
 			principal,
 			coveredIds,
 		);
+		const accessOf = yield* sharedInstanceAccess(
+			principal.principalId,
+			instances,
+		);
 		const pageCache = yield* PageCacheService;
 		const etag = yield* pageEtag(pageCache.startupToken, {
 			endpoint: "shared-calendar-events",
 			principal: principal.principalId,
 			start: ctx.url.searchParams.get("start"),
 			end: ctx.url.searchParams.get("end"),
-			instances: instances.map((i) => [i.id, i.etag]),
+			instances: instances.map((i) => [i.id, i.etag, accessOf(i.id)]),
 		});
 		const notModified = notModifiedPageResponse(ctx.headers, etag);
 		if (notModified !== undefined) {
@@ -89,10 +98,20 @@ export const sharedCalendarEventsHandler = (
 
 		const rangeStart = parseInstantParam(ctx.url.searchParams.get("start"));
 		const rangeEnd = parseInstantParam(ctx.url.searchParams.get("end"));
-		const views = yield* collectCalendarEventsForInstances(instances);
-		const events = filterViewsByRange(views, rangeStart, rangeEnd).map((ev) =>
-			toFullCalendarEvent(ev),
-		);
+		// These instances belong to other people's calendars, so there is no single collection zone to read floating times in
+		const window = expansionWindow(rangeStart, rangeEnd);
+		const views = yield* collectCalendarEventsForInstances(instances, {
+			start: window.start,
+			end: window.end,
+			zone: UTC,
+		});
+		const events = views.map((ev) => {
+			const access = accessOf(ev.instanceId);
+			const visible = access.readable
+				? ev
+				: applyVisibilityToEventView(ev, "free_busy");
+			return toFullCalendarEvent(visible, access);
+		});
 
 		return withPageCacheHeaders(
 			new Response(encodeJson(events), {

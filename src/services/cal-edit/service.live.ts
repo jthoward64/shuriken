@@ -1,6 +1,12 @@
 import { Effect, Layer, Option } from "effect";
 import { makeEtag } from "#src/data/etag.ts";
 import { encodeICalendar } from "#src/data/icalendar/codec.ts";
+import {
+	editTargetOf,
+	removeComponents,
+	replaceComponent,
+	seriesOf,
+} from "#src/data/icalendar/series.ts";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import { withTransaction } from "#src/db/transaction.ts";
@@ -19,35 +25,17 @@ import { ComponentRepository } from "#src/services/component/index.ts";
 import { EntityRepository } from "#src/services/entity/index.ts";
 import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
+import { applyEventForm } from "./apply-event-form.ts";
 import { buildVeventComponent } from "./build-vevent.ts";
+import { type AppliedEdit, propText } from "./ical-form.ts";
 import { CalEditService } from "./service.ts";
 import type { EventFormData } from "./types.ts";
 
 // ---------------------------------------------------------------------------
-// Live CalEditService — see service.ts.
-//
-// Edit semantics: when updating, properties the form doesn't surface
-// (ATTENDEE, ORGANIZER, ALARM components, …) are copied from the existing
-// IR tree into the new VEVENT so an edit-save doesn't silently strip them.
-// The form-owned properties (UID, SUMMARY, DTSTART, DTEND, DESCRIPTION,
-// LOCATION, CATEGORIES, RRULE) are replaced wholesale.
+// Live CalEditService, see service.ts. An update applies the form to the
+// stored VCALENDAR in place (see apply-event-form.ts), so properties the form
+// does not show, sibling overrides and VTIMEZONEs all survive an edit.
 // ---------------------------------------------------------------------------
-
-const FORM_OWNED_PROPS = new Set([
-	"UID",
-	"SUMMARY",
-	"DESCRIPTION",
-	"LOCATION",
-	"DTSTART",
-	"DTEND",
-	"CATEGORIES",
-	"RRULE",
-	// ATTENDEE / ORGANIZER are form-managed: the new payload is the
-	// authoritative set. Without this, edits that remove an attendee leave
-	// a stale ATTENDEE in the IR and resend REQUESTs to ghosts.
-	"ATTENDEE",
-	"ORGANIZER",
-]);
 
 const wrapInDoc = (vevent: IrComponent): IrDocument => ({
 	kind: "icalendar",
@@ -72,6 +60,45 @@ const wrapInDoc = (vevent: IrComponent): IrDocument => ({
 });
 
 const newUid = (): string => `${crypto.randomUUID()}@shuriken`;
+
+/** The error for a submitted form that does not build a valid event */
+const invalidFormError = (): InternalError =>
+	new InternalError({ cause: new Error("invalid event form") });
+
+/** The stored root with the edit target replaced, dropping overrides the new pattern no longer has */
+const withEdit = (
+	root: IrComponent,
+	target: IrComponent,
+	applied: AppliedEdit,
+): IrDocument => {
+	const edited = replaceComponent(root, target, applied.component);
+	return {
+		kind: "icalendar",
+		root: applied.dropOverrides
+			? removeComponents(edited, seriesOf(edited, "VEVENT").overrides)
+			: edited,
+	};
+};
+
+/** The document an update writes: the form applied to the stored object, or a fresh object when nothing usable is stored; absent when the form is invalid */
+const editedDocument = (
+	stored: Option.Option<IrComponent>,
+	form: EventFormData,
+	fallbackUid: string,
+): Option.Option<IrDocument> =>
+	Option.match(
+		Option.flatMap(stored, (root) =>
+			Option.map(editTargetOf(root, "VEVENT"), (target) => ({ root, target })),
+		),
+		{
+			onNone: () =>
+				Option.map(buildVeventComponent(fallbackUid, form), wrapInDoc),
+			onSome: ({ root, target }) =>
+				Option.map(applyEventForm(target, form), (applied) =>
+					withEdit(root, target, applied),
+				),
+		},
+	);
 
 /** Persists a new event: entity row, VCALENDAR tree and collection instance. */
 const insertEvent = Effect.fn("CalEditService.insertEvent")(function* (input: {
@@ -167,10 +194,7 @@ const create = (
 
 		const uid = uidOverride ?? newUid();
 		const vevent = yield* Option.match(buildVeventComponent(uid, form), {
-			onNone: () =>
-				Effect.fail(
-					new InternalError({ cause: new Error("invalid event form") }),
-				),
+			onNone: () => Effect.fail(invalidFormError()),
 			onSome: Effect.succeed,
 		});
 		const doc = wrapInDoc(vevent);
@@ -197,24 +221,6 @@ const create = (
 			uid,
 		};
 	});
-
-const mergePreservedProps = (
-	existing: IrComponent | null,
-	rebuilt: IrComponent,
-): IrComponent => {
-	if (!existing) {
-		return rebuilt;
-	}
-	const preserved = existing.properties.filter(
-		(p) => !FORM_OWNED_PROPS.has(p.name),
-	);
-	return {
-		...rebuilt,
-		properties: [...rebuilt.properties, ...preserved],
-		// VALARM / sub-components are also preserved as-is.
-		components: existing.components,
-	};
-};
 
 const update = (
 	instanceId: InstanceId,
@@ -246,28 +252,21 @@ const update = (
 			);
 		}
 		const entityId = EntityId(existing.entityId);
-		const existingDocOpt = yield* componentRepo.loadTree(entityId, "icalendar");
-		const existingVevent =
-			existingDocOpt._tag === "Some"
-				? (existingDocOpt.value.components.find((c) => c.name === "VEVENT") ??
-					null)
-				: null;
-		// Carry UID through — vCard-style logical-UID stability.
-		const uidFromTree =
-			existingVevent?.properties
-				.find((p) => p.name === "UID")
-				?.value.value?.toString() ?? null;
-		const finalUid = uidFromTree ?? `${existing.entityId}@shuriken`;
-
-		const rebuilt = yield* Option.match(buildVeventComponent(finalUid, form), {
-			onNone: () =>
-				Effect.fail(
-					new InternalError({ cause: new Error("invalid event form") }),
-				),
-			onSome: Effect.succeed,
-		});
-		const merged = mergePreservedProps(existingVevent, rebuilt);
-		const doc = wrapInDoc(merged);
+		const storedRoot = yield* componentRepo.loadTree(entityId, "icalendar");
+		const doc = yield* Option.match(
+			editedDocument(storedRoot, form, `${existing.entityId}@shuriken`),
+			{
+				onNone: () => Effect.fail(invalidFormError()),
+				onSome: Effect.succeed,
+			},
+		);
+		const finalUid = Option.getOrElse(
+			Option.filter(
+				Option.map(editTargetOf(doc.root, "VEVENT"), (c) => propText(c, "UID")),
+				(uid) => uid !== "",
+			),
+			() => `${existing.entityId}@shuriken`,
+		);
 		const canonical = yield* encodeICalendar(doc);
 		const etag = ETag(yield* makeEtag(canonical));
 		const contentLength = new TextEncoder().encode(canonical).byteLength;

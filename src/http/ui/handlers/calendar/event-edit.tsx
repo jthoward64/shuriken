@@ -1,5 +1,6 @@
 import { Effect, Option } from "effect";
 import { AppConfigService } from "#src/config.ts";
+import { editTargetOf } from "#src/data/icalendar/series.ts";
 import {
 	type DatabaseError,
 	type DavError,
@@ -12,17 +13,24 @@ import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
 import { buildNavContext } from "#src/http/ui/helpers/nav-context.ts";
 import { buildSharePanelData } from "#src/http/ui/helpers/share-panel.ts";
+import { uneditableRuleNote } from "#src/http/ui/helpers/when-format.ts";
+import { eventUrls } from "#src/http/ui/routes/item-urls.ts";
 import { EventFormPage } from "#src/http/ui/view/pages/calendar/event-form.tsx";
 import { EventEditPopoverForm } from "#src/http/ui/view/pages/calendar/event-popovers.tsx";
+import {
+	AssetTags,
+	ITEM_FORM_ASSETS,
+} from "#src/http/ui/view/shell/assets.tsx";
 import { renderFragment, renderPage } from "#src/http/ui/view/shell/render.tsx";
 import { AclService } from "#src/services/acl/service.ts";
+import { ruleValueOf } from "#src/services/cal-edit/ical-form.ts";
 import { parseVeventToForm } from "#src/services/cal-edit/parse-vevent.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import type { PrincipalService } from "#src/services/principal/index.ts";
 
 // ---------------------------------------------------------------------------
-// GET /ui/calendar/:collectionId/events/:instanceId
+// GET /ui/calendar/events/:instanceId
 // ---------------------------------------------------------------------------
 
 export const eventEditHandler = (
@@ -65,14 +73,18 @@ export const eventEditHandler = (
 		if (Option.isNone(tree)) {
 			return yield* Effect.fail(notFound("Event not found"));
 		}
-		const vevent = tree.value.components.find((c) => c.name === "VEVENT");
+		const vevent = Option.getOrUndefined(editTargetOf(tree.value, "VEVENT"));
 		if (!vevent) {
 			return yield* Effect.fail(notFound("Event not found"));
 		}
 		const form = parseVeventToForm(vevent);
+		const ruleNote = Option.getOrUndefined(
+			Option.flatMap(ruleValueOf(vevent), uneditableRuleNote),
+		);
 		const title = form.summary || "Event";
-		const action = `/ui/api/calendar/${instance.collectionId}/events/${instanceId}/update`;
-		const deleteAction = `/ui/api/calendar/${instance.collectionId}/events/${instanceId}/delete`;
+		const urls = eventUrls(instanceId);
+		const action = urls.update;
+		const deleteAction = urls.delete;
 
 		const sharePanel = yield* buildSharePanelData(
 			principal.principalId,
@@ -91,6 +103,7 @@ export const eventEditHandler = (
 					action={action}
 					deleteAction={deleteAction}
 					sharePanel={sharePanel}
+					ruleNote={ruleNote}
 				/>,
 			);
 		}
@@ -109,7 +122,14 @@ export const eventEditHandler = (
 				deleteAction={deleteAction}
 				backHref={`/ui/calendar?collection=${instance.collectionId}`}
 				sharePanel={sharePanel}
+				ruleNote={ruleNote}
 			/>,
-			{ headers: ctx.headers, title, nav },
+			{
+				headers: ctx.headers,
+				title,
+				nav,
+				extraHead: <AssetTags assets={ITEM_FORM_ASSETS} />,
+				preload: ITEM_FORM_ASSETS,
+			},
 		);
 	});

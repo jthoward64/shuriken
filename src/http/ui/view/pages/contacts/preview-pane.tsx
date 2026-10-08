@@ -1,5 +1,5 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: these repeated vCard properties have no id, and the markup is rendered once server-side with nothing to reconcile
-import type { ComponentChildren, VNode } from "preact";
+import type { VNode } from "preact";
 import { photoSrcFor } from "#src/http/ui/helpers/contact-photo.ts";
 import type {
 	ContactAddress,
@@ -7,26 +7,28 @@ import type {
 	ContactServiceValue,
 	ContactTypedValue,
 } from "#src/services/card-edit/types.ts";
-import { Button, LinkButton } from "../../components/button.tsx";
+import { LinkButton } from "../../components/button.tsx";
+import {
+	DetailPaneContainer,
+	DetailRow,
+	PaneFrame,
+	PaneSection,
+} from "../../components/detail-pane.tsx";
 import { Badge } from "../../components/display.tsx";
-import { IconChevronLeft, IconEdit } from "../../components/icons.tsx";
+import { IconEdit } from "../../components/icons.tsx";
 import { RelationList, type ResolvedRelation } from "./relations.tsx";
 
 // ---------------------------------------------------------------------------
 // Contact preview pane — a read-only view of every populated contact field.
 //
 // Rendered three ways by contactsPreviewHandler:
-//   - as a fragment swapped into `#contacts-pane-body` (desktop split column /
-//     mobile slide-over), driven by contacts.js on a row click;
+//   - as a fragment swapped into the shared detail pane on a row click;
 //   - as a full standalone page (the no-JS "open in new tab" fallback).
 // The compact hover card (hover-card.tsx) is a separate, smaller preview.
 //
 // Strictly read-only: it renders no named form inputs, so it never pollutes
 // the `closest("form")` queries the mounted New/Edit forms rely on.
 // ---------------------------------------------------------------------------
-
-const CONTACTS_PANE_ID = "contacts-pane";
-const CONTACTS_PANE_BODY_ID = "contacts-pane-body";
 
 // Preference is the single canonical `preferred` flag (parse-vcard folds any
 // legacy `TYPE=pref` into it and strips the token), so `types` never carries `pref`.
@@ -36,36 +38,6 @@ const PreferredBadge = (): VNode => (
 	<Badge tone="brand" class="shrink-0">
 		Preferred
 	</Badge>
-);
-
-// A titled group, rendered only when it has content.
-const PaneSection = ({
-	title,
-	children,
-}: {
-	title: string;
-	children: ComponentChildren;
-}): VNode => (
-	<section class="space-y-1.5">
-		<h3 class="font-semibold text-subtle text-xs uppercase tracking-wider">
-			{title}
-		</h3>
-		{children}
-	</section>
-);
-
-// A single label/value line for scalar fields.
-const DetailRow = ({
-	label,
-	value,
-}: {
-	label: string;
-	value: string;
-}): VNode => (
-	<div class="flex items-baseline justify-between gap-3">
-		<span class="shrink-0 text-muted text-sm">{label}</span>
-		<span class="min-w-0 break-words text-right text-fg text-sm">{value}</span>
-	</div>
 );
 
 const TypedValueList = ({
@@ -233,14 +205,18 @@ const ContactDetails = ({
 		{dates.length > 0 && (
 			<PaneSection title="Dates">
 				{dates.map((d) => (
-					<DetailRow key={d.label} label={d.label} value={d.value} />
+					<DetailRow key={d.label} label={d.label}>
+						{d.value}
+					</DetailRow>
 				))}
 			</PaneSection>
 		)}
 		{identity.length > 0 && (
 			<PaneSection title="Details">
 				{identity.map((d) => (
-					<DetailRow key={d.label} label={d.label} value={d.value} />
+					<DetailRow key={d.label} label={d.label}>
+						{d.value}
+					</DetailRow>
 				))}
 			</PaneSection>
 		)}
@@ -324,100 +300,61 @@ export const ContactPreviewPane = ({
 		.map((s) => s.trim())
 		.filter((s) => s !== "");
 
-	// Back control: on the standalone page it returns to the list (all sizes);
-	// in the pane it closes the overlay and is only needed on mobile (desktop
-	// keeps the pane open beside the list).
-	const backBar = standalone ? (
-		<div class="mb-3">
-			<LinkButton href="/ui/contacts" variant="ghost" size="sm">
-				<IconChevronLeft class="size-4" />
-				Back
-			</LinkButton>
-		</div>
-	) : (
-		<div class="mb-3 lg:hidden">
-			<Button
-				variant="ghost"
-				size="sm"
-				popovertarget={CONTACTS_PANE_ID}
-				popovertargetaction="hide"
-				aria-label="Close preview"
-			>
-				<IconChevronLeft class="size-4" />
-				Back
-			</Button>
-		</div>
-	);
-
 	return (
-		<div class="flex h-full min-h-0 flex-col">
-			{backBar}
-			<div class="min-h-0 flex-1 space-y-5 overflow-y-auto">
-				<div class="flex items-start gap-3">
-					{photoSrc !== "" ? (
-						<img
-							src={photoSrc}
-							alt=""
-							loading="lazy"
-							class="size-16 shrink-0 rounded-full bg-surface-2 object-cover"
-						/>
-					) : (
-						<span
-							class="flex size-16 shrink-0 items-center justify-center rounded-full bg-surface-2 font-medium text-muted text-xl"
-							aria-hidden="true"
-						>
-							{(form.fn.trim().charAt(0) || "?").toUpperCase()}
-						</span>
-					)}
-					<div class="min-w-0 flex-1">
-						<h2 class="break-words font-semibold text-fg text-lg">
-							{form.fn || "(no name)"}
-						</h2>
-						{orgLine !== "" && (
-							<p class="break-words text-muted text-sm">{orgLine}</p>
-						)}
-					</div>
-					<LinkButton
-						href={editHref}
-						size="sm"
-						data-edit-contact
-						class="shrink-0"
+		<PaneFrame standalone={standalone} backHref="/ui/contacts">
+			<div class="flex items-start gap-3">
+				{photoSrc !== "" ? (
+					<img
+						src={photoSrc}
+						alt=""
+						loading="lazy"
+						class="size-16 shrink-0 rounded-full bg-surface-2 object-cover"
+					/>
+				) : (
+					<span
+						class="flex size-16 shrink-0 items-center justify-center rounded-full bg-surface-2 font-medium text-muted text-xl"
+						aria-hidden="true"
 					>
-						<IconEdit class="size-4" />
-						Edit
-					</LinkButton>
+						{(form.fn.trim().charAt(0) || "?").toUpperCase()}
+					</span>
+				)}
+				<div class="min-w-0 flex-1">
+					<h2 class="break-words font-semibold text-fg text-lg">
+						{form.fn || "(no name)"}
+					</h2>
+					{orgLine !== "" && (
+						<p class="break-words text-muted text-sm">{orgLine}</p>
+					)}
 				</div>
-
-				<ContactMethods form={form} />
-				<ContactDetails
-					form={form}
-					relations={relations}
-					dates={dates}
-					identity={identity}
-					categories={categories}
-				/>
+				<LinkButton
+					href={editHref}
+					size="sm"
+					data-edit-contact
+					data-pane-focus
+					class="shrink-0"
+				>
+					<IconEdit class="size-4" />
+					Edit
+				</LinkButton>
 			</div>
-		</div>
+
+			<ContactMethods form={form} />
+			<ContactDetails
+				form={form}
+				relations={relations}
+				dates={dates}
+				identity={identity}
+				categories={categories}
+			/>
+		</PaneFrame>
 	);
 };
 
-// The pane shell rendered once on the list page — a popover (`popover="auto"`)
-// so a backdrop click / Escape dismisses it natively. contacts.js opens it via
-// showPopover() on a row click and swaps the preview into its body.
+// The pane shell rendered once on the list page; client/detail-pane.ts opens it on a row click
 export const ContactsPaneContainer = (): VNode => (
-	<dialog
-		id={CONTACTS_PANE_ID}
-		popover="auto"
-		aria-label="Contact preview"
-		class="contacts-pane"
-	>
-		<div
-			id={CONTACTS_PANE_BODY_ID}
-			class="contacts-pane-panel card card-pad h-full"
-		>
-			<PanePlaceholder />
-		</div>
-	</dialog>
+	<DetailPaneContainer label="Contact preview" closeOn={["contacts:changed"]}>
+		<PanePlaceholder />
+	</DetailPaneContainer>
 );
 
 // Empty state shown in the desktop pane before a contact is selected.

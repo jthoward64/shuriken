@@ -3,6 +3,7 @@ import { resolveCalendarZone } from "#src/data/icalendar/calendar-zone.ts";
 import { decodeICalendar } from "#src/data/icalendar/codec.ts";
 import type { ResolutionZone } from "#src/data/icalendar/resolve-floating.ts";
 import { UTC } from "#src/data/icalendar/resolve-floating.ts";
+import { editTargetOf } from "#src/data/icalendar/series.ts";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import type {
 	DatabaseError,
@@ -94,8 +95,8 @@ const dispatchForInstance = (
 		if (Option.isNone(tree)) {
 			return;
 		}
-		const vevent: IrComponent | undefined = tree.value.components.find(
-			(c) => c.name === "VEVENT",
+		const vevent: IrComponent | undefined = Option.getOrUndefined(
+			editTargetOf(tree.value, "VEVENT"),
 		);
 		if (!vevent) {
 			return;

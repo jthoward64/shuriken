@@ -1,21 +1,17 @@
 import type { VNode } from "preact";
 import type { SharePanelData } from "#src/http/ui/helpers/share-panel.ts";
-import type {
-	EventFormData,
-	RecurrenceFreq,
-} from "#src/services/cal-edit/types.ts";
+import type { EventFormData } from "#src/services/cal-edit/types.ts";
 import { Button, LinkButton } from "../../components/button.tsx";
+import { TagCombobox } from "../../components/controls/tag-combobox.tsx";
 import { Card } from "../../components/display.tsx";
-import {
-	Checkbox,
-	Field,
-	Textarea,
-	TextInput,
-} from "../../components/form/form.tsx";
-import { Select } from "../../components/form/select.tsx";
+import { Field, Textarea, TextInput } from "../../components/form/form.tsx";
 import { Breadcrumb, PageHeader } from "../../components/page-header.tsx";
-
 import { SharePanel } from "../share-panel.tsx";
+import {
+	EventWhenFields,
+	FormSection,
+	RepeatFields,
+} from "./form-sections.tsx";
 
 // ---------------------------------------------------------------------------
 // Event create/edit form.
@@ -28,26 +24,28 @@ import { SharePanel } from "../share-panel.tsx";
 // so the server parses them identically regardless of instance.
 // ---------------------------------------------------------------------------
 
-const FREQ_OPTIONS: ReadonlyArray<{ value: RecurrenceFreq; label: string }> = [
-	{ value: "", label: "None" },
-	{ value: "DAILY", label: "Daily" },
-	{ value: "WEEKLY", label: "Weekly" },
-	{ value: "MONTHLY", label: "Monthly" },
-	{ value: "YEARLY", label: "Yearly" },
-];
-
 export interface EventFormBodyProps {
 	readonly form: EventFormData;
 	/** Namespace for field ids so multiple instances coexist (e.g. "new-"). */
 	readonly idPrefix?: string;
 	/** Focus the title on render (popovers focus their first field on show). */
 	readonly autofocus?: boolean;
+	/** Describes a stored repeat pattern with parts the form cannot edit */
+	readonly ruleNote?: string;
 }
+
+/** Splits a CSV field into tags */
+const csvTags = (csv: string): ReadonlyArray<string> =>
+	csv
+		.split(",")
+		.map((t) => t.trim())
+		.filter((t) => t !== "");
 
 export const EventFormBody = ({
 	form,
 	idPrefix = "",
 	autofocus = false,
+	ruleNote,
 }: EventFormBodyProps): VNode => {
 	const id = (name: string) => `${idPrefix}${name}`;
 	return (
@@ -62,32 +60,9 @@ export const EventFormBody = ({
 				/>
 			</Field>
 
-			<Checkbox
-				id={id("allDay")}
-				label="All-day event"
-				name="allDay"
-				checked={form.allDay}
-			/>
+			<EventWhenFields idPrefix={idPrefix} form={form} />
 
-			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-				<Field for={id("start")} label="Start" required>
-					<TextInput
-						required
-						id={id("start")}
-						name="start"
-						value={form.start}
-						placeholder="YYYY-MM-DDTHH:mm or YYYY-MM-DD"
-					/>
-				</Field>
-				<Field for={id("end")} label="End">
-					<TextInput
-						id={id("end")}
-						name="end"
-						value={form.end}
-						placeholder="YYYY-MM-DDTHH:mm or YYYY-MM-DD"
-					/>
-				</Field>
-			</div>
+			<RepeatFields idPrefix={idPrefix} form={form} ruleNote={ruleNote} />
 
 			<Field for={id("location")} label="Location">
 				<TextInput id={id("location")} name="location" value={form.location} />
@@ -101,31 +76,26 @@ export const EventFormBody = ({
 				/>
 			</Field>
 
-			<Field for={id("categoriesCsv")} label="Categories (comma-separated)">
-				<TextInput
-					id={id("categoriesCsv")}
-					name="categoriesCsv"
-					value={form.categoriesCsv}
-				/>
-			</Field>
-
-			<fieldset class="space-y-3 rounded border border-line p-4">
-				<legend class="form-label px-1">Attendees</legend>
+			<FormSection title="People" open={form.attendees.length > 0}>
 				<Field
 					for={id("attendeesCsv")}
-					label="Email addresses (one per line or comma-separated)"
+					label="Attendees"
+					hint="Attendees on other servers get an email invitation when the event is saved or cancelled."
 				>
-					<Textarea
+					<TagCombobox
 						id={id("attendeesCsv")}
 						name="attendeesCsv"
-						placeholder="alice@example.com&#10;bob@example.org"
-						value={form.attendees.join("\n")}
+						value={form.attendees}
+						endpoint="/ui/contacts/email-options"
+						validate="email"
+						allowCustom
+						placeholder="Add people by name or email"
 					/>
 				</Field>
 				<Field
 					for={id("organizer")}
-					label="Organizer (optional override)"
-					hint="Non-local attendees receive an iMIP invite when the event is saved or cancelled."
+					label="Organizer"
+					hint="Leave blank to organize it yourself."
 				>
 					<TextInput
 						type="email"
@@ -134,39 +104,19 @@ export const EventFormBody = ({
 						value={form.organizer}
 					/>
 				</Field>
-			</fieldset>
+			</FormSection>
 
-			<fieldset class="space-y-3 rounded border border-line p-4">
-				<legend class="form-label px-1">Repeat</legend>
-				<Field for={id("recurrenceFreq")} label="Frequency">
-					<Select
-						id={id("recurrenceFreq")}
-						name="recurrenceFreq"
-						options={FREQ_OPTIONS}
-						value={form.recurrenceFreq}
+			<FormSection title="More" open={form.categoriesCsv !== ""}>
+				<Field for={id("categoriesCsv")} label="Categories">
+					<TagCombobox
+						id={id("categoriesCsv")}
+						name="categoriesCsv"
+						value={csvTags(form.categoriesCsv)}
+						allowCustom
+						placeholder="Add categories"
 					/>
 				</Field>
-				<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-					<Field for={id("recurrenceCount")} label="Occurrence count">
-						<TextInput
-							type="number"
-							min={1}
-							id={id("recurrenceCount")}
-							name="recurrenceCount"
-							value={form.recurrenceCount}
-						/>
-					</Field>
-					<Field for={id("recurrenceUntil")} label="Or until">
-						<TextInput
-							type="date"
-							id={id("recurrenceUntil")}
-							name="recurrenceUntil"
-							value={form.recurrenceUntil}
-						/>
-					</Field>
-				</div>
-				<p class="form-hint">Count wins over Until when both are set.</p>
-			</fieldset>
+			</FormSection>
 		</div>
 	);
 };
@@ -182,6 +132,7 @@ export interface EventFormPageProps {
 	readonly backHref: string;
 	/** Undefined in "new" mode (nothing to share until the event exists). */
 	readonly sharePanel?: SharePanelData;
+	readonly ruleNote?: string;
 }
 
 // Standalone page — the no-JS path for editing an event (and the fallback if
@@ -195,6 +146,7 @@ export const EventFormPage = ({
 	deleteAction,
 	backHref,
 	sharePanel,
+	ruleNote,
 }: EventFormPageProps): VNode => (
 	<div class="mx-auto max-w-2xl space-y-6">
 		<div>
@@ -206,7 +158,7 @@ export const EventFormPage = ({
 
 		<Card>
 			<form method="POST" action={action}>
-				<EventFormBody form={form} idPrefix="edit-" />
+				<EventFormBody form={form} idPrefix="edit-" ruleNote={ruleNote} />
 				<div class="flex flex-wrap gap-3 pt-5">
 					<Button type="submit" variant="primary">
 						{mode === "edit" ? "Save changes" : "Create event"}

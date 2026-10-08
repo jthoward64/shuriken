@@ -21,6 +21,8 @@ export interface EventFormData {
 	 */
 	readonly start: string;
 	readonly end: string;
+	/** How times are written: "" floating, "UTC", or the TZID the stored item uses. Not user-editable; an edit keeps the stored form */
+	readonly timeZone: string;
 	/** Empty string = no recurrence. */
 	readonly recurrenceFreq: RecurrenceFreq;
 	/** Optional positive integer; empty string = unbounded. */
@@ -44,6 +46,7 @@ export const emptyEventForm: EventFormData = {
 	categoriesCsv: "",
 	allDay: false,
 	start: "",
+	timeZone: "",
 	end: "",
 	recurrenceFreq: "",
 	recurrenceCount: "",

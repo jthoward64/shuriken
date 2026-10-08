@@ -1,6 +1,16 @@
-import { Effect, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { Effect, Match, Option } from "effect";
+import { Temporal } from "temporal-polyfill";
 import { resolveCalendarZone } from "#src/data/icalendar/calendar-zone.ts";
+import {
+	type EventTime,
+	type ExpansionQuery,
+	expandSeries,
+	type Occurrence,
+	type RecurrenceKey,
+} from "#src/data/icalendar/occurrences.ts";
+import type { ResolutionZone } from "#src/data/icalendar/resolve-floating.ts";
+import { seriesOf } from "#src/data/icalendar/series.ts";
 import type { IrComponent } from "#src/data/ir.ts";
 import type { ShareLinkVisibility } from "#src/db/drizzle/schema/index.ts";
 import type {
@@ -14,10 +24,6 @@ import {
 	InstanceId,
 	type UuidString,
 } from "#src/domain/ids.ts";
-import {
-	parsePlainDate,
-	parsePlainDateTime,
-} from "#src/http/ui/helpers/temporal-parse.ts";
 import { parseVeventToForm } from "#src/services/cal-edit/parse-vevent.ts";
 import { CalIndexRepository } from "#src/services/cal-index/index.ts";
 import { CollectionRepository } from "#src/services/collection/index.ts";
@@ -33,33 +39,36 @@ import {
 } from "#src/services/share-link/visibility-policy.ts";
 
 // ---------------------------------------------------------------------------
-// Shared calendar-event collection — the single data path behind both the
-// FullCalendar JSON feed (api/calendar/events.ts) and the no-JS server-rendered
-// event list (handlers/calendar/view.ts). Narrows candidate events in SQL via
-// findOverlappingRange (a correct superset that keeps recurring masters whose
-// series precede the window) and projects each VEVENT's owned fields.
-//
-// Recurrence expansion stays client-side (FullCalendar's rrule plugin); the
-// no-JS list shows each series once with a "repeats …" label rather than
-// expanding occurrences server-side.
+// The single data path behind the FullCalendar JSON feed, the no-JS event list
+// and the embed widget. Candidates are narrowed in SQL by findOverlappingRange
+// (a superset), then each calendar object is expanded server-side into the
+// occurrences that overlap the window, honoring EXDATE, RDATE and overrides.
 // ---------------------------------------------------------------------------
 
-/** Projected view of a VEVENT, engine-agnostic. `rruleRaw` is the verbatim
- * RRULE RECUR value (e.g. `FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE`) — no parts
- * dropped — or null for a non-recurring event. */
+/** One occurrence of a VEVENT, engine-agnostic */
 export interface CalendarEventView {
+	/** Unique per occurrence */
 	readonly id: string;
+	readonly instanceId: string;
+	/** The slot this occurrence fills, for occurrences and overrides of a series */
+	readonly recurrenceId: Option.Option<RecurrenceKey>;
 	readonly title: string;
-	readonly allDay: boolean;
-	/** Master DTSTART, ISO local (`YYYY-MM-DD` all-day / `YYYY-MM-DDTHH:mm`). */
-	readonly start: string;
-	/** DTEND in the same ISO form, or null when the event has no DTEND. */
-	readonly end: string | null;
-	readonly rruleRaw: string | null;
+	readonly start: EventTime;
+	readonly end: Option.Option<EventTime>;
+	/** The series' verbatim RRULE value, also set on its overrides */
+	readonly rruleRaw: Option.Option<string>;
 	readonly description: string;
 	readonly location: string;
 	readonly categoriesCsv: string;
 }
+
+/** True for an all-day occurrence */
+export const isAllDay = (ev: CalendarEventView): boolean =>
+	ev.start.kind === "date";
+
+/** True when the occurrence belongs to a recurring series */
+export const isRecurring = (ev: CalendarEventView): boolean =>
+	Option.isSome(ev.recurrenceId) || Option.isSome(ev.rruleRaw);
 
 /** Apply a share-link's visibility rule to a projected event view — used by
  * the public embed widget's JSON event feed (see http/embed/events.ts). Same
@@ -81,47 +90,77 @@ export const applyVisibilityToEventView = (
 	};
 };
 
-// The RRULE straight from the IR so INTERVAL/BYDAY/BYMONTHDAY etc. survive
-// verbatim - the form parser only keeps FREQ/COUNT/UNTIL
-const rawRrule = (vevent: IrComponent): string | null => {
-	const rruleProp = vevent.properties.find((p) => p.name === "RRULE");
-	return rruleProp && rruleProp.value.type === "RECUR"
-		? rruleProp.value.value
-		: null;
+// The RRULE straight from the IR so INTERVAL/BYDAY/BYMONTHDAY etc. survive verbatim
+const rawRrule = (vevent: IrComponent): Option.Option<string> => {
+	const rule = vevent.properties.find((p) => p.name === "RRULE")?.value;
+	return rule?.type === "RECUR" ? Option.some(rule.value) : Option.none();
 };
 
-// Project one instance's VEVENT into a view row, or none when it carries no usable one
 const toEventView = (
 	inst: InstanceRow,
-	tree: IrComponent,
-): Option.Option<CalendarEventView> => {
-	const vevent = tree.components.find((c) => c.name === "VEVENT");
-	if (!vevent) {
-		return Option.none();
-	}
-	const form = parseVeventToForm(vevent);
-	if (form.start === "") {
-		return Option.none();
-	}
-	return Option.some({
-		id: inst.id,
+	occ: Occurrence,
+	seriesRule: Option.Option<string>,
+): CalendarEventView => {
+	const form = parseVeventToForm(occ.component);
+	const id = Option.match(occ.recurrenceId, {
+		onNone: () => inst.id,
+		onSome: (key) => `${inst.id}:${key}`,
+	});
+	return {
+		id,
+		instanceId: inst.id,
+		recurrenceId: occ.recurrenceId,
 		title: form.summary || "(no title)",
-		allDay: form.allDay,
-		start: form.start,
-		end: form.end !== "" ? form.end : null,
-		rruleRaw: rawRrule(vevent),
+		start: occ.start,
+		end: occ.end,
+		rruleRaw: seriesRule,
 		description: form.description,
 		location: form.location,
 		categoriesCsv: form.categoriesCsv,
-	});
+	};
 };
 
-/** Load component trees for the given instance rows and project each VEVENT
- * into a {@link CalendarEventView}. The shared tail of both `collectCalendarEvents`
- * (per-collection) and the individually-shared-instance path (no owning
- * collection to scope a `findOverlappingRange` query by). */
+// Expand one calendar object into its occurrences in the window
+const viewsForTree = (
+	inst: InstanceRow,
+	tree: IrComponent,
+	query: ExpansionQuery,
+): ReadonlyArray<CalendarEventView> => {
+	const seriesRule = Option.flatMap(seriesOf(tree, "VEVENT").master, rawRrule);
+	return expandSeries(tree, "VEVENT", query).map((occ) =>
+		toEventView(inst, occ, seriesRule),
+	);
+};
+
+const HOURS_PER_DAY = 24;
+const MAX_WINDOW_DAYS = 400;
+const DEFAULT_WINDOW_DAYS = 366;
+// Instant arithmetic only takes exact units, so days are written as hours
+const MAX_WINDOW = Temporal.Duration.from({
+	hours: MAX_WINDOW_DAYS * HOURS_PER_DAY,
+});
+const DEFAULT_WINDOW = Temporal.Duration.from({
+	hours: DEFAULT_WINDOW_DAYS * HOURS_PER_DAY,
+});
+
+/** A finite expansion window: a missing bound defaults to a year from the other (or from now), and the span is capped at 400 days */
+export const expansionWindow = (
+	start: Temporal.Instant | null,
+	end: Temporal.Instant | null,
+): { readonly start: Temporal.Instant; readonly end: Temporal.Instant } => {
+	const from = start ?? end?.subtract(DEFAULT_WINDOW) ?? Temporal.Now.instant();
+	const to = end ?? from.add(DEFAULT_WINDOW);
+	const cap = from.add(MAX_WINDOW);
+	return {
+		start: from,
+		end: Temporal.Instant.compare(to, cap) > 0 ? cap : to,
+	};
+};
+
+/** Load the given instances' component trees and expand each into the occurrences overlapping the window */
 export const collectCalendarEventsForInstances = (
 	instances: ReadonlyArray<InstanceRow>,
+	query: ExpansionQuery,
 ): Effect.Effect<
 	ReadonlyArray<CalendarEventView>,
 	DavError | DatabaseError | InternalError,
@@ -139,7 +178,19 @@ export const collectCalendarEventsForInstances = (
 
 		return instances.flatMap((inst) => {
 			const tree = trees.get(EntityId(inst.entityId));
-			return tree === undefined ? [] : Option.toArray(toEventView(inst, tree));
+			return tree === undefined ? [] : viewsForTree(inst, tree, query);
+		});
+	});
+
+/** The zone a collection's floating and all-day events are read in */
+export const collectionZone = (
+	collectionId: CollectionId,
+): Effect.Effect<ResolutionZone, DatabaseError, CollectionRepository> =>
+	Effect.gen(function* () {
+		const collRepo = yield* CollectionRepository;
+		const collOpt = yield* collRepo.findById(collectionId);
+		return resolveCalendarZone({
+			collectionTzid: Option.getOrUndefined(collOpt)?.timezoneTzid,
 		});
 	});
 
@@ -161,114 +212,96 @@ export const collectCalendarEvents = (
 
 		// The index pins all-day starts to UTC midnight, so the pre-filter needs
 		// the calendar's own zone to stay a superset (RFC 4791 5.2.2)
-		const collRepo = yield* CollectionRepository;
-		const collOpt = yield* collRepo.findById(collectionId);
-		const zone = resolveCalendarZone({
-			collectionTzid: Option.getOrUndefined(collOpt)?.timezoneTzid,
-		});
+		const zone = yield* collectionZone(collectionId);
+		const window = expansionWindow(rangeStart, rangeEnd);
 
 		const candidateIds = yield* calIdx.findOverlappingRange(
 			collectionId,
 			"VEVENT",
-			{ start: rangeStart, end: rangeEnd, zone },
+			{ start: window.start, end: window.end, zone },
 		);
 		const instances = yield* instRepo.findByIds(
 			candidateIds.map((id) => InstanceId(id as UuidString)),
 		);
-		return yield* collectCalendarEventsForInstances(instances);
+		return yield* collectCalendarEventsForInstances(instances, {
+			start: window.start,
+			end: window.end,
+			zone,
+		});
 	});
 
 // ---------------------------------------------------------------------------
 // FullCalendar mapping
 // ---------------------------------------------------------------------------
 
-/** FullCalendar event JSON. For recurring events we emit `rrule` (with the real
- * DTSTART embedded so rrule.js doesn't default it to "now") plus `duration`
- * (the rrule plugin ignores `end` for recurring events); non-recurring events
- * keep plain `start`/`end`. */
+/** FullCalendar event JSON. Occurrences are expanded server-side, so every event has a concrete start. */
 export interface FullCalendarEvent {
 	readonly id: string;
 	readonly title: string;
 	readonly allDay: boolean;
-	readonly start?: string;
-	readonly end?: string | null;
-	readonly rrule?: string;
-	readonly duration?: string;
+	readonly start: string;
+	readonly end: string | null;
 	readonly extendedProps: {
+		readonly instanceId: string;
+		/** The occurrence's slot within its series, or null for a one-off event */
+		readonly recurrenceId: string | null;
+		readonly recurring: boolean;
 		readonly description: string;
 		readonly location: string;
 		readonly categoriesCsv: string;
-		/** False for a free-busy-only (or otherwise non-full-read) event — the
-		 * client must not open the edit dialog for it (that route requires
-		 * DAV:read and would 403); it falls back to the read-only preview
-		 * card instead. See calendar.client.ts's eventClick. */
+		/** False for a free-busy-only event, whose details are redacted */
 		readonly readable: boolean;
+		/** Whether the viewer may edit the event; the server still enforces it */
+		readonly writable: boolean;
 	};
 }
 
-/** ISO local (`YYYY-MM-DD` / `YYYY-MM-DDTHH:mm`) → iCalendar basic form
- * (`YYYYMMDD` / `YYYYMMDDTHHMMSS`). */
-const toICalBasic = (iso: string, allDay: boolean): string => {
-	const compact = iso.replace(/[-:]/gu, "");
-	return allDay ? compact : `${compact}00`;
-};
+/** What the viewer may do with an event, from their privileges on it */
+export interface EventAccess {
+	readonly readable: boolean;
+	readonly writable: boolean;
+}
 
-/** ISO 8601 duration between DTSTART and DTEND, or undefined when there's no
- * DTEND, an unparseable bound, or a non-positive span (FullCalendar then falls
- * back to its default event length). */
-const durationBetween = (
-	start: string,
-	end: string | null,
-	allDay: boolean,
-): string | undefined => {
-	if (end === null) {
-		return undefined;
-	}
-	const span = allDay
-		? Option.map(
-				Option.all([parsePlainDate(start), parsePlainDate(end)]),
-				([from, to]) => to.since(from, { largestUnit: "day" }),
-			)
-		: Option.map(
-				Option.all([parsePlainDateTime(start), parsePlainDateTime(end)]),
-				([from, to]) => to.since(from, { largestUnit: "hour" }),
-			);
-	return Option.getOrUndefined(
-		Option.flatMap(span, (d) =>
-			d.sign > 0 ? Option.some(d.toString()) : Option.none(),
-		),
+/** Access from an expanded privilege set (see AclService.currentUserPrivileges) */
+export const eventAccessOf = (
+	privileges: ReadonlyArray<string>,
+): EventAccess => ({
+	readable: privileges.includes("DAV:read"),
+	writable: privileges.includes("DAV:write-content"),
+});
+
+/** ISO form FullCalendar reads: DATE and floating values carry no offset (shown as wall time), zoned values carry theirs (converted to the viewer's zone) */
+export const fullCalendarTime = (t: EventTime): string =>
+	Match.value(t).pipe(
+		Match.discriminatorsExhaustive("kind")({
+			date: (d) => d.value.toString(),
+			floating: (f) => f.value.toString({ smallestUnit: "second" }),
+			zoned: (z) =>
+				z.value.toString({ smallestUnit: "second", timeZoneName: "never" }),
+		}),
 	);
-};
 
 export const toFullCalendarEvent = (
 	ev: CalendarEventView,
-	readable = true,
+	access: EventAccess,
 ): FullCalendarEvent => {
-	const extendedProps = {
-		description: ev.description,
-		location: ev.location,
-		categoriesCsv: ev.categoriesCsv,
-		readable,
-	};
-	if (ev.rruleRaw !== null) {
-		const dtstart = ev.allDay
-			? `DTSTART;VALUE=DATE:${toICalBasic(ev.start, true)}`
-			: `DTSTART:${toICalBasic(ev.start, false)}`;
-		return {
-			id: ev.id,
-			title: ev.title,
-			allDay: ev.allDay,
-			rrule: `${dtstart}\nRRULE:${ev.rruleRaw}`,
-			duration: durationBetween(ev.start, ev.end, ev.allDay),
-			extendedProps,
-		};
-	}
+	const end = Option.getOrNull(Option.map(ev.end, fullCalendarTime));
+	const recurrenceId = Option.getOrNull(ev.recurrenceId);
 	return {
 		id: ev.id,
 		title: ev.title,
-		allDay: ev.allDay,
-		start: ev.start,
-		end: ev.end,
-		extendedProps,
+		allDay: isAllDay(ev),
+		start: fullCalendarTime(ev.start),
+		end,
+		extendedProps: {
+			instanceId: ev.instanceId,
+			recurrenceId,
+			recurring: isRecurring(ev),
+			description: ev.description,
+			location: ev.location,
+			categoriesCsv: ev.categoriesCsv,
+			readable: access.readable,
+			writable: access.writable,
+		},
 	};
 };

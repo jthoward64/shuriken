@@ -2,6 +2,12 @@ import { Effect, Layer, Option } from "effect";
 import { Temporal } from "temporal-polyfill";
 import { makeEtag } from "#src/data/etag.ts";
 import { encodeICalendar } from "#src/data/icalendar/codec.ts";
+import {
+	editTargetOf,
+	removeComponents,
+	replaceComponent,
+	seriesOf,
+} from "#src/data/icalendar/series.ts";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import { withTransaction } from "#src/db/transaction.ts";
@@ -13,37 +19,24 @@ import {
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
 import { Slug, slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import {
+	type AppliedEdit,
+	propText,
+} from "#src/services/cal-edit/ical-form.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { EntityRepository } from "#src/services/entity/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
+import { applyTaskForm } from "./apply-task-form.ts";
 import { buildVtodoComponent } from "./build-vtodo.ts";
 import { TaskEditService } from "./service.ts";
 import type { TaskFormData } from "./types.ts";
 
 // ---------------------------------------------------------------------------
-// Live TaskEditService — see service.ts.
-//
-// Edit semantics mirror cal-edit's CalEditServiceLive: properties the form
-// doesn't surface (ATTACH, ATTENDEE, ALARM components, …) are copied from the
-// existing IR tree into the new VTODO. Form-owned properties are replaced
-// wholesale. COMPLETED is handled specially (see `resolveCompletedAt`) since
-// it's a server-stamped timestamp, not a directly form-owned field.
+// Live TaskEditService, see service.ts. An update applies the form to the
+// stored VCALENDAR in place (see apply-task-form.ts), so properties the form
+// does not show, sibling overrides and VTIMEZONEs all survive an edit.
+// COMPLETED is server-stamped (see `resolveCompletedAt`).
 // ---------------------------------------------------------------------------
-
-const FORM_OWNED_PROPS = new Set([
-	"UID",
-	"SUMMARY",
-	"DESCRIPTION",
-	"LOCATION",
-	"DTSTART",
-	"DUE",
-	"CATEGORIES",
-	"STATUS",
-	"COMPLETED",
-	"PRIORITY",
-	"PERCENT-COMPLETE",
-	"RRULE",
-]);
 
 const wrapInDoc = (vtodo: IrComponent): IrDocument => ({
 	kind: "icalendar",
@@ -104,6 +97,53 @@ const resolveCompletedAt = (
 		Option.some(Temporal.Now.zonedDateTimeISO("UTC")),
 	);
 };
+
+/** The error for a submitted form that does not build a valid task */
+const invalidFormError = (): InternalError =>
+	new InternalError({ cause: new Error("invalid task form") });
+
+/** The stored root with the edit target replaced, dropping overrides the new pattern no longer has */
+const withEdit = (
+	root: IrComponent,
+	target: IrComponent,
+	applied: AppliedEdit,
+): IrDocument => {
+	const edited = replaceComponent(root, target, applied.component);
+	return {
+		kind: "icalendar",
+		root: applied.dropOverrides
+			? removeComponents(edited, seriesOf(edited, "VTODO").overrides)
+			: edited,
+	};
+};
+
+/** The document an update writes: the form applied to the stored object, or a fresh object when nothing usable is stored; absent when the form is invalid */
+const editedDocument = (
+	stored: Option.Option<IrComponent>,
+	form: TaskFormData,
+	fallbackUid: string,
+): Option.Option<IrDocument> =>
+	Option.match(
+		Option.flatMap(stored, (root) =>
+			Option.map(editTargetOf(root, "VTODO"), (target) => ({ root, target })),
+		),
+		{
+			onNone: () =>
+				Option.map(
+					buildVtodoComponent(
+						fallbackUid,
+						form,
+						resolveCompletedAt(form, null),
+					),
+					wrapInDoc,
+				),
+			onSome: ({ root, target }) =>
+				Option.map(
+					applyTaskForm(target, form, resolveCompletedAt(form, target)),
+					(applied) => withEdit(root, target, applied),
+				),
+		},
+	);
 
 /** Persists a new task: entity row, VCALENDAR tree and collection instance. */
 const insertTask = Effect.fn("TaskEditService.insertTask")(function* (input: {
@@ -181,20 +221,14 @@ const create = (
 		const db = yield* DatabaseClient;
 
 		const uid = newUid();
-		const vtodo = buildVtodoComponent(
-			uid,
-			form,
-			resolveCompletedAt(form, null),
-		);
-		const doc = wrapInDoc(
-			yield* Option.match(vtodo, {
-				onNone: () =>
-					Effect.fail(
-						new InternalError({ cause: new Error("invalid task form") }),
-					),
+		const vtodo = yield* Option.match(
+			buildVtodoComponent(uid, form, resolveCompletedAt(form, null)),
+			{
+				onNone: () => Effect.fail(invalidFormError()),
 				onSome: Effect.succeed,
-			}),
+			},
 		);
+		const doc = wrapInDoc(vtodo);
 		const canonical = yield* encodeICalendar(doc);
 		const etag = ETag(yield* makeEtag(canonical));
 		const slug = slugFromUid(uid, "task", ".ics");
@@ -219,24 +253,6 @@ const create = (
 		};
 	});
 
-const mergePreservedProps = (
-	existing: IrComponent | null,
-	rebuilt: IrComponent,
-): IrComponent => {
-	if (!existing) {
-		return rebuilt;
-	}
-	const preserved = existing.properties.filter(
-		(p) => !FORM_OWNED_PROPS.has(p.name),
-	);
-	return {
-		...rebuilt,
-		properties: [...rebuilt.properties, ...preserved],
-		// VALARM / sub-components are also preserved as-is.
-		components: existing.components,
-	};
-};
-
 const update = (
 	instanceId: InstanceId,
 	form: TaskFormData,
@@ -257,35 +273,21 @@ const update = (
 
 		const existing = yield* instanceSvc.findById(instanceId);
 		const entityId = EntityId(existing.entityId);
-		const existingDocOpt = yield* componentRepo.loadTree(entityId, "icalendar");
-		const existingVtodo =
-			existingDocOpt._tag === "Some"
-				? (existingDocOpt.value.components.find((c) => c.name === "VTODO") ??
-					null)
-				: null;
-		// Carry UID through — vCard-style logical-UID stability.
-		const uidFromTree =
-			existingVtodo?.properties
-				.find((p) => p.name === "UID")
-				?.value.value?.toString() ?? null;
-		const finalUid = uidFromTree ?? `${existing.entityId}@shuriken`;
-
-		const rebuilt = buildVtodoComponent(
-			finalUid,
-			form,
-			resolveCompletedAt(form, existingVtodo),
-		);
-		const merged = mergePreservedProps(
-			existingVtodo,
-			yield* Option.match(rebuilt, {
-				onNone: () =>
-					Effect.fail(
-						new InternalError({ cause: new Error("invalid task form") }),
-					),
+		const storedRoot = yield* componentRepo.loadTree(entityId, "icalendar");
+		const doc = yield* Option.match(
+			editedDocument(storedRoot, form, `${existing.entityId}@shuriken`),
+			{
+				onNone: () => Effect.fail(invalidFormError()),
 				onSome: Effect.succeed,
-			}),
+			},
 		);
-		const doc = wrapInDoc(merged);
+		const finalUid = Option.getOrElse(
+			Option.filter(
+				Option.map(editTargetOf(doc.root, "VTODO"), (c) => propText(c, "UID")),
+				(uid) => uid !== "",
+			),
+			() => `${existing.entityId}@shuriken`,
+		);
 		const canonical = yield* encodeICalendar(doc);
 		const etag = ETag(yield* makeEtag(canonical));
 		const contentLength = new TextEncoder().encode(canonical).byteLength;

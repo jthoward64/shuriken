@@ -2,6 +2,7 @@
 import { Effect, Layer, Option } from "effect";
 import { simpleParser } from "mailparser";
 import { decodeICalendar } from "#src/data/icalendar/codec.ts";
+import { editTargetOf } from "#src/data/icalendar/series.ts";
 import type { IrComponent } from "#src/data/ir.ts";
 import {
 	type DatabaseError,
@@ -65,9 +66,9 @@ const findVCalendarPart = (
 	return Option.none();
 };
 
-/** The first VEVENT of a VCALENDAR tree */
+/** The VEVENT an invitation describes: the series master, else its only occurrence */
 const veventOf = (root: IrComponent): Option.Option<IrComponent> =>
-	Option.fromNullishOr(root.components.find((c) => c.name === "VEVENT"));
+	editTargetOf(root, "VEVENT");
 
 /** The VCALENDAR METHOD, upper-cased */
 const methodOf = (root: IrComponent): Option.Option<string> => {

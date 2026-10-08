@@ -26,6 +26,8 @@ export interface TaskFormData {
 	readonly start: string;
 	/** Optional deadline. Empty string = no DUE. */
 	readonly due: string;
+	/** How times are written: "" floating, "UTC", or the TZID the stored item uses. Not user-editable; an edit keeps the stored form */
+	readonly timeZone: string;
 	readonly status: TaskStatus;
 	/** Optional 0-9 (RFC 5545 §3.8.1.9); empty string = unset. */
 	readonly priority: string;
@@ -46,6 +48,7 @@ export const emptyTaskForm: TaskFormData = {
 	categoriesCsv: "",
 	allDay: false,
 	start: "",
+	timeZone: "",
 	due: "",
 	status: "",
 	priority: "",

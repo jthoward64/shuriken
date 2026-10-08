@@ -36,10 +36,13 @@ export const BASE_ASSETS: ReadonlyArray<UiAsset> = [
 // calendar.css is FullCalendar's structural/layout CSS (skeleton.css),
 // extracted from calendar.client.ts's `import "fullcalendar/skeleton.css"` by
 // the same bundle step — a real stylesheet, not runtime style injection.
+// The event form's tag, search and date controls ride along, since its dialogs load into this page.
 export const CALENDAR_ASSETS: ReadonlyArray<UiAsset> = [
 	{ href: "/static/calendar.css", as: "style" },
 	{ href: "/static/calendar.js", as: "script" },
 	{ href: "/static/reorder.js", as: "script" },
+	{ href: "/static/forms.js", as: "script" },
+	{ href: "/static/date-picker.js", as: "script" },
 ];
 
 // Form-control enhancement bundle - the tag picker, tag combobox, search picker
@@ -58,10 +61,24 @@ export const DATE_PICKER_ASSETS: ReadonlyArray<UiAsset> = [
 	{ href: "/static/date-picker.js", as: "script" },
 ];
 
+// The scripted controls of the event and task edit forms, for their standalone pages
+export const ITEM_FORM_ASSETS: ReadonlyArray<UiAsset> = [
+	{ href: "/static/forms.js", as: "script" },
+	{ href: "/static/date-picker.js", as: "script" },
+];
+
+// Tasks page: its pane and dialogs, plus the form controls they load
+export const TASKS_ASSETS: ReadonlyArray<UiAsset> = [
+	{ href: "/static/tasks.js", as: "script" },
+	{ href: "/static/forms.js", as: "script" },
+	{ href: "/static/date-picker.js", as: "script" },
+];
+
 // Contacts enhancement script (progress bar + navigate-away guard + delegated
 // behaviours) — loaded on the contacts pages that run long HTMX operations.
 export const CONTACTS_ASSETS: ReadonlyArray<UiAsset> = [
 	{ href: "/static/contacts.js", as: "script" },
+	{ href: "/static/detail-pane.js", as: "script" },
 	{ href: "/static/reorder.js", as: "script" },
 ];
 

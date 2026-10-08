@@ -191,57 +191,56 @@ const matchUserPostRoutes = (route: UiRoute) => {
 	return Option.none();
 };
 
-// Calendar bulk import plus the event mutations under a calendar
+// Event writes: create and import name the calendar, update and delete name the event
 const matchCalendarPostRoutes = (route: UiRoute) => {
 	const { req, ctx, segments } = route;
 	const [, , seg2, seg3, seg4, seg5] = segments;
-	if (!(isApiPost(route, "calendar") && seg2 && isUuid(seg2))) {
+	if (!(isApiPost(route, "calendar") && seg2)) {
+		return Option.none();
+	}
+	if (seg2 === "events" && seg3 && isUuid(seg3) && !seg5) {
+		const instanceId = InstanceId(seg3);
+		if (seg4 === "update") {
+			return Option.some(eventUpdateHandler(req, ctx, instanceId));
+		}
+		if (seg4 === "delete") {
+			return Option.some(eventDeleteHandler(req, ctx, instanceId));
+		}
+		return Option.none();
+	}
+	if (!isUuid(seg2)) {
 		return Option.none();
 	}
 	if (seg3 === "import" && !seg4) {
 		return Option.some(calendarImportHandler(req, ctx, CollectionId(seg2)));
 	}
-	if (seg3 !== "events") {
-		return Option.none();
-	}
-	if (seg4 === "create") {
+	if (seg3 === "events" && seg4 === "create" && !seg5) {
 		return Option.some(eventCreateHandler(req, ctx, CollectionId(seg2)));
-	}
-	if (!(seg4 && isUuid(seg4))) {
-		return Option.none();
-	}
-	if (seg5 === "update") {
-		return Option.some(eventUpdateHandler(req, ctx, InstanceId(seg4)));
-	}
-	if (seg5 === "delete") {
-		return Option.some(eventDeleteHandler(req, ctx, InstanceId(seg4)));
 	}
 	return Option.none();
 };
 
+// Task writes: create names the calendar, the rest name the task
 const matchTaskPostRoutes = (route: UiRoute) => {
 	const { req, ctx, segments } = route;
 	const [, , seg2, seg3, seg4, seg5] = segments;
-	if (
-		!(isApiPost(route, "tasks") && seg2 && isUuid(seg2)) ||
-		seg3 !== "tasks"
-	) {
+	if (!(isApiPost(route, "tasks") && seg2 && isUuid(seg2))) {
 		return Option.none();
 	}
-	if (seg4 === "create") {
+	if (seg3 === "tasks" && seg4 === "create" && !seg5) {
 		return Option.some(taskCreateHandler(req, ctx, CollectionId(seg2)));
 	}
-	if (!(seg4 && isUuid(seg4))) {
+	if (seg4) {
 		return Option.none();
 	}
-	const instanceId = InstanceId(seg4);
-	if (seg5 === "update") {
+	const instanceId = InstanceId(seg2);
+	if (seg3 === "update") {
 		return Option.some(taskUpdateHandler(req, ctx, instanceId));
 	}
-	if (seg5 === "delete") {
+	if (seg3 === "delete") {
 		return Option.some(taskDeleteHandler(req, ctx, instanceId));
 	}
-	if (seg5 === "toggle") {
+	if (seg3 === "toggle") {
 		return Option.some(taskToggleHandler(req, ctx, instanceId));
 	}
 	return Option.none();

@@ -1,6 +1,6 @@
 // biome-ignore-all lint/plugin: plain browser script with no Effect; the linteffect rules flag its try/catch and JSON use regardless
 import { all, initAll, make, one, repointLabel } from "./dom.ts";
-import { createListbox } from "./listbox.ts";
+import { createListbox, type ListboxItem } from "./listbox.ts";
 
 // ---------------------------------------------------------------------------
 // TagCombobox enhancement (see view/tag-combobox.tsx).
@@ -12,6 +12,24 @@ import { createListbox } from "./listbox.ts";
 
 const seen = new WeakSet<Element>();
 const BLUR_CLOSE_MS = 120;
+const DEBOUNCE_MS = 200;
+const EMAIL = /^[^\s@,]+@[^\s@,]+$/u;
+
+const parseRemote = (body: unknown): ReadonlyArray<ListboxItem> => {
+	const items =
+		typeof body === "object" && body !== null && "items" in body
+			? (body as { items: unknown }).items
+			: [];
+	return Array.isArray(items)
+		? items.filter(
+				(i): i is ListboxItem =>
+					typeof i === "object" &&
+					i !== null &&
+					typeof (i as ListboxItem).value === "string" &&
+					typeof (i as ListboxItem).label === "string",
+			)
+		: [];
+};
 
 const parseCsv = (value: string): ReadonlyArray<string> => {
 	const out: Array<string> = [];
@@ -70,6 +88,10 @@ const initCombobox = (root: HTMLElement): void => {
 
 	const allowCustom = root.hasAttribute("data-allow-custom");
 	const suggestions = parseSuggestions(root.dataset.suggestions);
+	const endpoint = root.dataset.endpoint;
+	const wantsEmail = root.dataset.validate === "email";
+	// Results of the latest remote lookup, when the control has an endpoint
+	let remote: ReadonlyArray<ListboxItem> = [];
 	let tags = [...parseCsv(valueInput.value)];
 
 	// The field's label points at the CSV input, which is hidden once this runs,
@@ -90,7 +112,10 @@ const initCombobox = (root: HTMLElement): void => {
 		valueInput.dispatchEvent(new Event("change", { bubbles: true }));
 	};
 
-	const available = (): ReadonlyArray<{ value: string; label: string }> => {
+	const available = (): ReadonlyArray<ListboxItem> => {
+		if (endpoint !== undefined) {
+			return remote.filter((item) => !has(item.value));
+		}
 		const query = entry.value.trim().toLowerCase();
 		return suggestions
 			.filter((s) => !has(s) && s.toLowerCase().includes(query))
@@ -121,6 +146,15 @@ const initCombobox = (root: HTMLElement): void => {
 			entry.value = "";
 			return;
 		}
+		// An invalid entry stays in the field, marked, rather than being added or dropped
+		if (wantsEmail && !EMAIL.test(tag)) {
+			entry.setAttribute("aria-invalid", "true");
+			if (status) {
+				status.textContent = `${tag} is not an email address`;
+			}
+			return;
+		}
+		entry.removeAttribute("aria-invalid");
 		tags.push(tag);
 		entry.value = "";
 		render();
@@ -158,8 +192,50 @@ const initCombobox = (root: HTMLElement): void => {
 		}
 	});
 
+	// Typed from the return value: the type graph pulls in node's setTimeout, which returns an object
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let inFlight: AbortController | null = null;
+
+	const fetchRemote = async (url: string, query: string): Promise<void> => {
+		inFlight?.abort();
+		const controller = new AbortController();
+		inFlight = controller;
+		const target = new URL(url, globalThis.location.href);
+		target.searchParams.set("q", query);
+		try {
+			const res = await fetch(target, {
+				signal: controller.signal,
+				headers: { Accept: "application/json" },
+			});
+			remote = res.ok ? parseRemote(await res.json()) : [];
+		} catch {
+			// A superseded keystroke aborts, and a failed lookup still allows free entry
+			remote = [];
+		}
+		openList();
+	};
+
+	const onInput = (): void => {
+		entry.removeAttribute("aria-invalid");
+		if (endpoint === undefined) {
+			openList();
+			return;
+		}
+		globalThis.clearTimeout(timer);
+		const query = entry.value.trim();
+		if (query === "") {
+			remote = [];
+			openList();
+			return;
+		}
+		timer = globalThis.setTimeout(
+			() => void fetchRemote(endpoint, query),
+			DEBOUNCE_MS,
+		);
+	};
+
 	entry.addEventListener("focus", openList);
-	entry.addEventListener("input", openList);
+	entry.addEventListener("input", onInput);
 
 	entry.addEventListener("keydown", (e) => {
 		if (listbox.handleKeydown(e)) {

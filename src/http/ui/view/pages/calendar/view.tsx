@@ -1,6 +1,8 @@
 import { encodeJson } from "#src/http/ui/helpers/json.ts";
+import { eventUrls } from "#src/http/ui/routes/item-urls.ts";
 import { Button, buttonClass, LinkButton } from "../../components/button.tsx";
 import { contrastTextColor } from "../../components/color-contrast.ts";
+import { DetailPaneContainer } from "../../components/detail-pane.tsx";
 import { Alert, Badge, EmptyState } from "../../components/display.tsx";
 import { Select } from "../../components/form/select.tsx";
 import {
@@ -9,6 +11,7 @@ import {
 	IconChevronRight,
 	IconEdit,
 	IconPlus,
+	IconRepeat,
 	IconSpinner,
 } from "../../components/icons.tsx";
 import { InlineModalPopover } from "../../components/overlay.tsx";
@@ -80,9 +83,12 @@ export interface CalendarOption {
 }
 
 export interface CalendarEventListItem {
+	/** Unique per occurrence */
+	readonly key: string;
+	/** The event's instance id, which its links address */
 	readonly id: string;
-	/** Owning calendar (events come from every visible calendar now). */
-	readonly collectionId: string;
+	/** The occurrence's slot in its series, or null for a one-off event */
+	readonly recurrenceId: string | null;
 	readonly title: string;
 	/** Owning calendar's colour as CSS `#RRGGBB`. */
 	readonly color: string;
@@ -90,10 +96,6 @@ export interface CalendarEventListItem {
 	readonly when: string;
 	/** Human recurrence label (e.g. "Repeats weekly") or null. */
 	readonly recurrence: string | null;
-	/** False for a free-busy-only shared event — the edit route requires
-	 * DAV:read and would 403, so the row's click behaves like hover (shows
-	 * the read-only preview) instead of opening the edit dialog. */
-	readonly readable: boolean;
 }
 
 export interface CalendarViewProps {
@@ -121,7 +123,8 @@ export interface CalendarViewProps {
 	readonly subscribeIntervals: ReadonlyArray<SyncIntervalOption>;
 }
 
-const Swatch = ({ color }: { color: string }) => (
+/** A calendar's colour dot */
+export const Swatch = ({ color }: { color: string }) => (
 	<span
 		class="inline-block size-3 shrink-0 rounded-full ring-1 ring-line"
 		// biome-ignore lint/nursery/noInlineStyles: the swatch colour is per-calendar user data
@@ -535,25 +538,18 @@ const EventList = ({
 	return (
 		<ul class="divide-y divide-line">
 			{events.map((ev) => {
-				// Synthetic-calendar rows are individually-shared, foreign-owned
-				// events with no edit route — link through to their ACL page instead.
-				const isShared = ev.collectionId === SHARED_EVENTS_CALENDAR_ID;
-				const href = isShared
-					? `/ui/instances/${ev.id}/acl`
-					: `/ui/calendar/${ev.collectionId}/events/${ev.id}`;
+				const urls = eventUrls(ev.id);
 				return (
-					<li key={ev.id}>
-						{/* With JS, hover or click loads the read-only preview into the
-						    hover card (calendar.client.ts) instead of navigating; its Edit
-						    button opens the real edit dialog. Without JS (or for
-						    shared-events rows, which have no edit route), the link opens
-						    in a new tab instead of navigating this embedded page away. */}
+					<li key={ev.key}>
+						{/* With JS, hover shows the compact card and a click opens the
+						    detail pane; without JS the link opens the standalone detail
+						    page in a new tab rather than navigating this page away. */}
 						<a
-							href={href}
+							href={urls.preview(ev.recurrenceId)}
 							target="_blank"
 							rel="noopener"
-							data-hover-preview={isShared ? undefined : `${href}/preview`}
-							data-editable={isShared || !ev.readable ? undefined : "true"}
+							data-open-pane
+							data-hover-preview={urls.preview(ev.recurrenceId, "hover")}
 							class="flex items-start gap-3 px-1 py-3 transition-colors hover:bg-surface-2"
 						>
 							<span class="mt-1.5">
@@ -566,7 +562,13 @@ const EventList = ({
 								<span class="block text-muted text-sm">{ev.when}</span>
 							</span>
 							{ev.recurrence ? (
-								<Badge class="shrink-0">{ev.recurrence}</Badge>
+								<span
+									class="flex shrink-0 items-center gap-1 text-muted text-xs"
+									title={ev.recurrence}
+								>
+									<IconRepeat class="size-3.5" aria-label="Repeats" />
+									<span class="sr-only sm:not-sr-only">{ev.recurrence}</span>
+								</span>
 							) : null}
 						</a>
 					</li>
@@ -706,6 +708,10 @@ export const CalendarViewPage = (props: CalendarViewProps) => {
 					: null}
 				<EditEventPopoverContainer />
 				<EventHoverCardContainer />
+				<DetailPaneContainer
+					label="Event details"
+					closeOn={["shuriken:calendar-refresh"]}
+				/>
 			</SidebarShell>
 			{/* Create calendar — form rendered inline so it opens with no JS. */}
 			<InlineModalPopover id={CREATE_CALENDAR_POPOVER_ID}>

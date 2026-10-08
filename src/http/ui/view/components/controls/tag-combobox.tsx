@@ -28,6 +28,10 @@ export interface TagComboboxProps {
 	readonly suggestions?: ReadonlyArray<string>;
 	/** Allow tags outside `suggestions`, committed with Enter or a comma. */
 	readonly allowCustom?: boolean;
+	/** Fetches suggestions as the person types, from an endpoint speaking the SearchPicker JSON contract (helpers/search-picker.ts) */
+	readonly endpoint?: string;
+	/** Refuses entries that are not email addresses */
+	readonly validate?: "email";
 	readonly placeholder?: string;
 	readonly class?: string;
 }
@@ -53,6 +57,8 @@ export const TagCombobox = ({
 	value,
 	suggestions = [],
 	allowCustom = false,
+	endpoint,
+	validate,
 	placeholder = "Add tags…",
 	class: cls,
 }: TagComboboxProps): VNode => (
@@ -60,6 +66,8 @@ export const TagCombobox = ({
 		class={cx("tag-combobox", cls)}
 		data-tag-combobox
 		data-allow-custom={allowCustom ? "" : undefined}
+		data-endpoint={endpoint}
+		data-validate={validate}
 		data-suggestions={encodeJson(suggestions)}
 	>
 		<input

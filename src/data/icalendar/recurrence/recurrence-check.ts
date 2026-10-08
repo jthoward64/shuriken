@@ -180,9 +180,11 @@ const boundedOccurrencesInRange = (
 	bounds: {
 		readonly limits: RruleExpansionLimits;
 		readonly stopAtFirst: boolean;
+		/** Epoch milliseconds of EXDATE and overridden slots */
+		readonly excluded: ReadonlySet<number>;
 	},
 ): ReadonlyArray<Temporal.Instant> => {
-	const { limits, stopAtFirst } = bounds;
+	const { limits, stopAtFirst, excluded } = bounds;
 	// rrule-temporal invokes the iterator callback more than once per occurrence
 	// (it re-runs it during its internal count-limit / RDATE-merge pass), so
 	// accumulating instants from the callback double-counts. The clean set is
@@ -205,7 +207,8 @@ const boundedOccurrencesInRange = (
 		}
 		if (
 			Temporal.Instant.compare(inst, queryStart) >= 0 &&
-			!seenEpochMs.has(epochMs)
+			!seenEpochMs.has(epochMs) &&
+			!excluded.has(epochMs)
 		) {
 			seenEpochMs.add(epochMs);
 			results.push(inst);
@@ -329,17 +332,13 @@ export const getOccurrenceInstantsInRange = (
 		rruleString,
 		...(dtstart !== undefined ? { dtstart } : {}),
 	});
-	const rule =
-		exDate.length > 0 || rDate.length > 0
-			? baseRule.with({
-					...(exDate.length > 0 ? { exDate } : {}),
-					...(rDate.length > 0 ? { rDate } : {}),
-				})
-			: baseRule;
+	const rule = rDate.length > 0 ? baseRule.with({ rDate }) : baseRule;
 
+	// Excluded after generation rather than handed to rrule-temporal, which would let COUNT skip past them (RFC 5545 section 3.8.5.1 counts the rule's own instances)
 	return boundedOccurrencesInRange(rule, queryStart, queryEnd, {
 		limits,
 		stopAtFirst,
+		excluded: new Set(exDate.map((z) => z.epochMilliseconds)),
 	});
 };
 

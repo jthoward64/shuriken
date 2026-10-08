@@ -1,16 +1,15 @@
-import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
-import type { DatabaseError } from "#src/domain/errors.ts";
-import type { PrincipalId } from "#src/domain/ids.ts";
+import { Effect } from "effect";
+import type { DatabaseError, DavError } from "#src/domain/errors.ts";
+import { InstanceId, type PrincipalId } from "#src/domain/ids.ts";
 import type { AuthenticatedPrincipal } from "#src/domain/types/dav.ts";
-import { parseFloatingInstant } from "#src/http/ui/helpers/temporal-parse.ts";
 import { SHARED_READ_PRIVILEGES } from "#src/services/acl/read-privileges.ts";
 import { AclRepository } from "#src/services/acl/repository.ts";
+import { AclService } from "#src/services/acl/service.ts";
 import {
 	InstanceRepository,
 	type InstanceRow,
 } from "#src/services/instance/repository.ts";
-import type { CalendarEventView } from "./collect-events.ts";
+import { type EventAccess, eventAccessOf } from "./collect-events.ts";
 
 // ---------------------------------------------------------------------------
 // Individually-shared event instances — events granted directly to a
@@ -54,33 +53,27 @@ export const findUncoveredSharedInstances = (
 		return shared.filter((i) => !coveredCollectionIds.has(i.collectionId));
 	});
 
-const overlapsRange = (
-	ev: CalendarEventView,
-	rangeStart: Temporal.Instant | null,
-	rangeEnd: Temporal.Instant | null,
-): boolean => {
-	if (rangeStart === null || rangeEnd === null) {
-		return true;
-	}
-	const start = parseFloatingInstant(ev.start, ev.allDay, "UTC");
-	const end =
-		ev.end === null ? start : parseFloatingInstant(ev.end, ev.allDay, "UTC");
-	// An unparseable bound keeps the event in the result rather than hiding it
-	return Option.match(Option.all([start, end]), {
-		onNone: () => true,
-		onSome: ([from, to]) =>
-			Temporal.Instant.compare(from, rangeEnd) < 0 &&
-			Temporal.Instant.compare(to, rangeStart) >= 0,
-	});
-};
+const NO_ACCESS: EventAccess = { readable: false, writable: false };
 
-/** Filter already-hydrated {@link CalendarEventView}s to the given range.
- * Volumes here are expected to be small (individual-event ACL grants are a
- * rare, manual action), so an in-memory filter after loading full component
- * trees is acceptable rather than a dedicated index-backed range query. */
-export const filterViewsByRange = (
-	views: ReadonlyArray<CalendarEventView>,
-	rangeStart: Temporal.Instant | null,
-	rangeEnd: Temporal.Instant | null,
-): ReadonlyArray<CalendarEventView> =>
-	views.filter((ev) => overlapsRange(ev, rangeStart, rangeEnd));
+/** The caller's access to each individually shared instance, since each is shared on its own rather than through a calendar */
+export const sharedInstanceAccess = (
+	principalId: PrincipalId,
+	instances: ReadonlyArray<InstanceRow>,
+): Effect.Effect<
+	(instanceId: string) => EventAccess,
+	DavError | DatabaseError,
+	AclService
+> =>
+	Effect.gen(function* () {
+		const acl = yield* AclService;
+		const entries = yield* Effect.forEach(
+			instances,
+			(i) =>
+				acl
+					.currentUserPrivileges(principalId, InstanceId(i.id), "instance")
+					.pipe(Effect.map((privs) => [i.id, eventAccessOf(privs)] as const)),
+			{ concurrency: "unbounded" },
+		);
+		const byId = new Map<string, EventAccess>(entries);
+		return (instanceId) => byId.get(instanceId) ?? NO_ACCESS;
+	});

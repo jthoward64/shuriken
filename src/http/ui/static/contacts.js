@@ -196,61 +196,6 @@ const NUMERIC_SUFFIX = /-\d+$/u;
 		});
 	};
 
-	// --- Preview pane (read-only, opened on row click) -----------------------
-	// A popover (`popover="auto"`) opened via showPopover() on a row click: a
-	// full-bleed sheet on mobile, a right-anchored panel over a dimmed (still-
-	// visible) list on desktop. Native light-dismiss handles the backdrop
-	// click / Escape, and the in-pane Back button hides it via popovertarget —
-	// no JS dismiss wiring needed. Its body is fetched from the same /preview
-	// route the no-JS new-tab link points at. Ids match preview-pane.tsx.
-	const paneId = "contacts-pane";
-	const paneBodyId = "contacts-pane-body";
-	let paneToken = 0;
-
-	// `:popover-open` is a syntax error in browsers without popover support, so
-	// the selector is feature-checked once rather than probed per call
-	const popoverOpenSupported =
-		typeof CSS !== "undefined" &&
-		typeof CSS.supports === "function" &&
-		CSS.supports("selector(:popover-open)");
-
-	const isPopoverOpen = (el) =>
-		popoverOpenSupported && el.matches(":popover-open");
-
-	const closePane = () => {
-		const pane = byId(paneId);
-		if (pane && typeof pane.togglePopover === "function") {
-			pane.togglePopover(false);
-		}
-	};
-
-	// Fetch the preview fragment into the pane body, then show the popover.
-	// Token-guarded so a slow, superseded fetch never overwrites a newer
-	// selection (e.g. a fast second click while the first is still loading).
-	const openPane = (url) => {
-		const htmx = getHtmx();
-		const pane = byId(paneId);
-		if (!(htmx && pane) || typeof pane.showPopover !== "function") {
-			window.open(url, "_blank");
-			return;
-		}
-		const token = ++paneToken;
-		if (!isPopoverOpen(pane)) {
-			pane.showPopover();
-		}
-		htmx
-			.ajax("GET", url, { target: `#${paneBodyId}`, swap: "innerHTML" })
-			.then(() => {
-				if (token !== paneToken) {
-					return;
-				}
-				const focusTarget = pane.querySelector("[data-edit-contact]");
-				if (focusTarget && typeof focusTarget.focus === "function") {
-					focusTarget.focus();
-				}
-			});
-	};
-
 	// Keep every [data-selected-count] in a form in sync with its checked rows.
 	const updateSelectedCount = (form) => {
 		const n = form.querySelectorAll("input[name=id]:checked").length;
@@ -656,14 +601,10 @@ const NUMERIC_SUFFIX = /-\d+$/u;
 			openEditDialog(editTrigger.href);
 			return true;
 		}
-		// Contact row body - a real link to the full preview page (no-JS opens it
-		// in a new tab); with JS, load it into the preview pane instead.
-		const openPaneTrigger = t.closest("[data-open-pane]");
-		if (openPaneTrigger instanceof HTMLAnchorElement) {
-			e.preventDefault();
+		// Contact row body - the shared detail-pane script opens it in the pane; the hover card just gets out of the way
+		if (t.closest("[data-open-pane]")) {
 			hideHoverCard();
-			openPane(openPaneTrigger.href);
-			return true;
+			return false;
 		}
 		const dismiss = t.closest("[data-dismiss-suggestion]");
 		if (dismiss) {
@@ -843,6 +784,5 @@ const NUMERIC_SUFFIX = /-\d+$/u;
 			}
 		}
 		hideHoverCard();
-		closePane();
 	});
 })();

@@ -9,7 +9,12 @@ import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_BAD_REQUEST } from "#src/http/status.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { buildNavContext } from "#src/http/ui/helpers/nav-context.ts";
+import { taskCreateUrl } from "#src/http/ui/routes/item-urls.ts";
 import { TaskFormPage } from "#src/http/ui/view/pages/tasks/form.tsx";
+import {
+	AssetTags,
+	ITEM_FORM_ASSETS,
+} from "#src/http/ui/view/shell/assets.tsx";
 import { renderPage } from "#src/http/ui/view/shell/render.tsx";
 import type { AclService } from "#src/services/acl/service.ts";
 import { CollectionRepository } from "#src/services/collection/repository.ts";
@@ -55,9 +60,15 @@ export const tasksNewHandler = (
 				mode="new"
 				title="New task"
 				form={emptyTaskForm}
-				action={`/ui/api/tasks/${selected.id}/tasks/create`}
+				action={taskCreateUrl(selected.id)}
 				backHref={`/ui/tasks?calendar=${selected.id}`}
 			/>,
-			{ headers: ctx.headers, title: "New task", nav },
+			{
+				headers: ctx.headers,
+				title: "New task",
+				nav,
+				extraHead: <AssetTags assets={ITEM_FORM_ASSETS} />,
+				preload: ITEM_FORM_ASSETS,
+			},
 		);
 	});

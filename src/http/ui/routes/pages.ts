@@ -26,6 +26,7 @@ import { calendarViewHandler } from "#src/http/ui/handlers/calendar/view.tsx";
 import { collectionsEditHandler } from "#src/http/ui/handlers/collections/edit.tsx";
 import { contactsCleanupHandler } from "#src/http/ui/handlers/contacts/cleanup.tsx";
 import { contactsEditHandler } from "#src/http/ui/handlers/contacts/edit.tsx";
+import { contactsEmailOptionsHandler } from "#src/http/ui/handlers/contacts/email-options.ts";
 import { contactsExportHandler } from "#src/http/ui/handlers/contacts/export.ts";
 import { contactsListHandler } from "#src/http/ui/handlers/contacts/list.tsx";
 import { contactsMergeHandler } from "#src/http/ui/handlers/contacts/merge.tsx";
@@ -50,6 +51,7 @@ import { subscriptionsNewHandler } from "#src/http/ui/handlers/subscriptions/new
 import { taskEditHandler } from "#src/http/ui/handlers/tasks/edit.tsx";
 import { tasksListHandler } from "#src/http/ui/handlers/tasks/list.tsx";
 import { tasksNewHandler } from "#src/http/ui/handlers/tasks/new.tsx";
+import { taskPreviewHandler } from "#src/http/ui/handlers/tasks/preview.tsx";
 import { trashListHandler } from "#src/http/ui/handlers/trash/list.tsx";
 import { usersCollectionsNewHandler } from "#src/http/ui/handlers/users/collections-new.tsx";
 import { usersEditHandler } from "#src/http/ui/handlers/users/edit.tsx";
@@ -245,7 +247,7 @@ const matchEmbedPanes = ({ req, ctx, method, segments }: UiRoute) => {
 	return Option.none();
 };
 
-// Calendar viewer plus the event pages hanging off a calendar
+// Calendar viewer, calendar export, and the event pages addressed by instance
 const matchCalendarPages = ({ req, ctx, method, segments }: UiRoute) => {
 	const [seg0, seg1, seg2, seg3, seg4] = segments;
 	if (seg0 !== "calendar" || method !== "GET") {
@@ -253,6 +255,15 @@ const matchCalendarPages = ({ req, ctx, method, segments }: UiRoute) => {
 	}
 	if (!seg1) {
 		return Option.some(calendarViewHandler(req, ctx));
+	}
+	if (seg1 === "events" && seg2 && isUuid(seg2) && !seg4) {
+		if (!seg3) {
+			return Option.some(eventEditHandler(req, ctx, InstanceId(seg2)));
+		}
+		if (seg3 === "preview") {
+			return Option.some(eventPreviewHandler(req, ctx, InstanceId(seg2)));
+		}
+		return Option.none();
 	}
 	if (!isUuid(seg1)) {
 		return Option.none();
@@ -267,18 +278,12 @@ const matchCalendarPages = ({ req, ctx, method, segments }: UiRoute) => {
 			),
 		);
 	}
-	if (seg2 === "events" && seg3 && isUuid(seg3) && !seg4) {
-		return Option.some(eventEditHandler(req, ctx, InstanceId(seg3)));
-	}
-	if (seg2 === "events" && seg3 && isUuid(seg3) && seg4 === "preview") {
-		return Option.some(eventPreviewHandler(req, ctx, InstanceId(seg3)));
-	}
 	return Option.none();
 };
 
 const matchTaskPages = ({ req, ctx, method, segments }: UiRoute) => {
-	const [seg0, seg1, seg2] = segments;
-	if (seg0 !== "tasks" || method !== "GET") {
+	const [seg0, seg1, seg2, seg3] = segments;
+	if (seg0 !== "tasks" || method !== "GET" || seg3) {
 		return Option.none();
 	}
 	if (!seg1) {
@@ -289,6 +294,9 @@ const matchTaskPages = ({ req, ctx, method, segments }: UiRoute) => {
 	}
 	if (isUuid(seg1) && !seg2) {
 		return Option.some(taskEditHandler(req, ctx, InstanceId(seg1)));
+	}
+	if (isUuid(seg1) && seg2 === "preview") {
+		return Option.some(taskPreviewHandler(req, ctx, InstanceId(seg1)));
 	}
 	return Option.none();
 };
@@ -376,6 +384,9 @@ const matchContactCollectionPages = ({
 	}
 	if (seg1 === "cleanup") {
 		return Option.some(contactsCleanupHandler(req, ctx));
+	}
+	if (seg1 === "email-options") {
+		return Option.some(contactsEmailOptionsHandler(req, ctx));
 	}
 	if (seg1 === "relation-options") {
 		return Option.map(addressbookParam(ctx), (bookId) =>

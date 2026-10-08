@@ -1,15 +1,18 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { Effect, ManagedRuntime, Redacted, Schema } from "effect";
+import { Effect, ManagedRuntime, Option, Redacted, Schema } from "effect";
+import { editTargetOf, seriesOf } from "#src/data/icalendar/series.ts";
 import {
 	type CollectionId,
 	EntityId,
+	InstanceId,
 	type PrincipalId,
 	UserId,
 } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { Email } from "#src/domain/types/strings.ts";
 import { handleRequest } from "#src/http/router.ts";
+import { parseVeventToForm } from "#src/services/cal-edit/parse-vevent.ts";
 import { CalEditService } from "#src/services/cal-edit/service.ts";
 import { emptyEventForm } from "#src/services/cal-edit/types.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
@@ -25,7 +28,11 @@ const FeedEventsSchema = Schema.fromJsonString(
 		Schema.Struct({
 			title: Schema.String,
 			allDay: Schema.Boolean,
-			rrule: Schema.optional(Schema.String),
+			start: Schema.String,
+			extendedProps: Schema.Struct({
+				recurring: Schema.Boolean,
+				recurrenceId: Schema.NullOr(Schema.String),
+			}),
 		}),
 	),
 );
@@ -41,6 +48,49 @@ const decodeFeedEvents = Schema.decodeSync(FeedEventsSchema);
 // ---------------------------------------------------------------------------
 
 const ALICE_AUTH = `Basic ${btoa("alice@example.com:alice")}`;
+
+const JUNE = "start=2026-06-01T00:00:00Z&end=2026-07-01T00:00:00Z";
+
+// A series as another client writes it: a TZID with its VTIMEZONE, an EXDATE and a moved occurrence
+const FOREIGN_SERIES = [
+	"BEGIN:VCALENDAR",
+	"VERSION:2.0",
+	"PRODID:-//other//client//EN",
+	"BEGIN:VTIMEZONE",
+	"TZID:Europe/Berlin",
+	"BEGIN:STANDARD",
+	"DTSTART:19701025T030000",
+	"TZOFFSETFROM:+0200",
+	"TZOFFSETTO:+0100",
+	"RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU",
+	"END:STANDARD",
+	"BEGIN:DAYLIGHT",
+	"DTSTART:19700329T020000",
+	"TZOFFSETFROM:+0100",
+	"TZOFFSETTO:+0200",
+	"RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU",
+	"END:DAYLIGHT",
+	"END:VTIMEZONE",
+	"BEGIN:VEVENT",
+	"UID:standup@other",
+	"DTSTAMP:20260101T000000Z",
+	"DTSTART;TZID=Europe/Berlin:20260601T090000",
+	"DTEND;TZID=Europe/Berlin:20260601T091500",
+	"RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4",
+	"EXDATE;TZID=Europe/Berlin:20260608T090000",
+	"SUMMARY:Standup",
+	"END:VEVENT",
+	"BEGIN:VEVENT",
+	"UID:standup@other",
+	"DTSTAMP:20260101T000000Z",
+	"RECURRENCE-ID;TZID=Europe/Berlin:20260615T090000",
+	"DTSTART;TZID=Europe/Berlin:20260616T100000",
+	"DTEND;TZID=Europe/Berlin:20260616T101500",
+	"SUMMARY:Standup (moved)",
+	"END:VEVENT",
+	"END:VCALENDAR",
+	"",
+].join("\r\n");
 
 describe("Calendar CRUD + events feed (integration)", () => {
 	it("create → JSON feed → update → delete", async () => {
@@ -110,9 +160,12 @@ describe("Calendar CRUD + events feed (integration)", () => {
 			// Hit the JSON feed.
 			const feedRes = await runtime.runPromise(
 				handleRequest(
-					new Request(`http://localhost/ui/api/calendar/${calendarId}/events`, {
-						headers: { Authorization: ALICE_AUTH },
-					}),
+					new Request(
+						`http://localhost/ui/api/calendar/${calendarId}/events?${JUNE}`,
+						{
+							headers: { Authorization: ALICE_AUTH },
+						},
+					),
 					mockClientAddress,
 				),
 			);
@@ -122,9 +175,10 @@ describe("Calendar CRUD + events feed (integration)", () => {
 			const lunch = feed.find((e) => e.title === "Lunch");
 			const anniversary = feed.find((e) => e.title === "Anniversary");
 			expect(lunch?.allDay).toBe(false);
-			expect(lunch?.rrule).toBeUndefined();
+			expect(lunch?.extendedProps.recurring).toBe(false);
 			expect(anniversary?.allDay).toBe(true);
-			expect(anniversary?.rrule).toContain("YEARLY");
+			expect(anniversary?.extendedProps.recurring).toBe(true);
+			expect(anniversary?.extendedProps.recurrenceId).toBe("20260615");
 
 			// Update the timed event.
 			const updated = await runtime.runPromise(
@@ -161,14 +215,127 @@ describe("Calendar CRUD + events feed (integration)", () => {
 			);
 			const feedAfter = await runtime.runPromise(
 				handleRequest(
-					new Request(`http://localhost/ui/api/calendar/${calendarId}/events`, {
-						headers: { Authorization: ALICE_AUTH },
-					}),
+					new Request(
+						`http://localhost/ui/api/calendar/${calendarId}/events?${JUNE}`,
+						{
+							headers: { Authorization: ALICE_AUTH },
+						},
+					),
 					mockClientAddress,
 				),
 			);
 			const feed2 = decodeFeedEvents(await feedAfter.text());
 			expect(feed2.length).toBe(1);
+		} finally {
+			await runtime.dispose();
+		}
+	});
+
+	it("an edit keeps another client's overrides, VTIMEZONE and TZID", async () => {
+		const runtime = ManagedRuntime.make(makeScriptRunnerLayer());
+		try {
+			const calendarId = await runtime.runPromise(
+				Effect.gen(function* () {
+					const prov = yield* ProvisioningService;
+					const userSvc = yield* UserService;
+					const alice = yield* prov
+						.provisionUser({
+							email: Email("alice@example.com"),
+							name: "Alice",
+							slug: Slug("alice"),
+						})
+						.pipe(Effect.orDie);
+					yield* userSvc
+						.addCredential(UserId(alice.user.user.id), {
+							source: "local",
+							authId: "alice@example.com",
+							password: Redacted.make("alice"),
+						})
+						.pipe(Effect.orDie);
+					return alice.calendar.id as CollectionId;
+				}),
+			);
+			const put = await runtime.runPromise(
+				handleRequest(
+					new Request(
+						"http://localhost/dav/principals/alice/cal/primary/standup.ics",
+						{
+							method: "PUT",
+							headers: {
+								"Content-Type": "text/calendar; charset=utf-8",
+								Authorization: ALICE_AUTH,
+							},
+							body: FOREIGN_SERIES,
+						},
+					),
+					mockClientAddress,
+				),
+			);
+			expect(put.status).toBe(201);
+
+			const instance = await runtime.runPromise(
+				InstanceRepository.pipe(
+					Effect.flatMap((r) => r.listByCollection(calendarId)),
+					Effect.map((rows) => rows.find((r) => r.slug === "standup.ics")),
+				),
+			);
+			if (instance === undefined) {
+				throw new Error("PUT instance missing");
+			}
+
+			// Edit through the UI path: the form as the edit page shows it, with a new title
+			await runtime.runPromise(
+				Effect.gen(function* () {
+					const repo = yield* ComponentRepository;
+					const tree = yield* repo.loadTree(
+						EntityId(instance.entityId),
+						"icalendar",
+					);
+					const master = Option.getOrThrow(
+						Option.flatMap(tree, (t) => editTargetOf(t, "VEVENT")),
+					);
+					const calEdit = yield* CalEditService;
+					const form = parseVeventToForm(master);
+					yield* calEdit.update(InstanceId(instance.id), {
+						...form,
+						summary: "Team standup",
+					});
+				}),
+			);
+
+			const after = await runtime.runPromise(
+				Effect.flatMap(ComponentRepository, (cr) =>
+					cr.loadTree(EntityId(instance.entityId), "icalendar"),
+				),
+			);
+			const root = Option.getOrThrow(after);
+			expect(root.components.map((c) => c.name).sort()).toEqual([
+				"VEVENT",
+				"VEVENT",
+				"VTIMEZONE",
+			]);
+			const master = Option.getOrThrow(seriesOf(root, "VEVENT").master);
+			const dtstart = master.properties.find((p) => p.name === "DTSTART");
+			expect(dtstart?.parameters).toEqual([
+				{ name: "TZID", value: "Europe/Berlin" },
+			]);
+
+			// The feed honors the EXDATE and the moved occurrence
+			const feedRes = await runtime.runPromise(
+				handleRequest(
+					new Request(
+						`http://localhost/ui/api/calendar/${calendarId}/events?${JUNE}`,
+						{ headers: { Authorization: ALICE_AUTH } },
+					),
+					mockClientAddress,
+				),
+			);
+			const feed = decodeFeedEvents(await feedRes.text());
+			expect(feed.map((e) => [e.title, e.start])).toEqual([
+				["Team standup", "2026-06-01T09:00:00+02:00"],
+				["Standup (moved)", "2026-06-16T10:00:00+02:00"],
+				["Team standup", "2026-06-22T09:00:00+02:00"],
+			]);
 		} finally {
 			await runtime.dispose();
 		}

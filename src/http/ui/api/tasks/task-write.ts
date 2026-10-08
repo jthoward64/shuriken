@@ -1,4 +1,5 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
+import { editTargetOf } from "#src/data/icalendar/series.ts";
 import {
 	type DatabaseError,
 	type DavError,
@@ -8,6 +9,10 @@ import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
+import {
+	recurrenceBoundsFromInputs,
+	taskWhenFromInputs,
+} from "#src/http/ui/helpers/when-inputs.ts";
 import { AclService } from "#src/services/acl/service.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
@@ -28,30 +33,42 @@ interface FormLike {
 const single = (form: FormLike, key: string) =>
 	(form.get(key)?.toString() ?? "").trim();
 
-const parseTaskForm = (form: FormLike): TaskFormData => ({
-	...emptyTaskForm,
-	summary: single(form, "summary"),
-	description: single(form, "description"),
-	location: single(form, "location"),
-	categoriesCsv: single(form, "categoriesCsv"),
-	allDay: form.get("allDay") === "on" || form.get("allDay") === "true",
-	start: single(form, "start"),
-	due: single(form, "due"),
-	status: single(form, "status") as TaskFormData["status"],
-	priority: single(form, "priority"),
-	// A task marked COMPLETED is 100% done regardless of what the form field
-	// says — avoids a stale/blank percent-complete on a completed task.
-	percentComplete:
-		single(form, "status") === "COMPLETED"
-			? "100"
-			: single(form, "percentComplete"),
-	recurrenceFreq: single(
-		form,
-		"recurrenceFreq",
-	) as TaskFormData["recurrenceFreq"],
-	recurrenceCount: single(form, "recurrenceCount"),
-	recurrenceUntil: single(form, "recurrenceUntil"),
-});
+const parseTaskForm = (form: FormLike): TaskFormData => {
+	const allDay = form.get("allDay") === "on" || form.get("allDay") === "true";
+	const when = taskWhenFromInputs(allDay, {
+		start: single(form, "start"),
+		due: single(form, "due"),
+		startDate: single(form, "startDate"),
+		dueDate: single(form, "dueDate"),
+	});
+	const bounds = recurrenceBoundsFromInputs({
+		ends: single(form, "recurrenceEnds"),
+		count: single(form, "recurrenceCount"),
+		until: single(form, "recurrenceUntil"),
+	});
+	const status = single(form, "status");
+	return {
+		...emptyTaskForm,
+		summary: single(form, "summary"),
+		description: single(form, "description"),
+		location: single(form, "location"),
+		categoriesCsv: single(form, "categoriesCsv"),
+		allDay,
+		start: when.start,
+		due: when.due,
+		status: status as TaskFormData["status"],
+		priority: single(form, "priority"),
+		// A completed task is 100% done whatever the field says
+		percentComplete:
+			status === "COMPLETED" ? "100" : single(form, "percentComplete"),
+		recurrenceFreq: single(
+			form,
+			"recurrenceFreq",
+		) as TaskFormData["recurrenceFreq"],
+		recurrenceCount: bounds.recurrenceCount,
+		recurrenceUntil: bounds.recurrenceUntil,
+	};
+};
 
 const respondAfterWrite = (
 	ctx: HttpRequestContext,
@@ -104,7 +121,7 @@ export const taskCreateHandler = (
 	});
 
 // ---------------------------------------------------------------------------
-// POST /ui/api/tasks/:collectionId/tasks/:instanceId/update
+// POST /ui/api/tasks/:instanceId/update
 // ---------------------------------------------------------------------------
 
 export const taskUpdateHandler = (
@@ -123,10 +140,11 @@ export const taskUpdateHandler = (
 		const instanceSvc = yield* InstanceService;
 
 		const existing = yield* instanceSvc.findById(instanceId);
+		// Same check as a DAV PUT to an existing resource
 		yield* acl.check(
 			principal.principalId,
-			CollectionId(existing.collectionId),
-			"collection",
+			instanceId,
+			"instance",
 			"DAV:write-content",
 		);
 
@@ -140,7 +158,7 @@ export const taskUpdateHandler = (
 	});
 
 // ---------------------------------------------------------------------------
-// POST /ui/api/tasks/:collectionId/tasks/:instanceId/delete
+// POST /ui/api/tasks/:instanceId/delete
 // ---------------------------------------------------------------------------
 
 export const taskDeleteHandler = (
@@ -170,7 +188,7 @@ export const taskDeleteHandler = (
 	});
 
 // ---------------------------------------------------------------------------
-// POST /ui/api/tasks/:collectionId/tasks/:instanceId/toggle
+// POST /ui/api/tasks/:instanceId/toggle
 //
 // Flips COMPLETED <-> NEEDS-ACTION from the list checkbox — a one-click
 // action that doesn't require opening the full edit form.
@@ -193,10 +211,11 @@ export const taskToggleHandler = (
 		const componentRepo = yield* ComponentRepository;
 
 		const existing = yield* instanceSvc.findById(instanceId);
+		// Same check as a DAV PUT to an existing resource
 		yield* acl.check(
 			principal.principalId,
-			CollectionId(existing.collectionId),
-			"collection",
+			instanceId,
+			"instance",
 			"DAV:write-content",
 		);
 
@@ -206,7 +225,7 @@ export const taskToggleHandler = (
 		);
 		const vtodo =
 			tree._tag === "Some"
-				? (tree.value.components.find((c) => c.name === "VTODO") ?? null)
+				? Option.getOrNull(editTargetOf(tree.value, "VTODO"))
 				: null;
 		const form = vtodo ? parseVtodoToForm(vtodo) : emptyTaskForm;
 		const completed = form.status === "COMPLETED";

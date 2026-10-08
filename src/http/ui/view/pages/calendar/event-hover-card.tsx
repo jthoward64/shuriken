@@ -1,22 +1,15 @@
 import { Option } from "effect";
 import type { VNode } from "preact";
-import type { Temporal } from "temporal-polyfill";
-import {
-	parsePlainDate,
-	parsePlainDateTime,
-} from "#src/http/ui/helpers/temporal-parse.ts";
-import type { EventFormData } from "#src/services/cal-edit/types.ts";
+import type { ItemDetail } from "#src/http/ui/helpers/item-detail.ts";
 import { LinkButton } from "../../components/button.tsx";
-import { IconEdit } from "../../components/icons.tsx";
+import { Linkified } from "../../components/linkify.tsx";
+import { RecurrenceLine } from "./item-sections.tsx";
 
 // ---------------------------------------------------------------------------
-// Calendar event hover card — a read-only preview shown on both hover and
-// click (see calendar.client.ts), separate from the click-to-edit dialog in
-// event-popovers.tsx. It's a `popover="manual"` element, not a `<dialog>`:
-// non-modal, so it can appear on hover without stealing focus or dimming the
-// page, and its open/close is entirely JS-driven (no light-dismiss) so hover
-// and click can share the same show/hide logic. Its Edit button opens the
-// real edit dialog instead of editing inline.
+// Calendar event hover card - a compact read-only preview shown on hover (see
+// calendar.client.ts). A `popover="manual"` element, not a `<dialog>`: non-modal,
+// so it appears without stealing focus, and it stays open while hovered so its
+// links can be clicked. "Open" loads the full detail pane.
 // ---------------------------------------------------------------------------
 
 const EVENT_HOVER_CARD_ID = "event-hover-card";
@@ -33,108 +26,46 @@ export const EventHoverCardContainer = (): VNode => (
 	</div>
 );
 
-const MONTH_NAMES = [
-	"Jan",
-	"Feb",
-	"Mar",
-	"Apr",
-	"May",
-	"Jun",
-	"Jul",
-	"Aug",
-	"Sep",
-	"Oct",
-	"Nov",
-	"Dec",
-] as const;
-
-const pad2 = (n: number): string => String(n).padStart(2, "0");
-
-const HOURS_IN_HALF_DAY = 12;
-
-const to12Hour = (hour: number, minute: number): string => {
-	const period = hour < HOURS_IN_HALF_DAY ? "AM" : "PM";
-	const h12 =
-		hour % HOURS_IN_HALF_DAY === 0
-			? HOURS_IN_HALF_DAY
-			: hour % HOURS_IN_HALF_DAY;
-	return `${h12}:${pad2(minute)} ${period}`;
-};
-
-const dateLabel = (d: Temporal.PlainDate | Temporal.PlainDateTime): string =>
-	`${MONTH_NAMES[d.month - 1]} ${d.day}, ${d.year}`;
-
-// The end half of the range, folding the end date in only when it differs from the start
-const endLabel = (
-	start: Temporal.PlainDateTime,
-	rawEnd: string,
-): Option.Option<string> =>
-	Option.map(parsePlainDateTime(rawEnd), (end) =>
-		end.toPlainDate().equals(start.toPlainDate())
-			? to12Hour(end.hour, end.minute)
-			: `${dateLabel(end)} · ${to12Hour(end.hour, end.minute)}`,
-	);
-
-/** Human date/time range for the hover card; unparseable values show raw. */
-const formatWhen = (form: EventFormData): string => {
-	if (form.allDay) {
-		return Option.match(parsePlainDate(form.start), {
-			onNone: () => form.start,
-			onSome: dateLabel,
-		});
-	}
-	return Option.match(parsePlainDateTime(form.start), {
-		onNone: () => form.start,
-		onSome: (start) => {
-			const startLabel = `${dateLabel(start)} · ${to12Hour(start.hour, start.minute)}`;
-			if (form.end === "") {
-				return startLabel;
-			}
-			return Option.match(endLabel(start, form.end), {
-				onNone: () => form.start,
-				onSome: (label) => `${startLabel} – ${label}`,
-			});
-		},
-	});
-};
-
 export const EventHoverCard = ({
-	form,
-	editHref,
+	detail,
+	openHref,
 }: {
-	form: EventFormData;
-	/** Omitted when the caller lacks write access — hides the Edit affordance
-	 * rather than linking to a page that would just 403 (or, for read-only
-	 * viewers, silently fail to save). */
-	editHref?: string;
+	readonly detail: ItemDetail;
+	/** The detail pane's URL; the no-JS standalone page shares it */
+	readonly openHref: string;
 }): VNode => (
 	<>
 		<div class="flex items-start justify-between gap-3">
-			<h3 class="font-semibold text-fg">{form.summary || "Event"}</h3>
-			{editHref !== undefined && (
-				<LinkButton
-					href={editHref}
-					variant="ghost"
-					size="sm"
-					data-edit-event
-					aria-label="Edit event"
-					class="shrink-0"
-				>
-					<IconEdit class="size-4" />
-				</LinkButton>
-			)}
+			<h3 class="break-words font-semibold text-fg">
+				{detail.title || "Event"}
+			</h3>
+			<LinkButton
+				href={openHref}
+				variant="ghost"
+				size="sm"
+				data-open-pane
+				class="shrink-0"
+			>
+				Open
+			</LinkButton>
 		</div>
-		<p class="mt-1 text-muted text-sm">{formatWhen(form)}</p>
-		{form.location !== "" && (
-			<p class="mt-2 text-fg text-sm">{form.location}</p>
-		)}
-		{form.description !== "" && (
-			<p class="mt-2 whitespace-pre-line text-muted text-sm">
-				{form.description}
+		{Option.match(detail.when, {
+			onNone: () => null,
+			onSome: (when) => <p class="mt-1 text-muted text-sm">{when}</p>,
+		})}
+		{Option.match(detail.recurrence, {
+			onNone: () => null,
+			onSome: (label) => <RecurrenceLine label={label} />,
+		})}
+		{detail.location !== "" && (
+			<p class="mt-2 break-words text-fg text-sm">
+				<Linkified text={detail.location} />
 			</p>
 		)}
-		{form.organizer !== "" && (
-			<p class="mt-2 text-subtle text-xs">Organizer: {form.organizer}</p>
+		{detail.description !== "" && (
+			<p class="mt-2 line-clamp-6 whitespace-pre-line break-words text-muted text-sm">
+				<Linkified text={detail.description} />
+			</p>
 		)}
 	</>
 );

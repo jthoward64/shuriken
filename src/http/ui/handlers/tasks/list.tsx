@@ -18,6 +18,10 @@ import { buildNavContext } from "#src/http/ui/helpers/nav-context.ts";
 import type { UiPageOpts } from "#src/http/ui/helpers/page-opts.ts";
 import { listOwnedAndShared } from "#src/http/ui/helpers/shared-collections.ts";
 import {
+	priorityLabel,
+	taskStatusLabel,
+} from "#src/http/ui/helpers/task-labels.ts";
+import {
 	parseFloatingInstant,
 	parsePlainDate,
 	parsePlainDateTime,
@@ -32,6 +36,7 @@ import {
 	type TaskRow,
 	TasksListPage,
 } from "#src/http/ui/view/pages/tasks/list.tsx";
+import { TASKS_ASSETS } from "#src/http/ui/view/shell/assets.tsx";
 import { renderPage } from "#src/http/ui/view/shell/render.tsx";
 import type { AclRepository } from "#src/services/acl/repository.ts";
 import type { AclService } from "#src/services/acl/service.ts";
@@ -64,14 +69,6 @@ const MONTH_NAMES = [
 	"Dec",
 ] as const;
 
-const STATUS_LABELS: Record<string, string> = {
-	"": "Needs action",
-	"NEEDS-ACTION": "Needs action",
-	"IN-PROCESS": "In process",
-	COMPLETED: "Completed",
-	CANCELLED: "Cancelled",
-};
-
 // The due date as an instant; due dates are stored floating and read as UTC here
 const dueInstant = (task: TaskView): Option.Option<Temporal.Instant> =>
 	task.due === null
@@ -99,24 +96,6 @@ const dueLabel = (task: TaskView): string => {
 	});
 };
 
-const priorityLabel = (priority: number | null): Option.Option<string> => {
-	if (priority === null) {
-		return Option.none();
-	}
-	if (priority === 0) {
-		return Option.some("None");
-	}
-	const highMax = 4;
-	const mediumMax = 5;
-	if (priority <= highMax) {
-		return Option.some(`High (${priority})`);
-	}
-	if (priority === mediumMax) {
-		return Option.some(`Medium (${priority})`);
-	}
-	return Option.some(`Low (${priority})`);
-};
-
 const toRow = (task: TaskView, now: Temporal.Instant): TaskRow => {
 	const completed = task.status === "COMPLETED";
 	const overdue =
@@ -131,7 +110,7 @@ const toRow = (task: TaskView, now: Temporal.Instant): TaskRow => {
 		dueLabel: dueLabel(task),
 		overdue,
 		status: task.status,
-		statusLabel: STATUS_LABELS[task.status] ?? task.status,
+		statusLabel: taskStatusLabel(task.status),
 		completed,
 		priorityLabel: Option.getOrNull(priorityLabel(task.priority)),
 		recurring: task.recurring,
@@ -259,6 +238,7 @@ export const tasksListHandler = (
 				wide: true,
 				fill: true,
 				chrome: opts.chrome,
+				preload: TASKS_ASSETS,
 			},
 		);
 		return withPageCacheHeaders(response, etag);

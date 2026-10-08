@@ -4,7 +4,6 @@
 // calendar (create/edit popovers, sidebar toggles, import) — none of that
 // applies to a public, no-login widget. This script only renders events.
 
-import rrulePlugin from "@fullcalendar/rrule";
 import { Calendar, joinClassNames } from "fullcalendar";
 import dayGridPlugin from "fullcalendar/daygrid";
 import listPlugin from "fullcalendar/list";
@@ -50,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		return;
 	}
 	new Calendar(el, {
-		plugins: [dayGridPlugin, timeGridPlugin, listPlugin, rrulePlugin],
+		plugins: [dayGridPlugin, timeGridPlugin, listPlugin],
 		initialView: el.dataset.initialView || "dayGridMonth",
 		height: "auto",
 		headerToolbar: { left: "prev,next today", center: "title", right: "" },

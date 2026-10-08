@@ -28,7 +28,7 @@ import { InstanceService } from "#src/services/instance/index.ts";
 //
 // Read-only preview of a contact, rendered three ways:
 //   - ?variant=hover  → the compact hover card fragment (hover on a row).
-//   - HTMX request     → the full preview-pane fragment (into #contacts-pane-body).
+//   - HTMX request     → the full preview-pane fragment (into the shared detail pane).
 //   - navigation       → the full standalone preview page (the no-JS new-tab
 //                        fallback for the row's main click target).
 // Reuses the same fetch chain as contactsEditHandler.

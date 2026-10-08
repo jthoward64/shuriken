@@ -32,6 +32,8 @@ export const ENTRIES: ReadonlyArray<{
 	{ name: "embed-widget.js", entry: "embed-widget.client.ts" },
 	{ name: "forms.js", entry: "forms.client.ts" },
 	{ name: "date-picker.js", entry: "date-picker.client.ts" },
+	{ name: "detail-pane.js", entry: "detail-pane.client.ts" },
+	{ name: "tasks.js", entry: "tasks.client.ts" },
 ];
 
 /** Served filename of the stylesheet an entry emits, if it imports one. */

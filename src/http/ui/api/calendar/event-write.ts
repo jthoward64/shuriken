@@ -1,4 +1,5 @@
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
+import { editTargetOf } from "#src/data/icalendar/series.ts";
 import {
 	type DatabaseError,
 	type DavError,
@@ -8,6 +9,10 @@ import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
+import {
+	eventWhenFromInputs,
+	recurrenceBoundsFromInputs,
+} from "#src/http/ui/helpers/when-inputs.ts";
 import { AclService } from "#src/services/acl/service.ts";
 import { CalEditService } from "#src/services/cal-edit/service.ts";
 import type { EventFormData } from "#src/services/cal-edit/types.ts";
@@ -35,27 +40,41 @@ interface FormLike {
 const single = (form: FormLike, key: string) =>
 	(form.get(key)?.toString() ?? "").trim();
 
-const parseEventForm = (form: FormLike): EventFormData => ({
-	...emptyEventForm,
-	summary: single(form, "summary"),
-	description: single(form, "description"),
-	location: single(form, "location"),
-	categoriesCsv: single(form, "categoriesCsv"),
-	allDay: form.get("allDay") === "on" || form.get("allDay") === "true",
-	start: single(form, "start"),
-	end: single(form, "end"),
-	recurrenceFreq: single(
-		form,
-		"recurrenceFreq",
-	) as EventFormData["recurrenceFreq"],
-	recurrenceCount: single(form, "recurrenceCount"),
-	recurrenceUntil: single(form, "recurrenceUntil"),
-	attendees: single(form, "attendeesCsv")
-		.split(LIST_SEPARATOR)
-		.map((s) => s.trim())
-		.filter((s) => s !== ""),
-	organizer: single(form, "organizer"),
-});
+const parseEventForm = (form: FormLike): EventFormData => {
+	const allDay = form.get("allDay") === "on" || form.get("allDay") === "true";
+	const when = eventWhenFromInputs(allDay, {
+		start: single(form, "start"),
+		end: single(form, "end"),
+		startDate: single(form, "startDate"),
+		endDate: single(form, "endDate"),
+	});
+	const bounds = recurrenceBoundsFromInputs({
+		ends: single(form, "recurrenceEnds"),
+		count: single(form, "recurrenceCount"),
+		until: single(form, "recurrenceUntil"),
+	});
+	return {
+		...emptyEventForm,
+		summary: single(form, "summary"),
+		description: single(form, "description"),
+		location: single(form, "location"),
+		categoriesCsv: single(form, "categoriesCsv"),
+		allDay,
+		start: when.start,
+		end: when.end,
+		recurrenceFreq: single(
+			form,
+			"recurrenceFreq",
+		) as EventFormData["recurrenceFreq"],
+		recurrenceCount: bounds.recurrenceCount,
+		recurrenceUntil: bounds.recurrenceUntil,
+		attendees: single(form, "attendeesCsv")
+			.split(LIST_SEPARATOR)
+			.map((s) => s.trim())
+			.filter((s) => s !== ""),
+		organizer: single(form, "organizer"),
+	};
+};
 
 const respondAfterWrite = (
 	ctx: HttpRequestContext,
@@ -126,7 +145,7 @@ export const eventCreateHandler = (
 	});
 
 // ---------------------------------------------------------------------------
-// POST /ui/api/calendar/:collectionId/events/:instanceId/update
+// POST /ui/api/calendar/events/:instanceId/update
 // ---------------------------------------------------------------------------
 
 export const eventUpdateHandler = (
@@ -152,10 +171,11 @@ export const eventUpdateHandler = (
 		const instanceSvc = yield* InstanceService;
 
 		const existing = yield* instanceSvc.findById(instanceId);
+		// Same check as a DAV PUT to an existing resource
 		yield* acl.check(
 			principal.principalId,
-			CollectionId(existing.collectionId),
-			"collection",
+			instanceId,
+			"instance",
 			"DAV:write-content",
 		);
 
@@ -175,7 +195,7 @@ export const eventUpdateHandler = (
 		const preAttendees: ReadonlyArray<string> =
 			preTree._tag === "Some"
 				? extractAttendeeAddresses(
-						preTree.value.components.find((c) => c.name === "VEVENT") ?? {
+						Option.getOrUndefined(editTargetOf(preTree.value, "VEVENT")) ?? {
 							name: "VEVENT",
 							properties: [],
 							components: [],
@@ -205,7 +225,7 @@ export const eventUpdateHandler = (
 	});
 
 // ---------------------------------------------------------------------------
-// POST /ui/api/calendar/:collectionId/events/:instanceId/delete
+// POST /ui/api/calendar/events/:instanceId/delete
 // ---------------------------------------------------------------------------
 
 export const eventDeleteHandler = (

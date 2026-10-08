@@ -21,7 +21,6 @@
     "npm:@electric-sql/pglite-icu-full@0.1": "0.1.0",
     "npm:@electric-sql/pglite@~0.5.3": "0.5.3",
     "npm:@faker-js/faker@^9.9.0": "9.9.0",
-    "npm:@fullcalendar/rrule@7": "7.0.0_rrule@2.8.1_temporal-polyfill@1.0.1",
     "npm:@js-temporal/polyfill@~0.5.1": "0.5.1",
     "npm:@resvg/resvg-js@^2.6.2": "2.6.2",
     "npm:@types/sanitize-html@^2.13.0": "2.16.1",
@@ -51,7 +50,6 @@
     "npm:preact-render-to-string@^6.5.11": "6.7.0_preact@10.29.3",
     "npm:preact@^10.24.3": "10.29.3",
     "npm:rrule-temporal@^1.5.3": "1.5.3",
-    "npm:rrule@^2.6.0": "2.8.1",
     "npm:sanitize-html@^2.13.1": "2.17.7",
     "npm:tailwindcss@^3.4.17": "3.4.19",
     "npm:temporal-polyfill@^1.0.1": "1.0.1",
@@ -750,15 +748,6 @@
       "integrity": "sha512-cZobng3rB7PQp8zdRp7SIeA4ZEvOWhnwHuFWQf3xXIM9BPfmKb5EFhpiNHCT6zzn041A2wv9ztqiQ60S1sY5KA==",
       "dependencies": [
         "@full-ui/headless-calendar",
-        "temporal-polyfill"
-      ]
-    },
-    "@fullcalendar/rrule@7.0.0_rrule@2.8.1_temporal-polyfill@1.0.1": {
-      "integrity": "sha512-6tQYoaxfCndwGJEVXsP27ryJ51TUPk4mwzJ+2wODz3UYCWnVZW9bD6Az6GXk4GrbMzw7bwY9oTkyLTCz3jLscA==",
-      "dependencies": [
-        "@full-ui/headless-calendar",
-        "@fullcalendar/core",
-        "rrule",
         "temporal-polyfill"
       ]
     },
@@ -2492,12 +2481,6 @@
         "@js-temporal/polyfill"
       ]
     },
-    "rrule@2.8.1": {
-      "integrity": "sha512-hM3dHSBMeaJ0Ktp7W38BJZ7O1zOgaFEsn41PDk+yHoEtfLV+PoJt9E9xAlZiWgf/iqEqionN0ebHFZIDAp+iGw==",
-      "dependencies": [
-        "tslib"
-      ]
-    },
     "run-parallel@1.2.0": {
       "integrity": "sha512-5l4VyZR86LZ/lDxZTR6jqL8AFE2S0IFLMP26AbjsLVADxHdhB/c0GUsH+y39UfCi3dzz8OlQuPmnaJOMoDHQBA==",
       "dependencies": [
@@ -2675,9 +2658,6 @@
     "ts-interface-checker@0.1.13": {
       "integrity": "sha512-Y/arvbn+rrz3JCKl9C4kVNfTfSm2/mEp5FSz5EsZSANGPSlQrpRI5M4PKF+mJnE52jOO90PnPSc3Ur3bTQw0gA=="
     },
-    "tslib@2.8.1": {
-      "integrity": "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="
-    },
     "tsx@4.22.4": {
       "integrity": "sha512-X8EX+XV4QR5xCsrgxaED954zTDfY8KqlDtskKEL0cHhyS/P8b4IFOvGDQpsC9Q1XnLq915wEfwwY/zzskCtmhg==",
       "dependencies": [
@@ -2767,7 +2747,6 @@
       "npm:@electric-sql/pglite-icu-full@0.1",
       "npm:@electric-sql/pglite@~0.5.3",
       "npm:@faker-js/faker@^9.9.0",
-      "npm:@fullcalendar/rrule@7",
       "npm:@js-temporal/polyfill@~0.5.1",
       "npm:@resvg/resvg-js@^2.6.2",
       "npm:casbin@^5.51.0",
@@ -2792,7 +2771,6 @@
       "npm:preact-render-to-string@^6.5.11",
       "npm:preact@^10.24.3",
       "npm:rrule-temporal@^1.5.3",
-      "npm:rrule@^2.6.0",
       "npm:sanitize-html@^2.13.1",
       "npm:tailwindcss@^3.4.17",
       "npm:temporal-polyfill@^1.0.1",
