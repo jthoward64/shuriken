@@ -22,9 +22,7 @@ describe("renderPage preload Link header", () => {
 		const link = res.headers.get("Link");
 		expect(link).toContain("</static/app.css>; rel=preload; as=style");
 		expect(link).toContain("</static/ui.js>; rel=preload; as=script");
-		expect(link).toContain(
-			"</static/vendor/htmx.min.js>; rel=preload; as=script",
-		);
+		expect(link).toContain("</static/htmx.js>; rel=preload; as=script");
 	});
 
 	it("appends page-specific preload assets after the base assets", async () => {

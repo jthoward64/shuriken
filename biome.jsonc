@@ -25,7 +25,6 @@
 		"ignoreUnknown": false,
 		"includes": [
 			"**",
-			"!**/static/vendor",
 			"!docs-site/build",
 			"!docs-site/.docusaurus",
 			// standalone image assets, not authored markup

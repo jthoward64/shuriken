@@ -38,6 +38,7 @@
     "npm:fullcalendar@7": "7.0.0_temporal-polyfill@1.0.1",
     "npm:hash-wasm@^4.12.0": "4.12.0",
     "npm:html-to-text@^9.0.5": "9.0.5",
+    "npm:htmx.org@4": "4.0.0",
     "npm:jose@^6.1.0": "6.2.3",
     "npm:libphonenumber-js@^1.11.0": "1.13.7",
     "npm:mailparser@^3.9.11": "3.9.11",
@@ -1732,6 +1733,10 @@
         "entities@4.5.0"
       ]
     },
+    "htmx.org@4.0.0": {
+      "integrity": "sha512-T/171FUY93Kdfp8t+DnHdk45QvKRiBhVhhrwSzrXgUi4pHKvhp77dUA/qg8FAjsFWPIHNbmUuIdCrcVHuiZWng==",
+      "bin": true
+    },
     "iconv-lite@0.7.2": {
       "integrity": "sha512-im9DjEDQ55s9fL4EYzOAv0yMqmMBSZp6G0VvFyTMPKWxiSBHUj9NW/qqLmXUwXrrM7AvqSlTCfvqRb0cM8yYqw==",
       "dependencies": [
@@ -2760,6 +2765,7 @@
       "npm:fullcalendar@7",
       "npm:hash-wasm@^4.12.0",
       "npm:html-to-text@^9.0.5",
+      "npm:htmx.org@4",
       "npm:jose@^6.1.0",
       "npm:libphonenumber-js@^1.11.0",
       "npm:mailparser@^3.9.11",

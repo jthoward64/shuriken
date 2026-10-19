@@ -53,3 +53,4 @@ src/http/ui/static/forms.js
 src/http/ui/static/date-picker.js
 src/http/ui/static/detail-pane.js
 src/http/ui/static/tasks.js
+src/http/ui/static/htmx.js

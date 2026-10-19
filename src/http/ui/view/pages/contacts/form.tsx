@@ -526,7 +526,6 @@ const RelationRow = ({
 				hx-target={`#${listId}`}
 				hx-swap="outerHTML"
 				hx-vals={encodeJson({ addressbook: addressbookId, list: listId })}
-				hx-params="*"
 				class="min-w-48 flex-1"
 			/>
 			<datalist id={listId} />

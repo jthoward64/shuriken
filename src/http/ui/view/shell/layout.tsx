@@ -102,9 +102,9 @@ export const Layout = ({
 				name="htmx-config"
 				content='{"noSwap":[204,304,"4xx","5xx"],"defaultTimeout":0}'
 			/>
-			{/* Self-hosted htmx (vendored in static/vendor/) — same-origin so it
+			{/* Self-hosted htmx (bundled from npm by `ui:js`) - same-origin so it
 			    preloads cleanly and drops the third-party CDN dependency. */}
-			<script src="/static/vendor/htmx.min.js" defer />
+			<script src="/static/htmx.js" defer />
 			{extraHead}
 		</head>
 		<body

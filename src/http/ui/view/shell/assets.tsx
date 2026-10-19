@@ -30,7 +30,7 @@ export interface UiAsset {
 export const BASE_ASSETS: ReadonlyArray<UiAsset> = [
 	{ href: "/static/app.css", as: "style" },
 	{ href: "/static/ui.js", as: "script" },
-	{ href: "/static/vendor/htmx.min.js", as: "script" },
+	{ href: "/static/htmx.js", as: "script" },
 ];
 
 // Calendar viewer bundle — FullCalendar (core + plugins) and our boot script

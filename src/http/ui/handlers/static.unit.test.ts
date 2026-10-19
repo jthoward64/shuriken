@@ -58,7 +58,7 @@ describe("staticHandler", () => {
 	});
 
 	it("sets a strong ETag and Cache-Control on a served file", async () => {
-		const res = await run("/static/vendor/htmx.min.js", oneFileLayer);
+		const res = await run("/static/manifest.json", oneFileLayer);
 		expect(res.status).toBe(200);
 		expect(res.headers.get("ETag")).toMatch(QUOTED_ETAG);
 		expect(res.headers.get("Cache-Control")).toBe(
@@ -67,11 +67,11 @@ describe("staticHandler", () => {
 	});
 
 	it("returns 304 when If-None-Match matches the computed ETag", async () => {
-		const first = await run("/static/vendor/htmx.min.js", oneFileLayer);
+		const first = await run("/static/manifest.json", oneFileLayer);
 		const etag = first.headers.get("ETag");
 		expect(etag).not.toBeNull();
 
-		const second = await run("/static/vendor/htmx.min.js", oneFileLayer, {
+		const second = await run("/static/manifest.json", oneFileLayer, {
 			"If-None-Match": etag ?? "",
 		});
 		expect(second.status).toBe(304);

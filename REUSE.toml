@@ -72,11 +72,6 @@ SPDX-FileCopyrightText = "R. Hirner"
 SPDX-License-Identifier = "LicenseRef-AllRightsReserved"
 
 [[annotations]]
-path = "src/http/ui/static/vendor/htmx.min.js"
-SPDX-FileCopyrightText = "Big Sky Software"
-SPDX-License-Identifier = "0BSD"
-
-[[annotations]]
 path = "src/testing/__fixtures__/dav-gists/**"
 SPDX-FileCopyrightText = "NOASSERTION"
 SPDX-License-Identifier = "LicenseRef-AllRightsReserved"

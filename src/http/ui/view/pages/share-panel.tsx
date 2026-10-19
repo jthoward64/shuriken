@@ -219,7 +219,6 @@ export const SharePanel = ({
 											hx-trigger="keyup changed delay:250ms"
 											hx-target={`#share-candidates-${data.resourceId}`}
 											hx-swap="innerHTML"
-											hx-params="*"
 											required
 										/>
 										<datalist id={`share-candidates-${data.resourceId}`} />

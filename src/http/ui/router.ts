@@ -143,6 +143,7 @@ const BUNDLED_ASSETS: ReadonlyArray<string> = [
 	"date-picker.js",
 	"embed-widget.js",
 	"embed-widget.css",
+	"htmx.js",
 ];
 
 // Asset routes, checked before /ui so a bundled build wins over a stale on-disk copy
