@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // iCalendar filter parsing and evaluation — RFC 4791 §9.7–9.9
 //

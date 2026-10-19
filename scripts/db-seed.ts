@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // db-seed — populate the database with a large, realistic fake dataset:
 // users (basic auth + one app password each), personal calendars/

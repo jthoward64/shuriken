@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # Runs the python-caldav functional test suite against the shuriken server and
 # compares normalized per-test outcomes against the checked-in baseline.
 #

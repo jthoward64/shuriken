@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 ALTER TABLE "share_link" ADD CONSTRAINT "share_link_token_key" UNIQUE("token");--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "user_email_credential" ADD CONSTRAINT "user_email_credential_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint

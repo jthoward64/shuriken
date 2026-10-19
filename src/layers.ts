@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // biome-ignore-all lint/performance/noBarrelFile: the service tags are re-exported for handler R-type annotations
 import { Effect, Layer, Logger } from "effect";
 import { DevTools } from "effect/unstable/devtools";

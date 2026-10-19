@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { Match, Option } from "effect";
 import type { Temporal } from "temporal-polyfill";
 import type { EventTime } from "#src/data/icalendar/occurrences.ts";

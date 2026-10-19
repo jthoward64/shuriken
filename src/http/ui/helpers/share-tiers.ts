@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { ResourceType } from "#src/db/drizzle/schema/index.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import type { AceRow } from "#src/services/acl/repository.ts";

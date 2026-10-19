@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 ALTER TABLE "casbin_rule" ALTER COLUMN "ptype" SET DATA TYPE text USING "ptype"::text;--> statement-breakpoint
 ALTER TABLE "casbin_rule" ALTER COLUMN "ptype" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "casbin_rule" ALTER COLUMN "v0" SET DATA TYPE text USING "v0"::text;--> statement-breakpoint

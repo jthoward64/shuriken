@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Pure iTIP message builders (RFC 5546 / RFC 6638)
 // ---------------------------------------------------------------------------

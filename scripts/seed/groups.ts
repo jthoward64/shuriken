@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Groups, membership, and the "member-owned + group-ACL" shared-calendar
 // pattern that's the one true group-sharing model this app exposes over DAV

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Heuristic name-case correction. Only ever invoked on names that are entirely
 // upper- or lower-case (a strong signal of machine/careless entry); mixed-case

@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// biome-ignore-all lint/plugin: plain browser script with no Effect
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { installDetailPane } from "./detail-pane.ts";
 
 // Tasks page enhancement: the detail pane, the edit dialog opened from the pane or a row, and closing the dialogs once a write succeeds. Ids match view/pages/tasks/task-popovers.tsx

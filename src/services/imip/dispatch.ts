@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { Effect } from "effect";
 import { Context } from "effect";
 import type { ResolutionZone } from "#src/data/icalendar/resolve-floating.ts";

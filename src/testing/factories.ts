@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Redacted } from "effect";
 import { Temporal } from "temporal-polyfill";
 import type { UuidString } from "#src/domain/ids.ts";

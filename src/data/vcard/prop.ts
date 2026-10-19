@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { IrProperty } from "#src/data/ir.ts";
 
 const ITEM_GROUP_PREFIX = /^item(\d+)\./iu;

@@ -148,7 +148,8 @@
 		"vtimezone",
 		"VTODO",
 		"WKST",
-		"xmpp"
+		"xmpp",
+		"pypi"
 	],
 	"ignoreWords": ["MKXXX", "xyzzy", "YYYYMMDDTHHMMSS", "YYYYMMDDTHHMMSSZ"],
 	"import": []

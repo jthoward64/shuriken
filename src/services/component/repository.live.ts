@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Effect, Layer, Match, Metric, Option } from "effect";

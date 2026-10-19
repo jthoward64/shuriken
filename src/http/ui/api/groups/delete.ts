@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect } from "effect";
 import type { DatabaseError, DavError } from "#src/domain/errors.ts";
 import type { GroupId, PrincipalId } from "#src/domain/ids.ts";

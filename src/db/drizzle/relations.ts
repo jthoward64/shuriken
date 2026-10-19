@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { defineRelations } from "drizzle-orm";
 // biome-ignore lint/performance/noNamespaceImport: defineRelations takes the whole schema module
 import * as schema from "./schema.ts";

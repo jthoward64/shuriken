@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # Shared baseline comparison logic, sourced by each suite's run.sh inside its
 # container. Mounted at /lib (see docker-compose.yml volumes).
 #

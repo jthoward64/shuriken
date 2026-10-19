@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- user.role — free-form role tag for the three-tier authorization model
 -- (normal / admin / super_admin). Text so future roles can be added without

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { initRichText } from "./controls/rich-text.ts";
 import { initSearchPickers } from "./controls/search-picker.ts";
 import { initTagComboboxes } from "./controls/tag-combobox.ts";

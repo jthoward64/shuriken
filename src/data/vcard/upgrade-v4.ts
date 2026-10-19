@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { IrDocument, IrParameter, IrProperty, IrValue } from "../ir.ts";
 import { upgradeInlineMedia } from "./inline-media.ts";
 import {

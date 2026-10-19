@@ -1,4 +1,6 @@
 ---
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
 sidebar_position: 2
 ---
 
@@ -9,7 +11,7 @@ sidebar_position: 2
 A working example lives at
 [`docker/docker-compose.example.yaml`](https://github.com/jthoward64/shuriken/blob/main/docker/docker-compose.example.yaml):
 
-```yaml file=<rootDir>/docker/docker-compose.example.yaml
+```yaml file=<rootDir>/docker/docker-compose.example.yaml#L4-
 ```
 
 Copy it, pick an [auth mode](./authentication), set the relevant env vars,

@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+version = 1
+
+[[annotations]]
+path = [
+	".claude/**",
+	".mise/locks/**",
+	".vscode/**",
+	"cspell.json",
+	"deno.json",
+	"deno.lock",
+	"docs-site/docs/**/_category_.json",
+	"docs-site/package-lock.json",
+	"docs-site/package.json",
+	"docs-site/static/.nojekyll",
+	"external-test-suite/*/baseline.txt",
+	"helm/shuriken/values.schema.json",
+	"mise.lock",
+	"src/db/drizzle/migrations/**/snapshot.json",
+	"src/http/ui/static/manifest.json",
+	"tsconfig.tooling.json",
+]
+SPDX-FileCopyrightText = "2026 Tag Howard <tag@jthoward.dev>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = [
+	"assets/logo/**",
+	"docs-site/static/img/**",
+	"src/http/ui/static/favicon*",
+]
+SPDX-FileCopyrightText = "2026 Tag Howard <tag@jthoward.dev>"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = [
+	"documentation/rfcs/rfc4*.txt",
+	"documentation/rfcs/rfc5*.txt",
+	"documentation/rfcs/rfc6*.txt",
+	"documentation/rfcs/rfc7*.txt",
+	"documentation/rfcs/rfc8*.txt",
+	"documentation/rfcs/rfc9*.txt",
+]
+SPDX-FileCopyrightText = "IETF Trust and the persons identified as the document authors"
+SPDX-License-Identifier = "LicenseRef-IETF-BCP78"
+
+[[annotations]]
+path = [
+	"documentation/rfcs/rfc2426.txt",
+	"documentation/rfcs/rfc2739.txt",
+	"documentation/rfcs/rfc3253.txt",
+	"documentation/rfcs/rfc3744.txt",
+]
+SPDX-FileCopyrightText = "The Internet Society"
+SPDX-License-Identifier = "LicenseRef-IETF-BCP78"
+
+[[annotations]]
+path = "documentation/rfcs/vCard_*.xsd"
+SPDX-FileCopyrightText = "2014 IETF Trust and the persons identified as the document authors"
+SPDX-License-Identifier = "BSD-2-Clause"
+
+[[annotations]]
+path = "documentation/rfcs/vcard-21.txt"
+SPDX-FileCopyrightText = "1996 International Business Machines Corp., Lucent Technologies, Inc., and Siemens"
+SPDX-License-Identifier = "LicenseRef-versit-vCard"
+
+[[annotations]]
+path = "documentation/rfcs/draft-bitfire-webdav-push-00.txt"
+SPDX-FileCopyrightText = "R. Hirner"
+SPDX-License-Identifier = "LicenseRef-AllRightsReserved"
+
+[[annotations]]
+path = "src/http/ui/static/vendor/htmx.min.js"
+SPDX-FileCopyrightText = "Big Sky Software"
+SPDX-License-Identifier = "0BSD"
+
+[[annotations]]
+path = "src/testing/__fixtures__/dav-gists/**"
+SPDX-FileCopyrightText = "NOASSERTION"
+SPDX-License-Identifier = "LicenseRef-AllRightsReserved"

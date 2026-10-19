@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Percent-encode a single URL path segment for safe inclusion in a response
  * href or Location header.

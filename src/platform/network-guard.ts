@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** biome-ignore-all lint/style/noMagicNumbers: CIDR prefix lengths and hextet widths are IANA/RFC-defined */
 import { lookup } from "node:dns/promises";
 import { Context, Effect, Layer, Option } from "effect";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Option } from "effect";
 import type { VNode } from "preact";
 import type { ItemDetail } from "#src/http/ui/helpers/item-detail.ts";

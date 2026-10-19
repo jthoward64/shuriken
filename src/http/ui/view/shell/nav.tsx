@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { ComponentChildren } from "preact";
 import type { NavContext } from "#src/http/ui/helpers/nav-context.ts";
 import { cx } from "../components/cx.ts";

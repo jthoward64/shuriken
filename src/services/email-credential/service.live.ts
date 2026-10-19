@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect, Layer, Option, Redacted } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import type { SmtpSecurity } from "#src/db/drizzle/schema/index.ts";

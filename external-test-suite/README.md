@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
 # External Test Suites
 
 Self-contained conformance harness that runs third-party CalDAV/WebDAV test

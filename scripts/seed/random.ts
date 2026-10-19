@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Small randomness helpers shared across the seed generators. Kept separate
 // from faker so callers can see at a glance what's project-specific vs.

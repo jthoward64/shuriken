@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Path data for the repeat icon, shared by IconRepeat and the calendar client, which draws it without Preact
 export const REPEAT_ICON_PATHS: ReadonlyArray<string> = [

@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- share_link.token + share_link.display_name — completes the previously
 -- stubbed share_link tables so they can power public /feed/<token>.ics URLs.

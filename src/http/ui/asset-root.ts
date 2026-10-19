@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { dirname, fromFileUrl, join, resolve } from "@std/path";
 import { Option } from "effect";
 import type { AppConfigType } from "#src/config.ts";

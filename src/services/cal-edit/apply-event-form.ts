@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { Option } from "effect";
 import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import { buildVeventComponent } from "./build-vevent.ts";

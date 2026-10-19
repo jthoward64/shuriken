@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Principal PROPFIND — RFC 3744 §4, RFC 4791 §6.2.1, RFC 6352 §7.1.1
 // ---------------------------------------------------------------------------

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Layer } from "effect";
 import { PrincipalRepositoryLive } from "./repository.live.ts";
 import { PrincipalServiceLive } from "./service.live.ts";

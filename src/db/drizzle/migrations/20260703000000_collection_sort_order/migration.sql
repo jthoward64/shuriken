@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- Add `sort_order` to dav_collection: user-controllable ordering within a
 -- collection kind. Collections are listed by (sort_order ASC, id ASC); id is

@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[tools]
+python = ["3.14", "3.10"]
+"pypi:reuse" = { version = "6.2.0", python = "3.10" }

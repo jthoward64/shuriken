@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- Fix and widen cal_index.rrule_until_utc extraction.
 --

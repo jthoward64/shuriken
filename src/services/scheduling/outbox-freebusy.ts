@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // processOutboxPost - outbox POST free-busy aggregation (RFC 6638 §5, §6.2)
 // ---------------------------------------------------------------------------

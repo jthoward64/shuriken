@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** biome-ignore-all lint/style/useNamingConvention: tagged-union discriminants use _tag */
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";

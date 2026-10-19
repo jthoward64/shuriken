@@ -1,4 +1,8 @@
 #!/bin/sh
+
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # Deno-native pre-commit hook (no husky). Wired via `git config core.hooksPath
 # .husky`, which `deno task hooks` sets up. Type-check + lint/format + the fast
 # unit-test pass; the full integration suite runs in CI.

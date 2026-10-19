@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
 # shuriken Helm chart
 
 Production deployment of [shuriken](https://github.com/jthoward64/shuriken) —

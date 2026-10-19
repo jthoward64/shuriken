@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { IrDeadProperties } from "#src/data/ir.ts";
 
 // The `client_properties` jsonb columns come back from Drizzle as unknown JSON,

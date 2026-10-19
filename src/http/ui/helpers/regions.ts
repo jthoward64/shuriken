@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Region options for the contact-cleanup page. The code is an ISO 3166-1
 // alpha-2 country used as the default region for phone-number parsing

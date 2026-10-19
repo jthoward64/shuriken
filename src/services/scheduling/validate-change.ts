@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // validateSchedulingChange - RFC 6638 §3.2.2 / §3.2.4 change restrictions
 // ---------------------------------------------------------------------------

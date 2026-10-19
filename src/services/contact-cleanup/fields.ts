@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // biome-ignore-all lint/performance/noBarrelFile: the vcard prop helpers are re-exported so cleanup callers keep one import path
 import type { IrProperty } from "#src/data/ir.ts";
 import { baseName } from "#src/data/vcard/prop.ts";

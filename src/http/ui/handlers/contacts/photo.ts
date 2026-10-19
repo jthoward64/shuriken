@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect, Option } from "effect";
 import type { IrComponent } from "#src/data/ir.ts";
 import { isProp } from "#src/data/vcard/prop.ts";

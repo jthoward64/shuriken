@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect, Layer, Redacted } from "effect";
 import { CryptoService } from "#src/platform/crypto.ts";
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Narrowing helpers for the Clark-normalized XML trees produced by
 // `normalizeClarkNames`. The parser hands back `unknown`, so handlers walk it
 // with these guards instead of asserting a shape.

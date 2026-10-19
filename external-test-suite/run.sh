@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # Orchestrator for the external conformance suites.
 #
 #   ./run.sh <suite|all> [--update-baseline] [--fresh] [--keep-up]

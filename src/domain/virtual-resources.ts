@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { VirtualResourceId } from "#src/domain/ids.ts";
 import { VirtualResourceId as makeVirtualResourceId } from "#src/domain/ids.ts";
 

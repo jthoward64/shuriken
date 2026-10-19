@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Context, Effect, Option } from "effect";
 import { DatabaseClient, type DbClient } from "#src/db/client.ts";
 import { DatabaseError } from "#src/domain/errors.ts";

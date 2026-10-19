@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { eq } from "drizzle-orm";
 import { Effect, Layer, Metric, Option } from "effect";
 import { AuthService } from "#src/auth/service.ts";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // @ts-check
 // `@type` JSDoc annotations allow editor autocompletion and type checking
 // (when paired with `@ts-check`).
@@ -113,7 +116,7 @@ const config = {
 						],
 					},
 				],
-				copyright: `Copyright © ${new Date().getFullYear()} shuriken-ts contributors. Released under the GPL-3.0-or-later license.`,
+				copyright: `Copyright © ${new Date().getFullYear()} shuriken-ts contributors. Released under the AGPL-3.0-or-later license.`,
 			},
 			prism: {
 				theme: prismThemes.github,

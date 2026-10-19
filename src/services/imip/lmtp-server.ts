@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // LmtpServerLayer — boots a Deno TCP listener that speaks LMTP and forwards
 // successfully-decoded messages to ImipInboundService. Per-connection state

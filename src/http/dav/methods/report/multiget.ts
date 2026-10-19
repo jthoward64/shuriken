@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Shared multiget logic — RFC 4791 §7.9 (calendar) + RFC 6352 §8.7 (card)
 //

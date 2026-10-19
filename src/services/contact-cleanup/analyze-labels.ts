@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import { isWrappedAppleLabel } from "#src/data/vcard/ab-label.ts";
 import { baseName, getText, getTypeTokens, groupOf, isProp } from "./fields.ts";

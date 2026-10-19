@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // ContactFormData — UI-shaped fields a contact form posts to the server.
 // `build-vcard.ts` is the single converter between this shape and an

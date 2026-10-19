@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 const VERSION_21_LINE = /(?:^|\r?\n)VERSION:2\.1(?:\r?\n|$)/iu;
 const QP_ENCODING_PARAM = /ENCODING\s*=\s*(QUOTED-PRINTABLE|QP)/iu;
 const LINE_BREAK = /\r?\n/u;

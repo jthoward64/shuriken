@@ -1,5 +1,5 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// biome-ignore-all lint/plugin: plain browser script with no Effect
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
 
 // The read-only detail pane: a `popover="auto"` overlay whose body is fetched from a preview URL. Ids match view/components/detail-pane.tsx
 export const DETAIL_PANE_ID = "detail-pane";

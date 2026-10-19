@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { type ClarkName, cn, type IrDeadProperties } from "#src/data/ir.ts";
 
 const HEX_RGB = /^#[0-9a-fA-F]{6}$/u;

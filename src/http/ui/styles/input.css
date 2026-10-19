@@ -1,4 +1,9 @@
 /*
+ * SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+/*
  * Shuriken web UI design system — single source of truth for theme + components.
  *
  * Compiled (purged + minified) at server startup by CssService and served at

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Boot script for the public, read-only /embed/<token> calendar widget.
 // Bundled to /static/embed-widget.js by ClientJsService. Deliberately
 // separate from calendar.client.ts, which assumes an authenticated, writable

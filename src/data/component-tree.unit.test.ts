@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // biome-ignore-all lint/nursery/useBetterDomTraversing: RawComponent.children is a domain array, not a DOM NodeList
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";

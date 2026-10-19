@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Build step: bundles the browser entry points into the UI asset directory.
 // ClientJsService serves these files verbatim at runtime, so they must be
 // regenerated whenever a *.client.ts entry or its imports change. Running

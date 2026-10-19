@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- uuidv7_created_at — the creation instant a uuidv7 primary key already encodes
 --

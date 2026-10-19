@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect, Layer, Option, Redacted } from "effect";
 import { randomBase64Url } from "#src/data/base64url.ts";
 import {

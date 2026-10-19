@@ -1,3 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
 // Biome configuration.
 //
 // Every rule Biome ships is enabled: `preset: "all"` covers the stable groups and

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Seed script configuration — all knobs read from env vars so a smoke test
 // (a handful of users) and the full 250-user run use the same script.

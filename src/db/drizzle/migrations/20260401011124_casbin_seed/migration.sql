@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 INSERT INTO "casbin_rule" (ptype, v0, v1) VALUES
     -- DAV:write aggregates its four sub-privileges
     ('g2', 'DAV:write-properties',              'DAV:write'),

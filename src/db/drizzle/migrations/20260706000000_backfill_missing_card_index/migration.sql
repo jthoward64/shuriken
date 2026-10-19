@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- Every prior "extend the card_index trigger" migration (BDAY, has_photo)
 -- backfilled existing card_index rows by touching dav_instance.updated_at

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # python-caldav functional test suite — drives the real python-caldav client
 # library against the server. https://github.com/python-caldav/caldav (GPL-3.0)
 FROM python:3.12-slim

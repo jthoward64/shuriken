@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 const HEX_RGB = /^#?([0-9a-fA-F]{6})$/u;
 // Picks a readable text colour (`#000000` or `#ffffff`) for a `#RRGGBB`
 // background colour, via WCAG relative luminance. Calendar colours are

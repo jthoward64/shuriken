@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // biome-ignore-all lint/style/noExcessiveClassesPerFile: grouping one domain's Data.TaggedError classes is the point of the file
 import { Cause, Data, Effect, Option } from "effect";
 import {

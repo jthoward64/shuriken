@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Context, type Effect, type Option } from "effect";
 import type { Temporal } from "temporal-polyfill";
 import type { DatabaseError } from "#src/domain/errors.ts";

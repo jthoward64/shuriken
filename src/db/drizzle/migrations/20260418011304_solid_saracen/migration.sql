@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 CREATE TABLE "share_link" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7(),
 	"enabled" boolean DEFAULT true NOT NULL,

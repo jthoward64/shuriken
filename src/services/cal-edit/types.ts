@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // EventFormData — UI fields for a calendar event form. `build-vevent.ts`
 // converts to an IrComponent VEVENT; `parse-vevent.ts` does the inverse for

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect } from "effect";
 import { decodeVCard, encodeVCard } from "#src/data/vcard/codec.ts";
 import { downgradeToV3 } from "#src/data/vcard/downgrade-v3.ts";

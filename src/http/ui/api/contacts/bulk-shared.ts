@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect } from "effect";
 import { InternalError } from "#src/domain/errors.ts";
 import { InstanceId, isUuid } from "#src/domain/ids.ts";

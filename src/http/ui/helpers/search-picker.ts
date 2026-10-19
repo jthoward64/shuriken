@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { encodeJson } from "#src/http/ui/helpers/json.ts";
 // ---------------------------------------------------------------------------
 // SearchPicker wire contract - shared by the control (view/search-picker.tsx),

@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- WebDAV-Push change detection (draft-bitfire-webdav-push-00 sections 3.1.1,
 -- 3.1.2, 4.2)

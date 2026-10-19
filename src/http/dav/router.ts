@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect, Metric } from "effect";
 import type { AppConfigService } from "#src/config.ts";
 import type { DatabaseClient } from "#src/db/client.ts";

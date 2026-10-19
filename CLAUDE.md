@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
 # shuriken-ts
 
 A CalDAV/CardDAV server implementation in TypeScript.
@@ -370,11 +375,20 @@ Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repos
 - Single line comments should be added inline with code over large comment blocks, where possible
 - Never word wrap comments yourself. If that's in a language's style, the formatter will do so. Word wrapping makes diffs ugly and editing hard
 - Comments that can be made single line should be single line, not block comments, and should not be punctuated into complete sentences
-- Files should not have header comments
+- Files should not have header comments, other than the SPDX header
 - A brief README.md in some directories is acceptable, but it should be terse and clean with minimal markup. The same rules with regard to what goes in a comment apply
 
 Don't justify code or explain why you wrote it, comments exist for the reader to understand the code. Not your state of mind.
 
 ## SPDX
 
-- All files must have spdx identifiers
+- The project is licensed `AGPL-3.0-or-later` and follows the [REUSE](https://reuse.software) spec. `deno task reuse` runs `reuse lint` (installed via `mise.toml`); it must pass.
+- Every new file starts with this header, in the file's comment syntax, after any shebang:
+  ```
+  // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  ```
+- Helm templates use `{{- /* ... */ -}}` so the header never reaches rendered output. Docusaurus docs carry it as `#` YAML comments inside the front matter.
+- Files that cannot hold a comment (JSON, lockfiles, binaries, generated snapshots) are covered by a glob in `REUSE.toml` instead.
+- Third-party files are never edited to add a header. Annotate them in `REUSE.toml` with their real copyright holder and license, adding the license text to `LICENSES/`.
+- Docs that embed a source file via `remark-code-import` skip its header with a line range (`file=<rootDir>/path#L4-`).

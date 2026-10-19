@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect, Layer, Option, Redacted, SynchronizedRef } from "effect";
 // biome-ignore lint/performance/noNamespaceImport: openid-client is used as a protocol namespace across a dozen calls
 import * as client from "openid-client";

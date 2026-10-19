@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Shared free-busy utilities used by:
 //   - CALDAV:free-busy-query REPORT (RFC 4791 §7.10)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Build step: writes the compiled design-system stylesheet to disk. CssService
 // serves this file verbatim at runtime, so it must be regenerated whenever
 // input.css or the classes used in src/http/ui change. Running compilation here

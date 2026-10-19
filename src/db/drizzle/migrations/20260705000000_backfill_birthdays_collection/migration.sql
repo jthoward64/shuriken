@@ -1,3 +1,6 @@
+-- SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+-- SPDX-License-Identifier: AGPL-3.0-or-later
+
 -- ---------------------------------------------------------------------------
 -- Backfill the auto-managed "Birthdays" calendar for every user principal
 -- that predates the birthday feature (provisioning only creates it for new

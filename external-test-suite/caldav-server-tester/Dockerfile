@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # caldav-server-tester: modern Python CalDAV conformance probe.
 # https://github.com/python-caldav/caldav-server-tester  (AGPL-3.0)
 FROM python:3.12-slim

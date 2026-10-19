@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # python-caldav test config: only the shuriken server, as an `external` target.
 # Values are filled from the container environment (see docker-compose.yml).
 # The embedded radicale/xandikos comparison servers are uninstalled in the

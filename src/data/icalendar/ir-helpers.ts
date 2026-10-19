@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // ---------------------------------------------------------------------------
 // Shared helpers for working with IrComponent / IrProperty values.
 // Used by both the CalDAV filter evaluator and the recurrence-check module.

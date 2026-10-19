@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Rasterizes assets/logo/logo.svg into the favicon/PNG set the web UI and
 // docs site link to. Re-run this whenever logo.svg changes: `deno task icons`.
 

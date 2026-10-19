@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Effect, Option, Schema } from "effect";
 import { makeEtag } from "#src/data/etag.ts";
 import type { IrComponent } from "#src/data/ir.ts";
