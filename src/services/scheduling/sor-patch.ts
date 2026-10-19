@@ -6,10 +6,13 @@ import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import { irEquals } from "./ir-equal.ts";
 import { isSchedulable } from "./itip-extract.ts";
 
-/** SCHEDULE-STATUS codes per RFC 6638 §9.6 */
-export const SCHED_STATUS_DELIVERED = "2.0";
-export const SCHED_STATUS_PENDING = "1.2";
+/** SCHEDULE-STATUS delivery codes per RFC 6638 §3.2.9 */
+export const SCHED_STATUS_PENDING = "1.0";
+export const SCHED_STATUS_DELIVERED = "1.2";
 export const SCHED_STATUS_FAILED = "5.1";
+
+/** SCHEDULE-STATUS recorded from a REPLY carrying no REQUEST-STATUS (RFC 6638 §4.2) */
+export const SCHED_STATUS_REPLY = "2.0";
 
 /** Map the schedulable child components of a root, leaving others untouched */
 const mapSchedulable = (
@@ -38,7 +41,7 @@ const withParameter = (
 /**
  * Apply an iTIP REPLY to a scheduling object resource (RFC 6638 §4.2): for each
  * ATTENDEE whose cal-address appears in `replies`, set its PARTSTAT to the
- * replied value and its SCHEDULE-STATUS to "2.0" (delivered). Other properties —
+ * replied value and its SCHEDULE-STATUS to "2.0" (success). Other properties —
  * and the resource's Schedule-Tag — are untouched.
  */
 export const applyReplyToSor = (
@@ -58,7 +61,7 @@ export const applyReplyToSor = (
 			return withParameter(
 				withParameter(p, "PARTSTAT", partstat),
 				"SCHEDULE-STATUS",
-				SCHED_STATUS_DELIVERED,
+				SCHED_STATUS_REPLY,
 			);
 		}),
 	}));

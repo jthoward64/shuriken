@@ -8,7 +8,8 @@ Three projects, done in order. Each one ships on its own.
 |-|-|-|
 | A | Recurrence foundation: correct reads, lossless saves (done, branch `calendar-recurrence-foundation`) | - |
 | B | UI rework: linkify, detail pane, edit form, tasks parity (done, same branch) | A |
-| C | Recurrence editing: this / this-and-future / all | A, B |
+| C0 | One scheduling path: shared write path, iMIP outbox | - |
+| C | Recurrence editing: this / this-and-future / all | A, B, C0 |
 
 ## Decisions already made
 
@@ -231,6 +232,97 @@ Per-occurrence actions (edit this/future/all, restore, delete one) attach to the
 - **Attendee picker as `SearchPicker`.** Rejected: it holds one value. `TagCombobox` already handles many values, free entry and suggestions.
 - **Keep `:cid` in event URLs and send `extendedProps.collectionId`.** Rejected: it fixes the 404 but leaves a URL segment that no handler reads, and two ways to name the same event.
 - **A persistent split column for tasks.** Contacts actually uses an overlay despite its comments, so tasks uses the same overlay. Less CSS, and one behavior across the app.
+
+## C0. One scheduling path
+
+Status: design approved, not started.
+
+### Today
+
+- **Two scheduling paths.**
+  - UI writes (`CalEditService`) skip RFC 6638 scheduling. `event-write.ts` forks `fireAndForgetDispatch`, which emails off-server attendees through `ImipDispatchService`. On-server attendees get nothing.
+  - DAV `PUT`/`DELETE` run `SchedulingService`. On-server attendees get inbox delivery. Off-server attendees get a `dav_schedule_message` row with no payload, which nothing ever sends.
+- **Gaps on the DAV path.** No off-server CANCEL when an attendee is removed or the event is deleted. No off-server REPLY on an attendee's delete.
+- **The write steps are duplicated.** `put.ts` and `CalEditService`/`TaskEditService` each store a tree and an instance. Only `put.ts` checks UID conflicts and supported components, fills the RRULE index columns and runs scheduling.
+- **The UI delete races its CANCEL.** The dispatch is forked before the delete but not awaited, so it can load the tree after the delete has run.
+- **Wrong `SCHEDULE-STATUS` codes** in `sor-patch.ts`:
+  - `PENDING` is `1.2`, which RFC 6638 3.2.9 defines as delivered.
+  - `DELIVERED` is `2.0`. That is right when recording an attendee's REPLY (RFC 6638 section 4), but not for a message the server sends, which is `1.2`.
+
+### Design
+
+**One write path** (`src/services/cal-object/`, new):
+- `CalObjectWriter.put` and `CalObjectWriter.remove` hold what `put.ts` does today after parsing:
+  - ACL check
+  - UID uniqueness and the unique-scheduling-object check
+  - supported components
+  - the transaction (tree, instance, etag), with the outbox rows queued in that same transaction
+  - the RRULE index columns
+  - scheduling validation before the write, scheduling after it
+  - the Schedule-Tag
+- Callers:
+  - DAV `PUT` and `DELETE` call it. Request parsing, preconditions and the response stay at the edge.
+  - `CalEditService` and `TaskEditService` keep only the form-to-tree logic and call it.
+- The input carries `suppressReply`. DAV takes it from the `Schedule-Reply` header, the UI never sets it, and inbound iMIP always sets it, because the organizer's own message must not trigger a REPLY back.
+- `fireAndForgetDispatch`, its calls in `event-write.ts` and `ImipDispatchService` are removed. `build-message.ts` stays as the iMIP formatter (it anchors floating times to the calendar's zone).
+
+**Scheduling reaches every attendee** (`SchedulingService`):
+- The organizer branch splits attendees by `findPrincipalByCalAddress`: on-server gets inbox delivery (unchanged), off-server gets an outbox row. This covers REQUEST, CANCEL for removed attendees, and CANCEL on delete.
+- The attendee branch queues a REPLY to an off-server organizer, on update and on a DECLINED delete.
+- The message is built when queued, so a CANCEL does not depend on the event still existing.
+
+**Outbox** (`dav_schedule_message`, migration):
+- New columns:
+  - `payload`: the full iMIP message, already rendered
+  - `attempts`
+  - `next_attempt_at`
+  - `sender_user_id`: whose SMTP profile sends it
+- `entity_id` becomes nullable, because a delete's CANCEL outlives the entity.
+- **Superseding:** queueing a whole-object message for an `(entity, recipient)` soft-deletes that pair's older pending rows. A message limited to one occurrence (C) never supersedes, because the recipient would then miss the series.
+- **Claim** (lease based, at least once):
+  - `UPDATE ... SET next_attempt_at = now() + lease WHERE id IN (SELECT ... WHERE status = 'pending' AND next_attempt_at <= now() FOR UPDATE SKIP LOCKED LIMIT n) RETURNING *`.
+  - A replica that dies mid-send leaves the row to be retried after the lease.
+  - A duplicate email is harmless: RFC 5546 recipients order messages by `SEQUENCE` and `DTSTAMP`.
+- **Worker:** woken by `NOTIFY` on insert, plus a periodic sweep, as `push/worker.live.ts` does, so rows left pending across a restart still go out.
+
+**Outcomes:**
+
+| Outcome | Row | `SCHEDULE-STATUS` |
+|-|-|-|
+| Queued | pending | `1.0` |
+| SMTP accepted | delivered | `1.1` (sent, iMIP gives no delivery receipt) |
+| SMTP rejected the recipient | failed | `5.2` |
+| Transport error | retry at 1m, 5m, 15m, 1h, 4h | `1.0`, then `5.1` once attempts run out |
+| Mail disabled | failed | `5.2` |
+
+- On-server inbox delivery writes `1.2`. A recorded REPLY keeps `2.0` (RFC 6638 section 4). These become separate constants.
+- The worker patches `SCHEDULE-STATUS` onto the stored resource in its own transaction:
+  - It skips the patch when the row was superseded or the attendee is gone.
+  - The Schedule-Tag is not changed (RFC 6638 3.2.10: only direct HTTP changes move it). The etag changes.
+  - A client PUT that wins the race keeps its own data. Clients "SHOULD NOT" change the parameter, and the server does not restore it.
+- RFC 6638 7.3 holds: the parameter is set only on attendees a message was attempted for, and it is never sent in a message.
+
+### Build order
+
+1. Status constants corrected, with the existing tests updated.
+2. Outbox migration, repository (queue, supersede, claim, complete) and tests against PGlite.
+3. Off-server branches in `SchedulingService` (REQUEST, removed-attendee CANCEL, delete CANCEL, REPLY), rendering the payload with `build-message.ts`.
+4. Outbox worker and status patching.
+5. `CalObjectWriter`, extracted from `put.ts` and `delete.ts`. DAV keeps passing the existing tests.
+6. `CalEditService`, `TaskEditService` and inbound iMIP moved onto it. `fireAndForgetDispatch` and `ImipDispatchService` removed.
+7. `deno task verify`, tests, and the external suites' scheduling checks.
+
+### Alternatives rejected
+
+- **Keep the UI's direct iMIP path and teach it the recurrence cases.** It leaves two scheduling engines, and on-server attendees still never hear about UI edits.
+- **Send immediately on a forked fiber (no outbox).** No retry, no status, and the delete race stays. The table and its status enum already exist for this.
+- **Claim by deleting the row, as push does.** Push is at most once by design (draft section 1 has clients poll). iMIP has no such fallback, so a lost message is lost for good.
+- **Store only the entity reference and render at send time.** A delete's CANCEL could not be rendered, and an edit made before the send would leak into an older message.
+
+### Out of scope
+
+- Inbound iMIP still applies a REQUEST through the form (see A's follow-ups).
+- Mail turned on after messages failed with `5.2` does not resend them.
 
 ## C. Recurrence editing
 
