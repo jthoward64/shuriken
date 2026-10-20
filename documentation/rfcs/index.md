@@ -37,6 +37,7 @@ Reference index for all RFCs relevant to this CalDAV/CardDAV server implementati
 | RFC | Title | Date | Notes |
 |-----|-------|------|-------|
 | [RFC 5545](rfc5545.txt) | Internet Calendaring and Scheduling Core Object Specification (iCalendar) | September 2009 | Defines the iCalendar data format (VCALENDAR, VEVENT, VTODO, VJOURNAL, VFREEBUSY, VTIMEZONE, VALARM). Obsoletes RFC 2445. **Primary iCalendar reference.** |
+| [RFC 5546](rfc5546.txt) | iCalendar Transport-Independent Interoperability Protocol (iTIP) | December 2009 | Defines the scheduling methods (REQUEST, REPLY, CANCEL, REFRESH, COUNTER, …) and how organizers and attendees correlate components by UID, RECURRENCE-ID, SEQUENCE and DTSTAMP. Obsoletes RFC 2446. Updates RFC 5545. **Primary iTIP reference.** |
 | [RFC 6868](rfc6868.txt) | Parameter Value Encoding in iCalendar and vCard | February 2013 | Extends iCalendar (RFC 5545) and vCard (RFC 6350) parameter value syntax to allow characters such as double-quotes, colons, and semicolons via `^` escaping. |
 | [RFC 7529](rfc7529.txt) | Non-Gregorian Recurrence Rules in iCalendar | May 2015 | Extends iCalendar RRULE to support non-Gregorian calendar systems (Hebrew, Chinese, etc.) and defines CalDAV server/client handling for these rules. Updates RFC 5545. |
 | [RFC 7953](rfc7953.txt) | Calendar Availability | August 2016 | Introduces the VAVAILABILITY iCalendar component for publishing available/unavailable time periods, and defines how CalDAV uses it for free-busy evaluation. Updates RFC 4791, RFC 5545, and RFC 6638. |
@@ -83,6 +84,7 @@ RFC 4918  (WebDAV core)
         └── RFC 7953  (calendar availability)
 
 RFC 5545  (iCalendar core)
+  ├── RFC 5546  (iTIP scheduling, profiled by RFC 6638)
   ├── RFC 6868  (parameter encoding)
   ├── RFC 7529  (non-Gregorian recurrence)
   ├── RFC 7986  (new iCalendar properties)
