@@ -289,6 +289,7 @@ const stubLayers = Layer.mergeAll(
 		validateSchedulingChange: die,
 		processAfterDelete: die,
 		processOutboxPost: die,
+		deliverIncoming: die,
 	}),
 	IanaTimezoneServiceLive,
 	Layer.succeed(DatabaseClient, noOpRouterDb),

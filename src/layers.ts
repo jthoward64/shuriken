@@ -211,8 +211,11 @@ const MailerFull = MailerServiceLive.pipe(
 );
 const TrashServiceFull = TrashServiceLive.pipe(Layer.provide(BaseAppLayer));
 const CalEditServiceFull = CalEditServiceLive.pipe(Layer.provide(BaseAppLayer));
+const SchedulingFull = SchedulingDomainLayer.pipe(Layer.provide(BaseAppLayer));
 const ImipInboundFull = ImipInboundServiceLive.pipe(
-	Layer.provide(Layer.mergeAll(BaseAppLayer, CalEditServiceFull)),
+	Layer.provide(
+		Layer.mergeAll(BaseAppLayer, CalEditServiceFull, SchedulingFull),
+	),
 );
 
 // The outbound half of push delivery: a guarded POST to a client-supplied URL,
@@ -228,7 +231,7 @@ export const AppLayer = Layer.mergeAll(
 	// Trash purge sweep fiber — no-op when trash.retentionDays === 0 (deletes
 	// are already immediate hard-deletes in that mode; see TrashPurgeLayer).
 	TrashPurgeLayer.pipe(Layer.provide(BaseAppLayer)),
-	SchedulingDomainLayer.pipe(Layer.provide(BaseAppLayer)),
+	SchedulingFull,
 	ExternalCalendarSyncFull,
 	SubscriptionServiceLive.pipe(
 		Layer.provide(Layer.mergeAll(BaseAppLayer, NetworkGuardServiceLive)),

@@ -6,6 +6,10 @@
 // ---------------------------------------------------------------------------
 
 import type { InferSelectModel } from "drizzle-orm";
+import type { Option } from "effect";
+import type { Temporal } from "temporal-polyfill";
+import type { RecurrenceKey } from "#src/data/icalendar/occurrences.ts";
+import type { SeriesComponentName } from "#src/data/icalendar/series.ts";
 import type {
 	davScheduleMessage,
 	ScheduleMethod,
@@ -48,4 +52,30 @@ export interface NewScheduleMessage {
 	readonly recipient: string; // external attendee cal-address
 	readonly method: ScheduleMethod;
 	readonly principalId?: PrincipalId; // acting principal (for audit)
+}
+
+/** The SEQUENCE and DTSTAMP of one REPLY component (RFC 5546 §2.1.5); DTSTAMP absent when the sender omitted it */
+export interface ReplyStamp {
+	readonly sequence: number;
+	readonly dtstamp: Option.Option<Temporal.Instant>;
+}
+
+/** The attendee and instance of an organizer's object a reply's ordering is tracked for */
+export interface ReplyStateKey {
+	readonly entityId: EntityId;
+	// Lowercased cal-address
+	readonly attendee: string;
+	// None for the master
+	readonly recurrenceKey: Option.Option<RecurrenceKey>;
+}
+
+/** One attendee's answer in one component of a REPLY: the instance it answers and its ordering stamp */
+export interface ReplyComponent {
+	readonly name: SeriesComponentName;
+	// Lowercased cal-address
+	readonly attendee: string;
+	readonly reply: AttendeeReply;
+	// None for the master
+	readonly recurrenceId: Option.Option<RecurrenceKey>;
+	readonly stamp: ReplyStamp;
 }

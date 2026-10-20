@@ -13,6 +13,7 @@ import {
 	interval,
 	jsonb,
 	pgTable,
+	primaryKey,
 	text,
 	uniqueIndex,
 	uuid,
@@ -537,6 +538,29 @@ export const davScheduleMessage = pgTable(
 			.where(sql`(deleted_at IS NULL)`),
 		check("dav_schedule_message_method_check", scheduleMethodEnum.sql),
 		check("dav_schedule_message_status_check", scheduleStatusEnum.sql),
+	],
+);
+
+// The SEQUENCE and DTSTAMP of the last REPLY applied for each attendee and instance of an organizer's object (RFC 5546 §2.1.5)
+export const scheduleReplyState = pgTable(
+	"schedule_reply_state",
+	{
+		entityId: uuid("entity_id")
+			.notNull()
+			.references(() => davEntity.id, { onDelete: "cascade" })
+			.$type<UuidString>(),
+		// Lowercased cal-address
+		attendee: text().notNull(),
+		// The instance's RecurrenceKey, "" for the master
+		recurrenceKey: text("recurrence_key").notNull(),
+		sequence: integer().notNull(),
+		dtstamp: timestampTz("dtstamp"),
+	},
+	(table) => [
+		primaryKey({
+			columns: [table.entityId, table.attendee, table.recurrenceKey],
+			name: "schedule_reply_state_pkey",
+		}),
 	],
 );
 

@@ -15,9 +15,10 @@ import {
 	davInstance,
 	davScheduleMessage,
 	principal,
+	scheduleReplyState,
 	user,
 } from "#src/db/drizzle/schema/index.ts";
-import { runDbQuery } from "#src/db/query.ts";
+import { runDbQuery, runDbRaw } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type {
 	CollectionId,
@@ -29,7 +30,7 @@ import type { CollectionRow } from "#src/services/collection/repository.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
 import type { PrincipalWithUser } from "#src/services/principal/repository.ts";
 import { SchedulingRepository } from "./repository.ts";
-import type { NewScheduleMessage } from "./types.ts";
+import type { NewScheduleMessage, ReplyStamp, ReplyStateKey } from "./types.ts";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -326,6 +327,83 @@ const updateScheduleTag = Effect.fn("SchedulingRepository.updateScheduleTag")(
 	),
 );
 
+const lockForReplies = Effect.fn("SchedulingRepository.lockForReplies")(
+	function* (entityId: EntityId) {
+		yield* runDbRaw("lock_for_replies", (db) =>
+			db.execute(
+				sql`select pg_advisory_xact_lock(hashtextextended(${`reply:${entityId}`}, 0))`,
+			),
+		);
+	},
+);
+
+// The stored form of an instance key: "" for the master
+const storedRecurrenceKey = (key: ReplyStateKey): string =>
+	Option.getOrElse(key.recurrenceKey, () => "");
+
+const findReplyState = Effect.fn("SchedulingRepository.findReplyState")(
+	function* (key: ReplyStateKey) {
+		yield* Effect.annotateCurrentSpan({ "entity.id": key.entityId });
+		const rows = yield* runDbQuery((db) =>
+			db
+				.select({
+					sequence: scheduleReplyState.sequence,
+					dtstamp: scheduleReplyState.dtstamp,
+				})
+				.from(scheduleReplyState)
+				.where(
+					and(
+						eq(scheduleReplyState.entityId, key.entityId),
+						eq(scheduleReplyState.attendee, key.attendee),
+						eq(scheduleReplyState.recurrenceKey, storedRecurrenceKey(key)),
+					),
+				)
+				.limit(1),
+		);
+		return Option.map(
+			Option.fromNullishOr(rows[0]),
+			(row): ReplyStamp => ({
+				sequence: row.sequence,
+				dtstamp: Option.fromNullishOr(row.dtstamp),
+			}),
+		);
+	},
+	Effect.tapError((e: DatabaseError) =>
+		Effect.logWarning("repo.scheduling.findReplyState failed", e.cause),
+	),
+);
+
+const saveReplyState = Effect.fn("SchedulingRepository.saveReplyState")(
+	function* (key: ReplyStateKey, stamp: ReplyStamp) {
+		yield* Effect.annotateCurrentSpan({ "entity.id": key.entityId });
+		const values = {
+			sequence: stamp.sequence,
+			dtstamp: Option.getOrNull(stamp.dtstamp),
+		};
+		return yield* runDbQuery((db) =>
+			db
+				.insert(scheduleReplyState)
+				.values({
+					entityId: key.entityId,
+					attendee: key.attendee,
+					recurrenceKey: storedRecurrenceKey(key),
+					...values,
+				})
+				.onConflictDoUpdate({
+					target: [
+						scheduleReplyState.entityId,
+						scheduleReplyState.attendee,
+						scheduleReplyState.recurrenceKey,
+					],
+					set: values,
+				}),
+		).pipe(Effect.asVoid);
+	},
+	Effect.tapError((e: DatabaseError) =>
+		Effect.logWarning("repo.scheduling.saveReplyState failed", e.cause),
+	),
+);
+
 // ---------------------------------------------------------------------------
 // Layer
 // ---------------------------------------------------------------------------
@@ -354,6 +432,12 @@ export const SchedulingRepositoryLive = Layer.effect(
 			) => run(insertScheduleMessage(...args)),
 			updateScheduleTag: (...args: Parameters<typeof updateScheduleTag>) =>
 				run(updateScheduleTag(...args)),
+			lockForReplies: (...args: Parameters<typeof lockForReplies>) =>
+				run(lockForReplies(...args)),
+			findReplyState: (...args: Parameters<typeof findReplyState>) =>
+				run(findReplyState(...args)),
+			saveReplyState: (...args: Parameters<typeof saveReplyState>) =>
+				run(saveReplyState(...args)),
 			listOpaqueCalendarCollections: (
 				...args: Parameters<typeof listOpaqueCalendarCollections>
 			) => run(listOpaqueCalendarCollections(...args)),

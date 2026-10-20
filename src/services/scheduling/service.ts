@@ -75,6 +75,18 @@ export interface SchedulingServiceShape {
 		ReadonlyArray<OutboxFreeBusyResult>,
 		DavError | DatabaseError
 	>;
+
+	/**
+	 * Deliver an iTIP message that arrived from off-server (iMIP) to the
+	 * recipient's scheduling Inbox and apply it to their calendars (RFC 6638
+	 * §4), as on-server delivery does. Returns false when the recipient has no
+	 * Inbox.
+	 */
+	readonly deliverIncoming: (opts: {
+		recipientPrincipalId: PrincipalId;
+		doc: IrDocument;
+		uid: string;
+	}) => Effect.Effect<boolean, DavError | DatabaseError>;
 }
 
 /**

@@ -143,6 +143,7 @@ export const makeScriptRunnerLayer = (overrides?: Partial<AppConfigType>) => {
 		Layer.provide(layer, testBaseLayer);
 	const birthdayServiceLayer = withTestBase(BirthdayServiceLive);
 	const calEditServiceLayer = withTestBase(CalEditServiceLive);
+	const schedulingLayer = withTestBase(SchedulingDomainLayer);
 	const emailCredentialServiceLayer = withTestBase(EmailCredentialServiceLive);
 	const mailerServiceLayer = MailerServiceLive.pipe(
 		Layer.provide(Layer.mergeAll(testBaseLayer, emailCredentialServiceLayer)),
@@ -163,7 +164,7 @@ export const makeScriptRunnerLayer = (overrides?: Partial<AppConfigType>) => {
 
 	return Layer.mergeAll(
 		testBaseLayer,
-		SchedulingDomainLayer.pipe(Layer.provide(testBaseLayer)),
+		schedulingLayer,
 		SubscriptionServiceLive.pipe(
 			Layer.provide(Layer.mergeAll(testBaseLayer, NetworkGuardServiceLive)),
 		),
@@ -180,7 +181,9 @@ export const makeScriptRunnerLayer = (overrides?: Partial<AppConfigType>) => {
 		emailCredentialServiceLayer,
 		mailerServiceLayer,
 		ImipInboundServiceLive.pipe(
-			Layer.provide(Layer.mergeAll(testBaseLayer, calEditServiceLayer)),
+			Layer.provide(
+				Layer.mergeAll(testBaseLayer, calEditServiceLayer, schedulingLayer),
+			),
 		),
 		ImipDispatchServiceLive.pipe(
 			Layer.provide(

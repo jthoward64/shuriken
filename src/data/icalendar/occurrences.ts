@@ -105,20 +105,20 @@ const wallTime = (t: EventTime): Temporal.PlainDateTime =>
 		}),
 	);
 
-// Re-expresses `t` in the same form as `like`, so a mismatched DTEND still yields a duration
-const coerceTo = (t: EventTime, like: EventTime): EventTime =>
+/** `t` re-expressed in the form of `like`: a date, floating, or in `like`'s zone */
+export const coerceTo = (t: EventTime, like: EventTime): EventTime =>
 	Match.value(like).pipe(
 		Match.withReturnType<EventTime>(),
 		Match.discriminatorsExhaustive("kind")({
 			date: () => ({ kind: "date", value: wallTime(t).toPlainDate() }),
 			floating: () => ({ kind: "floating", value: wallTime(t) }),
-			zoned: (z) =>
-				t.kind === "zoned"
-					? t
-					: {
-							kind: "zoned",
-							value: wallTime(t).toZonedDateTime(z.value.timeZoneId),
-						},
+			zoned: (z) => ({
+				kind: "zoned",
+				value:
+					t.kind === "zoned"
+						? t.value.withTimeZone(z.value.timeZoneId)
+						: wallTime(t).toZonedDateTime(z.value.timeZoneId),
+			}),
 		}),
 	);
 

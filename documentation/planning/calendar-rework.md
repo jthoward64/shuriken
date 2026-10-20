@@ -298,11 +298,12 @@ S1 also fixed the synthesized v3 `N`: it is built as fields, so a `;` in `FN` is
 
 ## R. REPLY processing
 
-Status: design approved, not started. The REQUEST-STATUS part is done.
+Status: done (migration `20261020192737_schedule_reply_state`, uncommitted).
 
 ### Done
 
-- `applyReplyToSor` sets each replying attendee's `SCHEDULE-STATUS` to the reply's `REQUEST-STATUS` statcodes, comma-joined, or `2.0` when there are none (RFC 6638 4.2). `extractReplies` in `itip-extract.ts` reads them from field 0 of the `STRUCTURED` value.
+- `applyReplyToComponent` (`sor-patch.ts`) sets the replying attendee's `SCHEDULE-STATUS` to the reply's `REQUEST-STATUS` statcodes, comma-joined, or `2.0` when there are none (RFC 6638 4.2). `replyComponents` in `itip-extract.ts` reads them from field 0 of the `STRUCTURED` value.
+- Code: `replyComponents` (one entry per component and attendee), `reply-apply.ts` (which component an answer lands on), `reply-order.ts` (`isNewerReply`), `data/icalendar/override.ts` (`deriveOverride`, reusable by C), and `autoApplyReply` doing the lock, check, apply and record in one transaction.
 
 ### Design
 
@@ -320,6 +321,11 @@ Status: design approved, not started. The REQUEST-STATUS part is done.
 
 - **A master reply also updates the attendee on every override.** Neither RFC says so, and it would silently overwrite an earlier per-instance answer.
 - **Last-reply state as an `X-` parameter on the `ATTENDEE`.** Visible to every client, and a client `PUT` that drops it silently resets the ordering.
+
+### Out of scope, found while building R
+
+- **PGlite read `timestamp` in the process's local zone** (fixed): floating DATE-TIMEs drifted by the machine's offset on each read-and-rewrite in tests. Production's `pg-types` was unaffected. `src/testing/pglite.ts` now returns `timestamp` as text, and a repository test round-trips a floating value.
+- **Inbound iMIP does not check `From` against the replying `ATTENDEE`.** Anyone can mail a REPLY in an attendee's name. Not new with R; `isSenderAuthorized` only compares `ORGANIZER` and the recipient.
 
 ## C0. One scheduling path
 

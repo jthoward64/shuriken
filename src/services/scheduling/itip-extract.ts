@@ -5,8 +5,15 @@
 // Pure extraction helpers for iTIP / scheduling object resources (RFC 6638)
 // ---------------------------------------------------------------------------
 
+import { Option } from "effect";
+import {
+	eventTimeOf,
+	type RecurrenceKey,
+	recurrenceKeyOf,
+} from "#src/data/icalendar/occurrences.ts";
+import type { SeriesComponentName } from "#src/data/icalendar/series.ts";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
-import type { AttendeeInfo, AttendeeReply } from "./types.ts";
+import type { AttendeeInfo, ReplyComponent, ReplyStamp } from "./types.ts";
 
 // RFC 5545 §3.8.8.3 statcode, the first field of REQUEST-STATUS
 const STATCODE = /^\d+(?:\.\d+){1,2}$/u;
@@ -104,31 +111,61 @@ const requestStatusCodes = (comp: IrComponent): ReadonlyArray<string> =>
 		return STATCODE.test(code) ? [code] : [];
 	});
 
-/** Each replying ATTENDEE of a REPLY keyed by lowercased cal-address, first occurrence winning */
-export const extractReplies = (
-	doc: IrDocument,
-): ReadonlyMap<string, AttendeeReply> => {
-	const result = new Map<string, AttendeeReply>();
-	for (const comp of schedulableComponents(doc)) {
-		const requestStatus = requestStatusCodes(comp);
-		for (const prop of comp.properties) {
-			if (prop.name !== "ATTENDEE" || prop.value.type !== "CAL_ADDRESS") {
-				continue;
-			}
-			const key = prop.value.value.toLowerCase();
-			if (result.has(key)) {
-				continue;
-			}
-			result.set(key, {
-				partstat:
-					prop.parameters.find((pa) => pa.name === "PARTSTAT")?.value ??
-					"NEEDS-ACTION",
-				requestStatus,
-			});
-		}
-	}
-	return result;
+// The instance a component names: None for the master, absent when its RECURRENCE-ID is not a date or date-time
+const instanceOf = (
+	comp: IrComponent,
+): Option.Option<Option.Option<RecurrenceKey>> => {
+	const prop = comp.properties.find((p) => p.name === "RECURRENCE-ID");
+	return prop === undefined
+		? Option.some(Option.none())
+		: Option.map(eventTimeOf(prop), (t) => Option.some(recurrenceKeyOf(t)));
 };
+
+// SEQUENCE defaults to 0 (RFC 5545 §3.8.7.4)
+const stampOf = (comp: IrComponent): ReplyStamp => {
+	const sequence = comp.properties.find((p) => p.name === "SEQUENCE");
+	const dtstamp = comp.properties.find((p) => p.name === "DTSTAMP");
+	return {
+		sequence: sequence?.value.type === "INTEGER" ? sequence.value.value : 0,
+		dtstamp:
+			dtstamp?.value.type === "DATE_TIME"
+				? Option.some(dtstamp.value.value.toInstant())
+				: Option.none(),
+	};
+};
+
+/** Every attendee's answer in each VEVENT/VTODO of a REPLY; a component whose RECURRENCE-ID cannot be read is skipped */
+export const replyComponents = (
+	doc: IrDocument,
+): ReadonlyArray<ReplyComponent> =>
+	schedulableComponents(doc).flatMap((comp) => {
+		const name: SeriesComponentName =
+			comp.name === "VTODO" ? "VTODO" : "VEVENT";
+		const requestStatus = requestStatusCodes(comp);
+		const stamp = stampOf(comp);
+		return Option.match(instanceOf(comp), {
+			onNone: (): ReadonlyArray<ReplyComponent> => [],
+			onSome: (recurrenceId) =>
+				comp.properties.flatMap((prop) =>
+					prop.name === "ATTENDEE" && prop.value.type === "CAL_ADDRESS"
+						? [
+								{
+									name,
+									attendee: prop.value.value.toLowerCase(),
+									reply: {
+										partstat:
+											prop.parameters.find((pa) => pa.name === "PARTSTAT")
+												?.value ?? "NEEDS-ACTION",
+										requestStatus,
+									},
+									recurrenceId,
+									stamp,
+								},
+							]
+						: [],
+				),
+		});
+	});
 
 /** Read the VCALENDAR METHOD value (e.g. "REQUEST"/"REPLY"/"CANCEL"), if any */
 export const getMethod = (doc: IrDocument): string | undefined => {

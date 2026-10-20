@@ -6,7 +6,7 @@ import { Effect, Layer, Option } from "effect";
 import { simpleParser } from "mailparser";
 import { decodeICalendar } from "#src/data/icalendar/codec.ts";
 import { editTargetOf } from "#src/data/icalendar/series.ts";
-import type { IrComponent } from "#src/data/ir.ts";
+import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import {
 	type DatabaseError,
 	type DavError,
@@ -27,6 +27,7 @@ import { ComponentRepository } from "#src/services/component/index.ts";
 import { EntityRepository } from "#src/services/entity/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import { InstanceRepository } from "#src/services/instance/repository.ts";
+import { SchedulingService } from "#src/services/scheduling/service.ts";
 import { UserRepository } from "#src/services/user/repository.ts";
 import {
 	extractAttendeeAddresses,
@@ -41,7 +42,9 @@ const VCALENDAR_MARKER = /BEGIN:VCALENDAR/iu;
 // Live ImipInboundService — see inbound.ts for the contract.
 //
 // Routing rules:
-//   * REQUEST/CANCEL/REPLY for an existing UID in the recipient's primary
+//   * REPLY → delivered through SchedulingService, as an on-server reply is,
+//     when it is addressed to the event's organizer.
+//   * REQUEST/CANCEL for an existing UID in the recipient's primary
 //     calendar → apply via CalEditService.update (or .delete for CANCEL).
 //   * REQUEST for a new UID → CalEditService.create on the primary calendar.
 //   * Anything else → MalformedIcs.
@@ -145,6 +148,7 @@ interface ImipPayload {
 	readonly method: string;
 	readonly vevent: IrComponent;
 	readonly uid: string;
+	readonly doc: IrDocument;
 }
 
 /** Decode the MIME message down to its iMIP payload, or say why it is unusable */
@@ -180,6 +184,7 @@ const decodeImipMessage = Effect.fn("imip.inbound.decodeMessage")(function* (
 		method: method.value,
 		vevent: veventOpt.value,
 		uid: uid.value,
+		doc,
 	};
 	return payload;
 });
@@ -208,6 +213,38 @@ const isSenderAuthorized = Effect.fn("imip.inbound.isSenderAuthorized")(
 	},
 );
 
+/** An attendee's REPLY, applied to the organizer's copy through scheduling; refused unless the recipient is the event's organizer */
+const deliverReply = Effect.fn("imip.inbound.deliverReply")(function* (
+	recipientPrincipalId: PrincipalId,
+	recipientEmail: string,
+	payload: ImipPayload,
+) {
+	if (
+		!Option.contains(
+			extractOrganizerAddress(payload.vevent),
+			recipientEmail.toLowerCase(),
+		)
+	) {
+		return {
+			_tag: "SenderNotAuthorized" as const,
+			recipientEmail,
+			uid: payload.uid,
+		};
+	}
+	const scheduling = yield* SchedulingService;
+	yield* scheduling.deliverIncoming({
+		recipientPrincipalId,
+		doc: payload.doc,
+		uid: payload.uid,
+	});
+	return {
+		_tag: "Applied" as const,
+		method: payload.method,
+		recipientEmail,
+		uid: payload.uid,
+	};
+});
+
 /** Apply a decoded payload to the recipient's primary calendar */
 const applyPayload = Effect.fn("imip.inbound.applyPayload")(function* (
 	target: {
@@ -235,9 +272,7 @@ const applyPayload = Effect.fn("imip.inbound.applyPayload")(function* (
 			yield* calEdit.delete(existing.value.instanceId);
 		}
 	} else if (Option.isSome(existing)) {
-		// REQUEST / REPLY both apply the new state. REPLY would normally only
-		// adjust the ATTENDEE PARTSTAT; for v1 we treat it the same as REQUEST
-		// because the form-driven update only owns surface fields.
+		// REQUEST applies the organizer's new state
 		yield* calEdit.update(
 			existing.value.instanceId,
 			parseVeventToForm(payload.vevent),
@@ -285,6 +320,7 @@ const process_ = (input: {
 	| EntityRepository
 	| InstanceRepository
 	| InstanceService
+	| SchedulingService
 	| UserRepository
 > =>
 	Effect.gen(function* () {
@@ -310,6 +346,13 @@ const process_ = (input: {
 		const decoded = yield* decodeImipMessage(input.rawMessage);
 		if ("_tag" in decoded) {
 			return decoded;
+		}
+		if (decoded.method === "REPLY") {
+			return yield* deliverReply(
+				PrincipalId(recipient.principal.id),
+				input.recipientEmail,
+				decoded,
+			);
 		}
 
 		// 3. Locate primary calendar.
@@ -342,6 +385,7 @@ export const ImipInboundServiceLive = Layer.effect(
 		const entityRepo = yield* EntityRepository;
 		const instRepo = yield* InstanceRepository;
 		const instSvc = yield* InstanceService;
+		const scheduling = yield* SchedulingService;
 		const userRepo = yield* UserRepository;
 		return {
 			process: (input) =>
@@ -352,6 +396,7 @@ export const ImipInboundServiceLive = Layer.effect(
 					Effect.provideService(EntityRepository, entityRepo),
 					Effect.provideService(InstanceRepository, instRepo),
 					Effect.provideService(InstanceService, instSvc),
+					Effect.provideService(SchedulingService, scheduling),
 					Effect.provideService(UserRepository, userRepo),
 				),
 		};

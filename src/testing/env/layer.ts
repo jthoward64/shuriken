@@ -101,6 +101,7 @@ export function makeTestLayer(stores: TestStores) {
 		validateSchedulingChange: (_opts) => Effect.void,
 		processAfterDelete: (_opts) => Effect.void,
 		processOutboxPost: (_opts) => Effect.succeed([]),
+		deliverIncoming: (_opts) => Effect.succeed(false),
 	});
 	// The test environment doesn't model birthday generation; vCard write
 	// paths fire-and-forget a regenerate that's a no-op here. Tests that

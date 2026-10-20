@@ -12,6 +12,7 @@
 //   - Attendee-only change validation                           validate-change.ts
 //   - CANCEL / REPLY DECLINED on DELETE                         process-delete.ts
 //   - Outbox POST free-busy aggregation (RFC 6638 §5)           outbox-freebusy.ts
+//   - Off-server (iMIP) messages delivered like on-server ones  auto-apply.ts
 // ---------------------------------------------------------------------------
 
 import { Effect, Layer } from "effect";
@@ -21,6 +22,7 @@ import { ComponentRepository } from "#src/services/component/index.ts";
 import { EntityRepository } from "#src/services/entity/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import { PrincipalRepository } from "#src/services/principal/index.ts";
+import { deliverToInbox } from "./auto-apply.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { processOutboxPost } from "./outbox-freebusy.ts";
 import { processAfterDelete } from "./process-delete.ts";
@@ -47,6 +49,8 @@ export const SchedulingServiceLive = Layer.effect(
 			validateSchedulingChange: (opts) => validateSchedulingChange(deps, opts),
 			processAfterDelete: (opts) => processAfterDelete(deps, opts),
 			processOutboxPost: (opts) => processOutboxPost(deps, opts),
+			deliverIncoming: (opts) =>
+				deliverToInbox(deps, opts.recipientPrincipalId, opts.doc, opts.uid),
 		};
 	}),
 );

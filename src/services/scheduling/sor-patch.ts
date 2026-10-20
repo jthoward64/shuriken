@@ -5,6 +5,7 @@
 // Pure edits applied to a stored scheduling object resource (RFC 6638 §4)
 // ---------------------------------------------------------------------------
 
+import { Option } from "effect";
 import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import { irEquals } from "./ir-equal.ts";
 import { isSchedulable } from "./itip-extract.ts";
@@ -42,36 +43,38 @@ const withParameter = (
 	],
 });
 
+const isAttendee = (p: IrProperty, attendee: string): boolean =>
+	p.name === "ATTENDEE" &&
+	p.value.type === "CAL_ADDRESS" &&
+	p.value.value.toLowerCase() === attendee;
+
 /**
- * Apply an iTIP REPLY to a scheduling object resource (RFC 6638 §4.2): for each
- * ATTENDEE whose cal-address appears in `replies`, set its PARTSTAT to the
- * replied value and its SCHEDULE-STATUS to the reply's REQUEST-STATUS codes,
- * or "2.0" when it carried none. Other properties — and the resource's
- * Schedule-Tag — are untouched.
+ * Apply one attendee's REPLY to one component of a scheduling object resource
+ * (RFC 6638 §4.2): their PARTSTAT becomes the replied value and their
+ * SCHEDULE-STATUS the reply's REQUEST-STATUS codes, or "2.0" when it carried
+ * none. Absent when `attendee` (lowercased) is not on the component.
  */
-export const applyReplyToSor = (
-	root: IrComponent,
-	replies: ReadonlyMap<string, AttendeeReply>,
-): IrComponent =>
-	mapSchedulable(root, (comp) => ({
-		...comp,
-		properties: comp.properties.map((p) => {
-			if (p.name !== "ATTENDEE" || p.value.type !== "CAL_ADDRESS") {
-				return p;
-			}
-			const reply = replies.get(p.value.value.toLowerCase());
-			if (reply === undefined) {
-				return p;
-			}
-			return withParameter(
-				withParameter(p, "PARTSTAT", reply.partstat),
-				"SCHEDULE-STATUS",
-				reply.requestStatus.length > 0
-					? reply.requestStatus.join(",")
-					: SCHED_STATUS_REPLY,
-			);
-		}),
-	}));
+export const applyReplyToComponent = (
+	comp: IrComponent,
+	attendee: string,
+	reply: AttendeeReply,
+): Option.Option<IrComponent> =>
+	comp.properties.some((p) => isAttendee(p, attendee))
+		? Option.some({
+				...comp,
+				properties: comp.properties.map((p) =>
+					isAttendee(p, attendee)
+						? withParameter(
+								withParameter(p, "PARTSTAT", reply.partstat),
+								"SCHEDULE-STATUS",
+								reply.requestStatus.length > 0
+									? reply.requestStatus.join(",")
+									: SCHED_STATUS_REPLY,
+							)
+						: p,
+				),
+			})
+		: Option.none();
 
 /** Set STATUS:CANCELLED on every VEVENT/VTODO (RFC 6638 §4.1 cancellation) */
 export const setStatusCancelled = (root: IrComponent): IrComponent =>

@@ -18,7 +18,12 @@ import type {
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
 import type { PrincipalWithUser } from "#src/services/principal/repository.ts";
-import type { NewScheduleMessage, ScheduleMessageRow } from "./types.ts";
+import type {
+	NewScheduleMessage,
+	ReplyStamp,
+	ReplyStateKey,
+	ScheduleMessageRow,
+} from "./types.ts";
 
 // ---------------------------------------------------------------------------
 // SchedulingRepository interface
@@ -92,6 +97,22 @@ export interface SchedulingRepositoryShape {
 	readonly listOpaqueCalendarCollections: (
 		principalId: PrincipalId,
 	) => Effect.Effect<ReadonlyArray<CollectionRow>, DatabaseError>;
+
+	/** Serialize REPLY processing for one organizer object until the enclosing transaction ends */
+	readonly lockForReplies: (
+		entityId: EntityId,
+	) => Effect.Effect<void, DatabaseError>;
+
+	/** The SEQUENCE and DTSTAMP of the last REPLY applied for an attendee and instance */
+	readonly findReplyState: (
+		key: ReplyStateKey,
+	) => Effect.Effect<Option.Option<ReplyStamp>, DatabaseError>;
+
+	/** Record the REPLY just applied for an attendee and instance */
+	readonly saveReplyState: (
+		key: ReplyStateKey,
+		stamp: ReplyStamp,
+	) => Effect.Effect<void, DatabaseError>;
 }
 
 export class SchedulingRepository extends Context.Service<

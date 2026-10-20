@@ -8,17 +8,20 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, Option } from "effect";
-import type { IrDocument } from "#src/data/ir.ts";
+import { resolveCalendarZone } from "#src/data/icalendar/calendar-zone.ts";
+import type { ResolutionZone } from "#src/data/icalendar/resolve-floating.ts";
+import type { IrComponent, IrDocument } from "#src/data/ir.ts";
+import { DatabaseClient } from "#src/db/client.ts";
+import { withTransaction } from "#src/db/transaction.ts";
 import { CollectionId, EntityId, type PrincipalId } from "#src/domain/ids.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { patchPartstat, stripMethod } from "./itip-build.ts";
-import { extractReplies, getMethod } from "./itip-extract.ts";
+import { getMethod, replyComponents } from "./itip-extract.ts";
 import { persistItipToCollection, updateExistingSor } from "./persist.ts";
-import {
-	applyReplyToSor,
-	isPartstatOnlyChange,
-	setStatusCancelled,
-} from "./sor-patch.ts";
+import { applyReply } from "./reply-apply.ts";
+import { isNewerReply } from "./reply-order.ts";
+import { isPartstatOnlyChange, setStatusCancelled } from "./sor-patch.ts";
+import type { ReplyComponent, ReplyStateKey } from "./types.ts";
 
 /**
  * REQUEST (RFC 6638 §4.1): create the SOR, or update an existing copy with the
@@ -70,9 +73,49 @@ const autoApplyRequest = Effect.fn("SchedulingService.autoApplyRequest")(
 	},
 );
 
+/** The organizer's object a REPLY is being applied to */
+interface ReplyTarget {
+	readonly deps: SchedulingDeps;
+	readonly entityId: EntityId;
+	readonly zone: ResolutionZone;
+}
+
+/** `root` with one reply component applied, unchanged when it is stale or answers nothing on the organizer's copy */
+const applyIfNewer = Effect.fn("SchedulingService.applyIfNewer")(function* (
+	target: ReplyTarget,
+	root: IrComponent,
+	rc: ReplyComponent,
+) {
+	const key: ReplyStateKey = {
+		entityId: target.entityId,
+		attendee: rc.attendee,
+		recurrenceKey: rc.recurrenceId,
+	};
+	const context = {
+		attendee: rc.attendee,
+		recurrenceId: Option.getOrUndefined(rc.recurrenceId),
+	};
+	const last = yield* target.deps.repo.findReplyState(key);
+	if (!isNewerReply(last, rc.stamp)) {
+		yield* Effect.logDebug("scheduling.autoApplyReply: stale reply", context);
+		return root;
+	}
+	const next = applyReply(root, rc, target.zone);
+	if (Option.isNone(next)) {
+		yield* Effect.logDebug(
+			"scheduling.autoApplyReply: nothing to answer",
+			context,
+		);
+		return root;
+	}
+	yield* target.deps.repo.saveReplyState(key, rc.stamp);
+	return next.value;
+});
+
 /**
- * REPLY (RFC 6638 §4.2): update the Organizer's SOR with the Attendee's new
- * PARTSTAT. The Schedule-Tag MUST stay stable (§3.2.10 organizer rule 1).
+ * REPLY (RFC 6638 §4.2): update the Organizer's SOR with each answer the reply
+ * carries, per instance and in SEQUENCE/DTSTAMP order (RFC 5546 §2.1.5). The
+ * Schedule-Tag MUST stay stable (§3.2.10 organizer rule 1).
  */
 const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
 	deps: SchedulingDeps,
@@ -88,23 +131,32 @@ const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
 		});
 		return;
 	}
-	const replies = extractReplies(replyDoc);
-	if (replies.size === 0) {
-		return;
-	}
-	const treeOpt = yield* deps.componentRepo.loadTree(
-		EntityId(sorOpt.value.instance.entityId),
-		"icalendar",
-	);
-	if (Option.isNone(treeOpt)) {
-		return;
-	}
-	// No scheduleTag argument → the Schedule-Tag is preserved.
-	yield* updateExistingSor(
+	const { instance, collection } = sorOpt.value;
+	const target: ReplyTarget = {
 		deps,
-		sorOpt.value.instance,
-		applyReplyToSor(treeOpt.value, replies),
-	);
+		entityId: EntityId(instance.entityId),
+		zone: resolveCalendarZone({ collectionTzid: collection.timezoneTzid }),
+	};
+	yield* withTransaction(
+		Effect.gen(function* () {
+			yield* deps.repo.lockForReplies(target.entityId);
+			const treeOpt = yield* deps.componentRepo.loadTree(
+				target.entityId,
+				"icalendar",
+			);
+			if (Option.isNone(treeOpt)) {
+				return;
+			}
+			let root = treeOpt.value;
+			for (const rc of replyComponents(replyDoc)) {
+				root = yield* applyIfNewer(target, root, rc);
+			}
+			if (root !== treeOpt.value) {
+				// No scheduleTag argument → the Schedule-Tag is preserved.
+				yield* updateExistingSor(deps, instance, root);
+			}
+		}),
+	).pipe(Effect.provideService(DatabaseClient, deps.db));
 });
 
 /**
