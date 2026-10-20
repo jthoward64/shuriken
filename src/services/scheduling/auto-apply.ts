@@ -12,7 +12,7 @@ import type { IrDocument } from "#src/data/ir.ts";
 import { CollectionId, EntityId, type PrincipalId } from "#src/domain/ids.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { patchPartstat, stripMethod } from "./itip-build.ts";
-import { extractAttendees, getMethod } from "./itip-extract.ts";
+import { extractReplies, getMethod } from "./itip-extract.ts";
 import { persistItipToCollection, updateExistingSor } from "./persist.ts";
 import {
 	applyReplyToSor,
@@ -88,8 +88,8 @@ const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
 		});
 		return;
 	}
-	const replyAttendees = extractAttendees(replyDoc);
-	if (replyAttendees.length === 0) {
+	const replies = extractReplies(replyDoc);
+	if (replies.size === 0) {
 		return;
 	}
 	const treeOpt = yield* deps.componentRepo.loadTree(
@@ -103,12 +103,7 @@ const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
 	yield* updateExistingSor(
 		deps,
 		sorOpt.value.instance,
-		applyReplyToSor(
-			treeOpt.value,
-			new Map(
-				replyAttendees.map((a) => [a.calAddress.toLowerCase(), a.partstat]),
-			),
-		),
+		applyReplyToSor(treeOpt.value, replies),
 	);
 });
 

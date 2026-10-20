@@ -5,12 +5,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Calendar and tasks rework
 
-Three projects, done in order. Each one ships on its own.
+Projects, done in order. Each one ships on its own.
 
 | | Project | Depends on |
 |-|-|-|
 | A | Recurrence foundation: correct reads, lossless saves (done, branch `calendar-recurrence-foundation`) | - |
 | B | UI rework: linkify, detail pane, edit form, tasks parity (done, same branch) | A |
+| S | Structured property values: lossless `;`-separated fields | - |
+| R | REPLY processing: per instance, REQUEST-STATUS, out-of-order replies | S |
 | C0 | One scheduling path: shared write path, iMIP outbox | - |
 | C | Recurrence editing: this / this-and-future / all | A, B, C0 |
 
@@ -236,9 +238,92 @@ Per-occurrence actions (edit this/future/all, restore, delete one) attach to the
 - **Keep `:cid` in event URLs and send `extendedProps.collectionId`.** Rejected: it fixes the 404 but leaves a URL segment that no handler reads, and two ways to name the same event.
 - **A persistent split column for tasks.** Contacts actually uses an overlay despite its comments, so tasks uses the same overlay. Less CSS, and one behavior across the app.
 
+## S. Structured property values
+
+Status: S1 and S1b done (migration `20261020190035_structured_value`). S2 not started.
+
+### Today
+
+- vCard structured properties (`N`, `ADR`, `ORG`, `GENDER`, `CLIENTPIDMAP`) are `TEXT` in the IR, with the fields joined by a literal `;`. `VCARD_STRUCTURED_PROPS` in `vcard/codec.ts` splits on unescaped `;` on decode and on every `;` on encode, so a field holding an escaped `\;` gains a field on each round trip.
+- iCalendar `REQUEST-STATUS` and `GEO` are plain `TEXT`. Decode unescapes, encode escapes, so `2.0;Success` is written back as `2.0\;Success` and `GEO:1;2` as `GEO:1\;2` (RFC 5545 3.8.8.3, 3.8.1.6).
+- Grouped vCard properties (`item1.ADR`, used by Apple Contacts for every address) miss the known-type lookup and are stored as raw escaped text (RFC 6350 3.3).
+- The synthesized v3 `N` (`${FN};;;;` in `downgrade-v3.ts`) does not escape a `;` in `FN`.
+- Consumers split the joined string themselves: card-edit parse/build/merge, contact-cleanup name casing, the contact-merge dedup key, both filters' `propValueText`, v3/v4 conversion (`rawStr` returns `""` for anything but a string), and the `maintain_card_index_on_instance_change` trigger (`string_to_array(value_text, ';')`).
+
+### Design
+
+- A new IR variant `STRUCTURED`, value `ReadonlyArray<ReadonlyArray<string>>`: the fields, each a list of unescaped values. RFC 6350 makes some fields lists (`N` given and additional names, every `ADR` component) and others text whose commas must be escaped (`ORG`, the `GENDER` identity, the `REQUEST-STATUS` description); a non-list field is a one-value list. A flat string per field cannot tell a separating comma from a literal one.
+- Codecs share one implementation in `format-utils.ts`: decode splits fields at unescaped `;`, then values at unescaped `,`, and unescapes each value; encode escapes every value fully and joins with `,` and `;`. A client's unescaped comma in a text field (`ORG:Acme, Inc.`) decodes as two values and re-encodes byte-identically. The properties default to `STRUCTURED` in `vcard/known.ts` and `icalendar/known.ts`; an explicit `VALUE=text` keeps them structured.
+- Stored in `value_json` (jsonb, an array of arrays), so the values stay queryable. Postgres arrays must be rectangular, so `value_text_array` cannot hold it.
+- One migration:
+  - adds `STRUCTURED` to the value-type enum and the `value_json` clause of `chk_dav_property_value_matches_type`
+  - converts existing `TEXT` rows of those property names to fields of values, splitting on `;` then `,` (the old joined text had lost escaping already, so nothing more is lost)
+  - updates the card-index trigger to read `N` and `ORG` from `value_json`, joining a field's values with `,` and `ORG`'s fields with `;`, which yields the same index values as before, so no stored card needs re-touching
+- Protocol-facing consumers keep their behavior: text-match, the card index, contact-merge dedup, cleanup suggestions and v3/v4 conversion all see values joined with `,` and fields with `;`.
+- The form: `ORG` and the `GENDER` identity save as one value, so a typed comma is escaped (today it is written bare, which is non-compliant). `N` and `ADR` components keep splitting on `,`; their semantics are S2's.
+
+### Build order
+
+**S1. IR, DB and codecs.** Consumers keep compiling and behave exactly as today.
+1. IR variant, DB enum and constraints, repository mapping, migration with data conversion and the trigger.
+2. Codecs: vCard and iCalendar decode/encode, `known.ts` defaults.
+3. Consumers moved onto fields with unchanged behavior: card-edit parse/build/merge, contact-cleanup, contact-merge dedup key, filters, v3/v4 conversion, `extractReplies`.
+4. Tests: a `\;` inside a field round-trips, codec decode types, DB round trip, filter text-match on a structured value, and the existing tests that pin the `TEXT` shape updated.
+
+S1 also fixed the synthesized v3 `N`: it is built as fields, so a `;` in `FN` is escaped. Grouped properties stay raw `TEXT` until S2; `getFields` / `fieldsValueFor` in `vcard/prop.ts` read and write both shapes so their behavior is unchanged.
+
+**S1b. Fields of values.**
+1. IR value becomes fields of values; storage moves to `value_json`; the migration's constraint, conversion and trigger follow.
+2. Codecs split and join values; consumers join values with `,`.
+3. Form: `ORG` and the `GENDER` identity save as one escaped value.
+4. Tests: a literal comma in `ORG` round-trips escaped, an `N` with two given names keeps them as two values, the DB round trip, the migration conversion.
+
+**S2. Form, display and the remaining RFC 6350 fixes** (after R and C0):
+- Grouped properties resolve their type by the name after the group prefix. `getFields` and `fieldsValueFor` then lose their `TEXT` branch.
+- `ORG`: the form edits field 0 and keeps the units; the pane and list show the fields joined with `, `; `card_index.org` holds field 0. (Proposed, to confirm.)
+- `GENDER`: the select drives field 0 and keeps the identity field. (Proposed, to confirm.)
+
+### Known limits after S1b
+
+- The migration's conversion splits the old joined text, so a `;` or `,` that a stored field held literally (the old IR kept both unescaped) is read as a separator. Nothing more is lost than before: the old encoder already wrote them bare.
+- How the form edits a multi-value `N` or `ADR` field is S2's.
+
+### Alternatives rejected
+
+- **Mirror vCard's set-based `TEXT` approach in the iCalendar codec.** No migration, but a second copy of a lossy mechanism.
+- **A per-property special case in the iCalendar encoder only.** Fixes the `\;` output but leaves the IR unable to say where the fields are.
+- **Flat fields, escaping every comma.** Turns an `N` with two given names into one name containing a comma.
+- **A per-property table of which fields are lists.** More precise, but needs a field schema in the codec; the nested shape is lossless without one and does not rule it out later.
+- **`value_text_array`.** Cannot hold a field of several values.
+
+## R. REPLY processing
+
+Status: design approved, not started. The REQUEST-STATUS part is done.
+
+### Done
+
+- `applyReplyToSor` sets each replying attendee's `SCHEDULE-STATUS` to the reply's `REQUEST-STATUS` statcodes, comma-joined, or `2.0` when there are none (RFC 6638 4.2). `extractReplies` in `itip-extract.ts` reads them from field 0 of the `STRUCTURED` value.
+
+### Design
+
+- **Per instance** (RFC 5546 2.1.5, RFC 6638 4.2 and B.7). A reply component is keyed by `UID` + `RECURRENCE-ID`, matched through `occurrences.ts`'s `RecurrenceKey` so `TZID`, UTC and floating forms compare equal.
+  - No `RECURRENCE-ID`: updates the master only. Existing overrides keep their own `PARTSTAT`, which may be an earlier per-instance answer.
+  - A `RECURRENCE-ID` matching an override: updates that override.
+  - A `RECURRENCE-ID` that is a real instance with no override: derives a new override from the master for that instance, carrying the attendee's answer.
+  - A `RECURRENCE-ID` that is not an instance: ignored and logged (RFC 5546 4.7.2 case 2).
+- **Out-of-order replies** (RFC 5546 2.1.5 rules 3 and 4). A reply with a lower `SEQUENCE` than the attendee's last applied reply for that `UID` + `RECURRENCE-ID`, or the same `SEQUENCE` and an earlier or equal `DTSTAMP`, is discarded. The organizer has to remember each attendee's last reply `SEQUENCE` and `DTSTAMP` per instance.
+  - The ordering check is one pure function, `isNewerReply(last, incoming)`. The apply path calls it once per reply component and skips stale ones; nothing else knows about ordering.
+  - State lives in a new table, `schedule_reply_state`: entity, attendee cal-address, recurrence key (empty for the master), `sequence`, `dtstamp`. It cascades on entity delete and is written in the same transaction as the organizer-copy update.
+- **Inbound iMIP REPLY** (`imip/inbound.live.ts`) goes through the same reply path instead of `calEdit.update` with the attendee's component, which today rewrites the organizer's event. Inbound REQUEST and CANCEL are unchanged (A's follow-ups).
+
+### Alternatives rejected
+
+- **A master reply also updates the attendee on every override.** Neither RFC says so, and it would silently overwrite an earlier per-instance answer.
+- **Last-reply state as an `X-` parameter on the `ATTENDEE`.** Visible to every client, and a client `PUT` that drops it silently resets the ordering.
+
 ## C0. One scheduling path
 
-Status: design approved, not started.
+Status: design approved. Step 1 done.
 
 ### Today
 

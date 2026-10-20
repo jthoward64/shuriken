@@ -6,7 +6,10 @@
 // ---------------------------------------------------------------------------
 
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
-import type { AttendeeInfo } from "./types.ts";
+import type { AttendeeInfo, AttendeeReply } from "./types.ts";
+
+// RFC 5545 §3.8.8.3 statcode, the first field of REQUEST-STATUS
+const STATCODE = /^\d+(?:\.\d+){1,2}$/u;
 
 /** The component kinds that can carry scheduling information (RFC 6638 §3.1) */
 const isSchedulable = (comp: IrComponent): boolean =>
@@ -85,6 +88,42 @@ export const extractAttendees = (
 				partstat:
 					prop.parameters.find((pa) => pa.name === "PARTSTAT")?.value ??
 					"NEEDS-ACTION",
+			});
+		}
+	}
+	return result;
+};
+
+/** The valid statcodes of a component's REQUEST-STATUS properties, in order */
+const requestStatusCodes = (comp: IrComponent): ReadonlyArray<string> =>
+	comp.properties.flatMap((p) => {
+		if (p.name !== "REQUEST-STATUS" || p.value.type !== "STRUCTURED") {
+			return [];
+		}
+		const code = p.value.value[0]?.[0]?.trim() ?? "";
+		return STATCODE.test(code) ? [code] : [];
+	});
+
+/** Each replying ATTENDEE of a REPLY keyed by lowercased cal-address, first occurrence winning */
+export const extractReplies = (
+	doc: IrDocument,
+): ReadonlyMap<string, AttendeeReply> => {
+	const result = new Map<string, AttendeeReply>();
+	for (const comp of schedulableComponents(doc)) {
+		const requestStatus = requestStatusCodes(comp);
+		for (const prop of comp.properties) {
+			if (prop.name !== "ATTENDEE" || prop.value.type !== "CAL_ADDRESS") {
+				continue;
+			}
+			const key = prop.value.value.toLowerCase();
+			if (result.has(key)) {
+				continue;
+			}
+			result.set(key, {
+				partstat:
+					prop.parameters.find((pa) => pa.name === "PARTSTAT")?.value ??
+					"NEEDS-ACTION",
+				requestStatus,
 			});
 		}
 	}

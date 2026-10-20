@@ -102,34 +102,54 @@ export const telProp = (tv: ContactTypedValue): IrProperty => ({
 
 export const urlProp = (value: string): IrProperty => uriProp("URL", value);
 
-/** `Family;Given;Additional;Prefix;Suffix` from the form's five N components. */
+// A form field that is a list in RFC 6350 (N and ADR components): its comma-separated values
+const listValues = (field: string): ReadonlyArray<string> => field.split(",");
+
+/** A form string of `;`-joined text fields (ORG, GENDER), one value per field */
+export const textValues = (
+	joined: string,
+): ReadonlyArray<ReadonlyArray<string>> =>
+	joined.split(";").map((field) => [field]);
+
+/** The N fields `Family;Given;Additional;Prefix;Suffix` from the form's five components */
 export const nValue = (name: {
 	readonly familyName: string;
 	readonly givenName: string;
 	readonly middleName: string;
 	readonly prefix: string;
 	readonly suffix: string;
-}): string =>
-	`${name.familyName};${name.givenName};${name.middleName};${name.prefix};${name.suffix}`;
-
-export const addressJoined = (addr: ContactAddress): string =>
+}): ReadonlyArray<ReadonlyArray<string>> =>
 	[
-		addr.poBox,
-		addr.extended,
-		addr.street,
-		addr.locality,
-		addr.region,
-		addr.postalCode,
-		addr.country,
-	].join(";");
+		name.familyName,
+		name.givenName,
+		name.middleName,
+		name.prefix,
+		name.suffix,
+	].map(listValues);
+
+/** The seven ADR fields in RFC 6350 §6.3.1 order */
+const addressFields = (addr: ContactAddress): ReadonlyArray<string> => [
+	addr.poBox,
+	addr.extended,
+	addr.street,
+	addr.locality,
+	addr.region,
+	addr.postalCode,
+	addr.country,
+];
 
 export const isBlankAddress = (addr: ContactAddress): boolean =>
-	addressJoined(addr).replace(/;/gu, "") === "";
+	addressFields(addr).every((field) => field === "");
+
+/** The ADR value of the form's seven components */
+export const addressValue = (
+	addr: ContactAddress,
+): ReadonlyArray<ReadonlyArray<string>> => addressFields(addr).map(listValues);
 
 export const adrProp = (addr: ContactAddress): IrProperty => ({
 	name: "ADR",
 	parameters: typedParams(addr.types, addr.label, addr.preferred),
-	value: { type: "TEXT", value: addressJoined(addr) },
+	value: { type: "STRUCTURED", value: addressValue(addr) },
 	isKnown: true,
 });
 
@@ -306,7 +326,12 @@ const nameProps = (form: ContactFormData): ReadonlyArray<IrProperty> => {
 		form.prefix !== "" ||
 		form.suffix !== ""
 	) {
-		out.push(textProp("N", nValue(form)));
+		out.push({
+			name: "N",
+			parameters: [],
+			value: { type: "STRUCTURED", value: nValue(form) },
+			isKnown: true,
+		});
 	}
 	if (form.nickname !== "") {
 		out.push(textProp("NICKNAME", form.nickname));
@@ -345,6 +370,13 @@ const dateProps = (form: ContactFormData): ReadonlyArray<IrProperty> => [
 	),
 ];
 
+const textValue = (value: string): IrValue => ({ type: "TEXT", value });
+
+const joinedFieldsValue = (value: string): IrValue => ({
+	type: "STRUCTURED",
+	value: textValues(value),
+});
+
 /** Single-valued descriptive fields, each omitted when blank. */
 const SINGLE_TEXT_FIELDS: ReadonlyArray<
 	readonly [
@@ -353,19 +385,25 @@ const SINGLE_TEXT_FIELDS: ReadonlyArray<
 			ContactFormData,
 			"gender" | "gramGender" | "pronouns" | "org" | "title" | "note"
 		>,
+		(value: string) => IrValue,
 	]
 > = [
-	["GENDER", "gender"],
-	["GRAMGENDER", "gramGender"],
-	["PRONOUNS", "pronouns"],
-	["ORG", "org"],
-	["TITLE", "title"],
-	["NOTE", "note"],
+	["GENDER", "gender", joinedFieldsValue],
+	["GRAMGENDER", "gramGender", textValue],
+	["PRONOUNS", "pronouns", textValue],
+	["ORG", "org", joinedFieldsValue],
+	["TITLE", "title", textValue],
+	["NOTE", "note", textValue],
 ];
 
 const descriptiveProps = (form: ContactFormData): ReadonlyArray<IrProperty> =>
 	SINGLE_TEXT_FIELDS.filter(([, field]) => form[field] !== "").map(
-		([name, field]) => textProp(name, form[field]),
+		([name, field, toValue]) => ({
+			name,
+			parameters: [],
+			value: toValue(form[field]),
+			isKnown: true,
+		}),
 	);
 
 /** CATEGORIES, PHOTO and the generic editor rows. */

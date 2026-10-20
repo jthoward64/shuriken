@@ -18,6 +18,7 @@ import {
 } from "../component-tree.ts";
 import type { ContentLine } from "../content-line.ts";
 import {
+	applyValueOverride,
 	escapeText,
 	formatPlainDate,
 	formatPlainDateTime,
@@ -28,7 +29,9 @@ import {
 	paramsToIr,
 	parseDateTimeString,
 	parsePlainDate,
+	parseStructuredText,
 	parseTextList,
+	serializeStructuredText,
 	serializeTextList,
 	unescapeText,
 } from "../format-utils.ts";
@@ -89,6 +92,7 @@ const encodeIrValue = (value: IrValue): string =>
 		Match.discriminatorsExhaustive("type")({
 			TEXT: (v) => escapeText(v.value),
 			TEXT_LIST: (v) => serializeTextList(v.value),
+			STRUCTURED: (v) => serializeStructuredText(v.value),
 			INTEGER: (v) => String(v.value),
 			FLOAT: (v) => String(v.value),
 			BOOLEAN: (v) => (v.value ? "TRUE" : "FALSE"),
@@ -145,6 +149,10 @@ const decodeIrValue = (
 			value: raw.split(",").map((item) => parsePlainDate(item.trim())),
 		})),
 		Match.when("TEXT", () => ({ type: "TEXT", value: unescapeText(raw) })),
+		Match.when("STRUCTURED", () => ({
+			type: "STRUCTURED",
+			value: parseStructuredText(raw),
+		})),
 		Match.when("TEXT_LIST", () => ({
 			type: "TEXT_LIST",
 			value: parseTextList(raw),
@@ -204,7 +212,8 @@ const decodeICalProperty = (line: ContentLine): IrProperty => {
 		overrideKey !== undefined
 			? ICAL_VALUE_OVERRIDES.get(overrideKey)
 			: undefined;
-	const effectiveType: IcalValueOverride = override ?? defaultType;
+	const effectiveType: IcalValueOverride =
+		applyValueOverride<IcalValueOverride>(defaultType, override);
 
 	// Promote singular-type overrides to their list equivalents when the property's
 	// default type is a list. This handles EXDATE;VALUE=DATE:20060102,20060103

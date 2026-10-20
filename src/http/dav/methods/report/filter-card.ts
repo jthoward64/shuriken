@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------------------
 
 import { Effect } from "effect";
+import { structuredText } from "#src/data/format-utils.ts";
 import type { IrDocument, IrProperty } from "#src/data/ir.ts";
 import type { DavError } from "#src/domain/errors.ts";
 import { forbidden } from "#src/domain/errors.ts";
@@ -284,6 +285,10 @@ const propValueText = (prop: IrProperty): string => {
 	// comma-joined form so a text-match sees every member, not an empty string.
 	if (v.type === "TEXT_LIST") {
 		return v.value.join(",");
+	}
+	// Structured values (N, ADR, REQUEST-STATUS, …) match against their `;`-joined fields
+	if (v.type === "STRUCTURED") {
+		return structuredText(v.value);
 	}
 	if (v.type === "DATE_LIST" || v.type === "DATE_TIME_LIST") {
 		return v.value.map((item) => item.toString()).join(",");

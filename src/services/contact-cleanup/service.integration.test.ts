@@ -7,6 +7,7 @@ import { describe, it } from "@std/testing/bdd";
 import { Effect, ManagedRuntime, Option } from "effect";
 import { makeEtag } from "#src/data/etag.ts";
 import { decodeVCard, encodeVCard } from "#src/data/vcard/codec.ts";
+import { baseName, getText } from "#src/data/vcard/prop.ts";
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { Email, ETag } from "#src/domain/types/strings.ts";
@@ -17,7 +18,6 @@ import { EntityRepository } from "#src/services/entity/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import { ProvisioningService } from "#src/services/provisioning/index.ts";
 import { makeScriptRunnerLayer } from "#src/testing/script-runner/layer.ts";
-import { baseName, getText } from "./fields.ts";
 import { ContactCleanupService } from "./service.ts";
 import type { CleanupFix } from "./types.ts";
 

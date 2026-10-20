@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { IrComponent } from "#src/data/ir.ts";
-import { getText, isProp } from "./fields.ts";
+import { getText, isProp } from "#src/data/vcard/prop.ts";
 import { looksMissingAreaCode, normalizePhone } from "./phone.ts";
 import { type PartialSuggestion, setPhoneFix } from "./types.ts";
 

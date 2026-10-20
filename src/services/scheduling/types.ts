@@ -31,6 +31,12 @@ export interface AttendeeInfo {
 	readonly partstat: string;
 }
 
+/** An attendee's answer in an iTIP REPLY: its PARTSTAT and the statcodes of its component's REQUEST-STATUS lines */
+export interface AttendeeReply {
+	readonly partstat: string;
+	readonly requestStatus: ReadonlyArray<string>;
+}
+
 // ---------------------------------------------------------------------------
 // NewScheduleMessage — input for inserting a dav_schedule_message row
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { IrComponent } from "#src/data/ir.ts";
-import { getText, isProp } from "./fields.ts";
+import { getJoinedText, getText, isProp } from "#src/data/vcard/prop.ts";
 import {
 	looksMiscased,
 	smartNameCase,
@@ -44,7 +44,7 @@ export const analyzeNames = (
 	}
 
 	const n = vcard.properties.find((p) => isProp(p, "N"));
-	const nValue = getText(n);
+	const nValue = getJoinedText(n);
 	if (nValue.replace(/;/gu, "").trim() !== "" && looksMiscased(nValue)) {
 		const next = smartStructuredNameCase(nValue);
 		if (next !== nValue) {

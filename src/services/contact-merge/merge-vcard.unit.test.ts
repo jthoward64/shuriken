@@ -17,6 +17,17 @@ const text = (name: string, value: string): IrProperty => ({
 	isKnown: true,
 });
 
+// A structured property as the codec decodes it
+const structured = (
+	name: string,
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+): IrProperty => ({
+	name,
+	parameters: [],
+	value: { type: "STRUCTURED", value: fields },
+	isKnown: true,
+});
+
 const vcard = (props: ReadonlyArray<IrProperty>): IrComponent => ({
 	name: "VCARD",
 	properties: [text("VERSION", "4.0"), ...props],
@@ -62,9 +73,12 @@ describe("mergeVcards", () => {
 	it("keeps the primary's single-valued fields", () => {
 		const primary = vcard([
 			text("FN", "Jonathan Doe"),
-			text("N", "Doe;Jonathan;;;"),
+			structured("N", [["Doe"], ["Jonathan"], [""], [""], [""]]),
 		]);
-		const other = vcard([text("FN", "Jon"), text("N", "Doe;Jon;;;")]);
+		const other = vcard([
+			text("FN", "Jon"),
+			structured("N", [["Doe"], ["Jon"], [""], [""], [""]]),
+		]);
 		const merged = mergeVcards(primary, [other]);
 		const fn = merged.properties.filter((p) => p.name === "FN");
 		expect(fn).toHaveLength(1);
@@ -73,11 +87,11 @@ describe("mergeVcards", () => {
 
 	it("fills a single-valued field the primary is missing", () => {
 		const primary = vcard([text("FN", "Alice")]);
-		const other = vcard([text("FN", "Alice"), text("ORG", "Acme")]);
+		const other = vcard([text("FN", "Alice"), structured("ORG", [["Acme"]])]);
 		const merged = mergeVcards(primary, [other]);
 		const org = merged.properties.filter((p) => p.name === "ORG");
 		expect(org).toHaveLength(1);
-		expect(propText(org[0])).toBe("Acme");
+		expect(org[0]?.value).toEqual({ type: "STRUCTURED", value: [["Acme"]] });
 	});
 
 	it("unions multi-valued emails/phones, deduping by normalized value", () => {

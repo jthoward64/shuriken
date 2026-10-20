@@ -15,6 +15,38 @@ import {
 import { parseVcardToForm } from "./parse-vcard.ts";
 import { emptyContactForm } from "./types.ts";
 
+describe("buildVcardComponent structured fields", () => {
+	const valueNamed = (form: typeof emptyContactForm, name: string) =>
+		buildVcardComponent("u", form).properties.find((p) => p.name === name)
+			?.value;
+
+	it("saves a comma typed into ORG as part of one value", () => {
+		expect(
+			valueNamed(
+				{ ...emptyContactForm, fn: "A", org: "Acme, Inc.;Eng" },
+				"ORG",
+			),
+		).toEqual({ type: "STRUCTURED", value: [["Acme, Inc."], ["Eng"]] });
+	});
+
+	it("saves a comma typed into an N component as separate values", () => {
+		expect(
+			valueNamed(
+				{
+					...emptyContactForm,
+					fn: "A",
+					familyName: "Doe",
+					givenName: "John,Paul",
+				},
+				"N",
+			),
+		).toEqual({
+			type: "STRUCTURED",
+			value: [["Doe"], ["John", "Paul"], [""], [""], [""]],
+		});
+	});
+});
+
 describe("buildVcardComponent / parseVcardToForm round-trip", () => {
 	it("preserves a fully-populated form", () => {
 		const form = {
@@ -165,7 +197,7 @@ describe("buildVcardComponent / parseVcardToForm round-trip", () => {
 });
 
 describe("build-vcard exported helpers", () => {
-	it("nValue lays out Family;Given;Additional;Prefix;Suffix", () => {
+	it("nValue lays out the Family, Given, Additional, Prefix and Suffix fields", () => {
 		expect(
 			nValue({
 				familyName: "Smith",
@@ -174,7 +206,7 @@ describe("build-vcard exported helpers", () => {
 				prefix: "",
 				suffix: "",
 			}),
-		).toBe("Smith;John;;;");
+		).toEqual([["Smith"], ["John"], [""], [""], [""]]);
 		expect(
 			nValue({
 				familyName: "Smith",
@@ -183,7 +215,7 @@ describe("build-vcard exported helpers", () => {
 				prefix: "Dr.",
 				suffix: "Jr.",
 			}),
-		).toBe("Smith;John;Q;Dr.;Jr.");
+		).toEqual([["Smith"], ["John"], ["Q"], ["Dr."], ["Jr."]]);
 	});
 
 	it("typeParams emits one comma-joined TYPE or none", () => {
@@ -193,7 +225,7 @@ describe("build-vcard exported helpers", () => {
 		]);
 	});
 
-	it("adrProp joins the 7 components in order", () => {
+	it("adrProp holds the 7 components in order", () => {
 		expect(
 			adrProp({
 				poBox: "",
@@ -206,7 +238,10 @@ describe("build-vcard exported helpers", () => {
 				types: [],
 				preferred: false,
 			}).value,
-		).toEqual({ type: "TEXT", value: ";;1 St;Town;;ZZ1;UK" });
+		).toEqual({
+			type: "STRUCTURED",
+			value: [[""], [""], ["1 St"], ["Town"], [""], ["ZZ1"], ["UK"]],
+		});
 	});
 
 	it("bdayValue: full → DATE, yearless → TEXT, junk → none", () => {

@@ -761,3 +761,90 @@ describe("VCardCodec encode — additional value types", () => {
 		await expect(Effect.runPromise(encodeVCard(doc))).rejects.toThrow();
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Structured values (RFC 6350 §3.4)
+// ---------------------------------------------------------------------------
+
+describe("VCardCodec structured values", () => {
+	const card = (...lines: Array<string>) =>
+		vcard("BEGIN:VCARD", "VERSION:4.0", "FN:Test", ...lines, "END:VCARD");
+
+	const valueNamed = (doc: IrDocument, name: string) =>
+		doc.root.properties.find((p) => p.name === name)?.value;
+
+	it("decodes N, ADR, ORG and GENDER as their fields", async () => {
+		const doc = await run(
+			card(
+				"N:Smith;John;Q;Dr;Jr",
+				"ADR:;;1 Main St;Town;;ZZ1;UK",
+				"ORG:Acme;Engineering",
+				"GENDER:F;femme",
+			),
+		);
+		expect(valueNamed(doc, "N")).toEqual({
+			type: "STRUCTURED",
+			value: [["Smith"], ["John"], ["Q"], ["Dr"], ["Jr"]],
+		});
+		expect(valueNamed(doc, "ADR")).toEqual({
+			type: "STRUCTURED",
+			value: [[""], [""], ["1 Main St"], ["Town"], [""], ["ZZ1"], ["UK"]],
+		});
+		expect(valueNamed(doc, "ORG")).toEqual({
+			type: "STRUCTURED",
+			value: [["Acme"], ["Engineering"]],
+		});
+		expect(valueNamed(doc, "GENDER")).toEqual({
+			type: "STRUCTURED",
+			value: [["F"], ["femme"]],
+		});
+	});
+
+	it("keeps an escaped semicolon inside a field across a round trip", async () => {
+		const line = String.raw`ADR:;;1 Main\; Rear;Town;;;`;
+		const doc = await run(card(line));
+		expect(valueNamed(doc, "ADR")).toEqual({
+			type: "STRUCTURED",
+			value: [[""], [""], ["1 Main; Rear"], ["Town"], [""], [""], [""]],
+		});
+		expect(await enc(doc)).toContain(`${line}\r\n`);
+	});
+
+	it("keeps N structured under an explicit VALUE=text", async () => {
+		const doc = await run(card("N;VALUE=text:Smith;John;;;"));
+		expect(valueNamed(doc, "N")).toEqual({
+			type: "STRUCTURED",
+			value: [["Smith"], ["John"], [""], [""], [""]],
+		});
+	});
+
+	it("keeps an escaped comma inside one value across a round trip", async () => {
+		const line = String.raw`ORG:Acme\, Inc.;Engineering`;
+		const doc = await run(card(line));
+		expect(valueNamed(doc, "ORG")).toEqual({
+			type: "STRUCTURED",
+			value: [["Acme, Inc."], ["Engineering"]],
+		});
+		expect(await enc(doc)).toContain(`${line}\r\n`);
+	});
+
+	it("reads an unescaped comma as a value separator and re-encodes it unchanged", async () => {
+		const line = "ORG:Acme, Inc.";
+		const doc = await run(card(line));
+		expect(valueNamed(doc, "ORG")).toEqual({
+			type: "STRUCTURED",
+			value: [["Acme", " Inc."]],
+		});
+		expect(await enc(doc)).toContain(`${line}\r\n`);
+	});
+
+	it("keeps several values of one field", async () => {
+		const line = "N:Doe;John,Paul;;Dr.;";
+		const doc = await run(card(line));
+		expect(valueNamed(doc, "N")).toEqual({
+			type: "STRUCTURED",
+			value: [["Doe"], ["John", "Paul"], [""], ["Dr."], [""]],
+		});
+		expect(await enc(doc)).toContain(`${line}\r\n`);
+	});
+});

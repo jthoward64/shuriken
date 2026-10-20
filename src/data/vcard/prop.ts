@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { IrProperty } from "#src/data/ir.ts";
+import { structuredText } from "#src/data/format-utils.ts";
+import type { IrProperty, IrValue } from "#src/data/ir.ts";
 
 const ITEM_GROUP_PREFIX = /^item(\d+)\./iu;
 
@@ -77,6 +78,29 @@ export const hasPrefTypeToken = (prop: IrProperty): boolean =>
 export const stripPrefToken = (
 	tokens: ReadonlyArray<string>,
 ): ReadonlyArray<string> => tokens.filter((t) => t.toLowerCase() !== "pref");
+
+/** Text of each field of a structured value, its values joined by `,`; an untyped (grouped) property's raw TEXT is split on `;` */
+export const getFields = (
+	prop: IrProperty | undefined,
+): ReadonlyArray<string> =>
+	prop?.value.type === "STRUCTURED"
+		? prop.value.value.map((values) => values.join(","))
+		: getText(prop).split(";");
+
+/** A property's text, with a structured value's values joined by `,` and fields by `;` */
+export const getJoinedText = (prop: IrProperty | undefined): string =>
+	prop?.value.type === "STRUCTURED"
+		? structuredText(prop.value.value)
+		: getText(prop);
+
+/** A structured value in the shape `prop` holds: fields when typed, joined raw TEXT when untyped (grouped) */
+export const fieldsValueFor = (
+	prop: IrProperty | undefined,
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+): IrValue =>
+	prop === undefined || prop.isKnown
+		? { type: "STRUCTURED", value: fields }
+		: { type: "TEXT", value: structuredText(fields) };
 
 /** Text of a property when it is a TEXT/URI value; "" otherwise (or undefined). */
 export const getText = (prop: IrProperty | undefined): string => {

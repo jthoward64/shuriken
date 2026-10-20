@@ -2,9 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Data, Match, Result } from "effect";
-import type { IrComponent, IrProperty } from "#src/data/ir.ts";
+import type {
+	IrComponent,
+	IrProperty,
+	IrValue,
+	IrValueType,
+} from "#src/data/ir.ts";
 import { wrapAppleLabel } from "#src/data/vcard/ab-label.ts";
-import { getText, getTypeTokens, nthPropIndex } from "./fields.ts";
+import { getJoinedText, getTypeTokens } from "#src/data/vcard/prop.ts";
+import { nthPropIndex } from "./fields.ts";
 import type { CleanupFix } from "./types.ts";
 
 // ---------------------------------------------------------------------------
@@ -24,14 +30,22 @@ export class CleanupStaleError extends Data.TaggedError("CleanupStaleError")<{
 const stale = (reason: string): Result.Result<never, CleanupStaleError> =>
 	Result.fail(new CleanupStaleError({ reason }));
 
-// Set the string value while preserving whether the property was TEXT or URI.
-const withTextValue = (prop: IrProperty, next: string): IrProperty => ({
-	...prop,
-	value:
-		prop.value.type === "URI"
-			? { type: "URI", value: next }
-			: { type: "TEXT", value: next },
-});
+// `next` in the shape `type` holds: TEXT, URI or STRUCTURED (`;`-joined fields)
+const textValueOfType = (type: IrValueType, next: string): IrValue =>
+	Match.value(type).pipe(
+		Match.withReturnType<IrValue>(),
+		Match.when("URI", () => ({ type: "URI", value: next })),
+		Match.when("STRUCTURED", () => ({
+			type: "STRUCTURED",
+			value: next.split(";").map((field) => field.split(",")),
+		})),
+		Match.orElse(() => ({ type: "TEXT", value: next })),
+	);
+
+const withTextValue = (prop: IrProperty, next: string): IrProperty => {
+	const value = textValueOfType(prop.value.type, next);
+	return { ...prop, value };
+};
 
 // Remove one TYPE token (case-insensitive) and optionally add another, then
 // re-emit the surviving tokens as a single comma-joined TYPE param (dropping
@@ -93,7 +107,7 @@ const locate = (
 	if (index < 0 || prop === undefined) {
 		return stale(`${name} #${occurrence} no longer exists`);
 	}
-	if (getText(prop) !== expected) {
+	if (getJoinedText(prop) !== expected) {
 		return stale(`${name} #${occurrence} changed since the scan`);
 	}
 	return Result.succeed({ index, prop });

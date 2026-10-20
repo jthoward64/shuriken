@@ -6,7 +6,7 @@ import { describe, it } from "@std/testing/bdd";
 import { Effect, ManagedRuntime, Option } from "effect";
 import { makeEtag } from "#src/data/etag.ts";
 import { decodeVCard, encodeVCard } from "#src/data/vcard/codec.ts";
-import { baseName, getText } from "#src/data/vcard/prop.ts";
+import { baseName, getFields, getText } from "#src/data/vcard/prop.ts";
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { Email, ETag } from "#src/domain/types/strings.ts";
@@ -126,7 +126,13 @@ describe("CardEditService.update (non-destructive)", () => {
 				expect(text("VERSION")).toBe("3.0");
 				expect(text("PRODID")).toContain("Apple");
 				expect(has("REV")).toBe(true);
-				expect(text("N")).toBe("Saxton;Josh;Q;Dr;Jr");
+				expect(getFields(props.find((p) => p.name === "N"))).toEqual([
+					"Saxton",
+					"Josh",
+					"Q",
+					"Dr",
+					"Jr",
+				]);
 				expect(has("NICKNAME")).toBe(true);
 				expect(text("ROLE")).toBe("Therapist");
 				expect(text("X-ADDRESSING-GRAMMAR")).toBe("custom-junk");

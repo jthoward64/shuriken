@@ -9,6 +9,7 @@
 
 import { Effect, Option } from "effect";
 import { Temporal } from "temporal-polyfill";
+import { structuredText } from "#src/data/format-utils.ts";
 import {
 	effectiveDtend,
 	getDtendInstant,
@@ -776,6 +777,10 @@ const propValueText = (prop: IrProperty): string => {
 	// matches any member.
 	if (v.type === "TEXT_LIST") {
 		return v.value.join(",");
+	}
+	// Structured values (N, ADR, REQUEST-STATUS, …) match against their `;`-joined fields
+	if (v.type === "STRUCTURED") {
+		return structuredText(v.value);
 	}
 	if (v.type === "DATE_LIST" || v.type === "DATE_TIME_LIST") {
 		return v.value.map((item) => item.toString()).join(",");

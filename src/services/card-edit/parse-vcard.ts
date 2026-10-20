@@ -5,6 +5,8 @@ import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import { unwrapAppleLabel } from "#src/data/vcard/ab-label.ts";
 import {
 	baseName,
+	getFields,
+	getJoinedText,
 	getText,
 	getTypeTokens,
 	groupOf,
@@ -118,7 +120,7 @@ const typedValueFrom = (p: IrProperty): ContactTypedValue => {
 
 /** An ADR row: the seven address components plus TYPE, PREF and LABEL. */
 const addressFrom = (p: IrProperty): ContactAddress => {
-	const parts = getText(p).split(";");
+	const parts = getFields(p);
 	const label = labelOf(p);
 	return {
 		poBox: parts[0] ?? "",
@@ -217,7 +219,7 @@ export const parseVcardToForm = (vcard: IrComponent): ContactFormData => {
 				fn = getText(p);
 				break;
 			case "N": {
-				const parts = getText(p).split(";");
+				const parts = getFields(p);
 				familyName = parts[0] ?? "";
 				givenName = parts[1] ?? "";
 				middleName = parts[2] ?? "";
@@ -264,7 +266,7 @@ export const parseVcardToForm = (vcard: IrComponent): ContactFormData => {
 				anniversary = dateStr(p);
 				break;
 			case "GENDER":
-				gender = getText(p);
+				gender = getJoinedText(p);
 				break;
 			case "GRAMGENDER":
 				gramGender = getText(p);
@@ -273,7 +275,7 @@ export const parseVcardToForm = (vcard: IrComponent): ContactFormData => {
 				pronouns = getText(p);
 				break;
 			case "ORG":
-				org = getText(p);
+				org = getJoinedText(p);
 				break;
 			case "TITLE":
 				title = getText(p);

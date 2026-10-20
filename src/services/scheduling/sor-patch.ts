@@ -8,6 +8,7 @@
 import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import { irEquals } from "./ir-equal.ts";
 import { isSchedulable } from "./itip-extract.ts";
+import type { AttendeeReply } from "./types.ts";
 
 /** SCHEDULE-STATUS delivery codes per RFC 6638 §3.2.9 */
 export const SCHED_STATUS_PENDING = "1.0";
@@ -44,12 +45,13 @@ const withParameter = (
 /**
  * Apply an iTIP REPLY to a scheduling object resource (RFC 6638 §4.2): for each
  * ATTENDEE whose cal-address appears in `replies`, set its PARTSTAT to the
- * replied value and its SCHEDULE-STATUS to "2.0" (success). Other properties —
- * and the resource's Schedule-Tag — are untouched.
+ * replied value and its SCHEDULE-STATUS to the reply's REQUEST-STATUS codes,
+ * or "2.0" when it carried none. Other properties — and the resource's
+ * Schedule-Tag — are untouched.
  */
 export const applyReplyToSor = (
 	root: IrComponent,
-	replies: ReadonlyMap<string, string>,
+	replies: ReadonlyMap<string, AttendeeReply>,
 ): IrComponent =>
 	mapSchedulable(root, (comp) => ({
 		...comp,
@@ -57,14 +59,16 @@ export const applyReplyToSor = (
 			if (p.name !== "ATTENDEE" || p.value.type !== "CAL_ADDRESS") {
 				return p;
 			}
-			const partstat = replies.get(p.value.value.toLowerCase());
-			if (partstat === undefined) {
+			const reply = replies.get(p.value.value.toLowerCase());
+			if (reply === undefined) {
 				return p;
 			}
 			return withParameter(
-				withParameter(p, "PARTSTAT", partstat),
+				withParameter(p, "PARTSTAT", reply.partstat),
 				"SCHEDULE-STATUS",
-				SCHED_STATUS_REPLY,
+				reply.requestStatus.length > 0
+					? reply.requestStatus.join(",")
+					: SCHED_STATUS_REPLY,
 			);
 		}),
 	}));

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { parseStructuredText } from "../format-utils.ts";
 import type { IrDocument, IrParameter, IrProperty, IrValue } from "../ir.ts";
 import { upgradeInlineMedia } from "./inline-media.ts";
 import {
@@ -42,11 +43,11 @@ const ANNIVERSARY_LABEL = "_$!<Anniversary>!$_";
 // downgrade renameToX mappings).
 const X_TO_CANONICAL: ReadonlyMap<
 	string,
-	{ name: string; type: "TEXT" | "URI" }
+	{ name: string; type: "TEXT" | "URI" | "STRUCTURED" }
 > = new Map([
 	["X-ADDRESSBOOKSERVER-KIND", { name: "KIND", type: "TEXT" }],
 	["X-ADDRESSBOOKSERVER-MEMBER", { name: "MEMBER", type: "URI" }],
-	["X-GENDER", { name: "GENDER", type: "TEXT" }],
+	["X-GENDER", { name: "GENDER", type: "STRUCTURED" }],
 ]);
 
 const isProp = (prop: IrProperty, base: string): boolean =>
@@ -130,9 +131,9 @@ const uncanonicalizeX = (prop: IrProperty): IrProperty => {
 	}
 	const raw = rawStr(prop.value);
 	const value: IrValue =
-		target.type === "URI"
-			? { type: "URI", value: raw }
-			: { type: "TEXT", value: raw };
+		target.type === "STRUCTURED"
+			? { type: "STRUCTURED", value: parseStructuredText(raw) }
+			: { type: target.type, value: raw };
 	return {
 		name: replaceBase(prop.name, target.name),
 		parameters: prop.parameters,

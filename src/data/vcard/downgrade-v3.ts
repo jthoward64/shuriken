@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { formatPlainDate } from "../format-utils.ts";
+import { formatPlainDate, serializeStructuredText } from "../format-utils.ts";
 import type { IrDocument, IrProperty, IrValue } from "../ir.ts";
 import { downgradeInlineMedia } from "./inline-media.ts";
 import {
 	baseName,
+	getJoinedText,
 	getText,
 	getTypeTokens,
 	groupOf,
@@ -173,7 +174,13 @@ const splitAdrLabel = (prop: IrProperty): ReadonlyArray<IrProperty> => {
 const renameToX = (prop: IrProperty, base: string): IrProperty => ({
 	name: replaceBase(prop.name, base),
 	parameters: prop.parameters,
-	value: { type: "TEXT", value: rawStr(prop.value) },
+	value: {
+		type: "TEXT",
+		value:
+			prop.value.type === "STRUCTURED"
+				? serializeStructuredText(prop.value.value)
+				: rawStr(prop.value),
+	},
 	isKnown: false,
 });
 
@@ -229,7 +236,10 @@ const ensureN = (
 	const n: IrProperty = {
 		name: "N",
 		parameters: [],
-		value: { type: "TEXT", value: `${getText(fn)};;;;` },
+		value: {
+			type: "STRUCTURED",
+			value: [[getText(fn)], [""], [""], [""], [""]],
+		},
 		isKnown: true,
 	};
 	return [...props, n];
@@ -276,7 +286,7 @@ const downgradeProperty = (prop: IrProperty, group: number): Downgraded => {
 	if (base === "GENDER") {
 		// Preserve the full structured value (sex;identity) so upgrade can
 		// restore GENDER exactly; drop only a wholly-empty GENDER.
-		const kept = rawStr(prop.value) !== "";
+		const kept = getJoinedText(prop) !== "";
 		return { props: kept ? [renameToX(prop, "X-GENDER")] : [], groupsUsed: 0 };
 	}
 	const transformed = downgradeInlineMedia(

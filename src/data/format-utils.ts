@@ -28,53 +28,54 @@ export const escapeText = (value: string): string =>
 		.replace(/;/gu, "\\;")
 		.replace(/\n/gu, "\\n");
 
-/**
- * Escape a vCard structured-value FIELD (RFC 6350 §3.4). Field separators
- * (`;`) and inter-field commas are part of the surrounding structure, so we
- * only escape characters that would otherwise corrupt a single field's
- * content (backslash, newline).
- *
- * Note that this is intentionally NOT used for COMMA-separated text-lists
- * (CATEGORIES, NICKNAME, …) — those keep `escapeText` so each list item is
- * fully escaped before being joined with literal commas.
- */
-const escapeStructuredField = (value: string): string =>
-	value.replace(/\\/gu, "\\\\").replace(/\n/gu, "\\n");
+/** A VALUE=TEXT override keeps a structured property's fields, since text is its declared type */
+export const applyValueOverride = <T extends string>(
+	defaultType: T,
+	override: T | undefined,
+): T =>
+	override === undefined ||
+	(defaultType === "STRUCTURED" && override === "TEXT")
+		? defaultType
+		: override;
 
-/**
- * Split a structured vCard value on unescaped `;` separators (RFC 6350 §3.4),
- * unescaping `\\`, `\;`, `\,`, and `\n` within each field. Symmetric with
- * `serializeStructuredText`.
- */
-export const parseStructuredText = (raw: string): ReadonlyArray<string> => {
-	const parts: Array<string> = [];
+/** Split at unescaped `;`, leaving each field's escapes intact */
+const splitRawFields = (raw: string): ReadonlyArray<string> => {
+	const fields: Array<string> = [];
 	let current = "";
 	let escaped = false;
 	for (const ch of raw) {
 		if (escaped) {
-			if (ch === "n" || ch === "N") {
-				current += "\n";
-			} else {
-				current += ch;
-			}
+			current += ch;
 			escaped = false;
 		} else if (ch === "\\") {
+			current += ch;
 			escaped = true;
 		} else if (ch === ";") {
-			parts.push(current);
+			fields.push(current);
 			current = "";
 		} else {
 			current += ch;
 		}
 	}
-	parts.push(current);
-	return parts;
+	fields.push(current);
+	return fields;
 };
 
-/** Serialize a structured value: escape each field (RFC 6350 §3.4) and join with `;`. */
+/** A structured value's fields, each split at unescaped `,` into unescaped values (RFC 5545 §3.3.11, RFC 6350 §3.4) */
+export const parseStructuredText = (
+	raw: string,
+): ReadonlyArray<ReadonlyArray<string>> =>
+	splitRawFields(raw).map(parseTextList);
+
+/** Unescaped text of a structured value: values joined by `,`, fields by `;` */
+export const structuredText = (
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+): string => fields.map((values) => values.join(",")).join(";");
+
+/** Escape every value, joining a field's values with `,` and the fields with `;` */
 export const serializeStructuredText = (
-	fields: ReadonlyArray<string>,
-): string => fields.map(escapeStructuredField).join(";");
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+): string => fields.map(serializeTextList).join(";");
 
 /**
  * Split a TEXT value at unescaped commas and unescape each segment.

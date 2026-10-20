@@ -18,6 +18,7 @@ import {
 } from "../component-tree.ts";
 import type { ContentLine } from "../content-line.ts";
 import {
+	applyValueOverride,
 	escapeText,
 	formatPlainDate,
 	formatPlainDateTime,
@@ -54,23 +55,6 @@ import { isVCard21, normalizeVCard21 } from "./vcard21.ts";
 
 type VcardValueOverride = IrValueType | "DATE_TIME_DYNAMIC";
 
-/**
- * vCard properties whose TEXT value is a structured value (RFC 6350 §3.4):
- * semicolons are field separators, not literal text. We keep these in the IR
- * as a TEXT value whose string preserves the unescaped `;` separators between
- * fields, and route through `parseStructuredText` / `serializeStructuredText`
- * so encode no longer mangles separators into `\;`.
- *
- * Names per RFC 6350 §6.2 (N, ADR), §6.6 (ORG), §6.2.7 (GENDER), §7.3 (CLIENTPIDMAP).
- */
-const VCARD_STRUCTURED_PROPS: ReadonlySet<string> = new Set([
-	"N",
-	"ADR",
-	"ORG",
-	"GENDER",
-	"CLIENTPIDMAP",
-]);
-
 const VCARD_VALUE_OVERRIDES = new Map<string, VcardValueOverride>([
 	["text", "TEXT"],
 	["uri", "URI"],
@@ -106,6 +90,7 @@ const encodeIrValue = (value: IrValue): string =>
 		Match.discriminatorsExhaustive("type")({
 			TEXT: (v) => escapeText(v.value),
 			TEXT_LIST: (v) => serializeTextList(v.value),
+			STRUCTURED: (v) => serializeStructuredText(v.value),
 			INTEGER: (v) => String(v.value),
 			FLOAT: (v) => String(v.value),
 			BOOLEAN: (v) => (v.value ? "TRUE" : "FALSE"),
@@ -141,15 +126,6 @@ const decodeVCardDate = (raw: string): IrValue => {
 	return parsed.type === "DATE" ? parsed : { type: "TEXT", value: raw };
 };
 
-// RFC 6350 §3.4: for a structured property, split on unescaped `;`, unescape each
-// field, then rejoin with literal `;` so the IR retains the structure
-const decodeVCardText = (raw: string, name: string): IrValue => ({
-	type: "TEXT",
-	value: VCARD_STRUCTURED_PROPS.has(name)
-		? parseStructuredText(raw).join(";")
-		: unescapeText(raw),
-});
-
 // Decode a content line's raw value into the IrValue named by its effective
 // type. Types not listed here carry their raw string through unchanged.
 const decodeIrValue = (
@@ -169,7 +145,11 @@ const decodeIrValue = (
 		// Parse what Temporal can represent; a partial date stays an opaque string
 		Match.when("DATE_AND_OR_TIME", () => parseDateAndOrTime(raw)),
 		Match.when("DATE", () => decodeVCardDate(raw)),
-		Match.when("TEXT", () => decodeVCardText(raw, line.name)),
+		Match.when("TEXT", () => ({ type: "TEXT", value: unescapeText(raw) })),
+		Match.when("STRUCTURED", () => ({
+			type: "STRUCTURED",
+			value: parseStructuredText(raw),
+		})),
 		Match.when("TEXT_LIST", () => ({
 			type: "TEXT_LIST",
 			value: parseTextList(raw),
@@ -224,7 +204,8 @@ const decodeVCardProperty = (line: ContentLine): IrProperty => {
 		valueParamRaw !== undefined
 			? VCARD_VALUE_OVERRIDES.get(valueParamRaw.toLowerCase())
 			: undefined;
-	const effectiveType: VcardValueOverride = override ?? defaultType;
+	const effectiveType: VcardValueOverride =
+		applyValueOverride<VcardValueOverride>(defaultType, override);
 
 	return {
 		name: line.name,
@@ -254,16 +235,9 @@ const encodeVCardProperty = (prop: IrProperty): ContentLine => {
 		}
 	}
 
-	const rawValue =
-		prop.isKnown && prop.value.type === "TEXT"
-			? VCARD_STRUCTURED_PROPS.has(prop.name)
-				? // RFC 6350 §3.4: split on literal `;` and escape each field so
-					// separators stay structural and content is properly escaped.
-					serializeStructuredText(prop.value.value.split(";"))
-				: escapeText(prop.value.value)
-			: prop.isKnown
-				? encodeIrValue(prop.value)
-				: (prop.value as { value: string }).value;
+	const rawValue = prop.isKnown
+		? encodeIrValue(prop.value)
+		: (prop.value as { value: string }).value;
 	return {
 		name: prop.name,
 		params: paramsFromIr(prop.parameters),

@@ -672,3 +672,55 @@ describe("ICalendarCodec encode guards and helpers", () => {
 		expect(out).toContain('{"key":"val"}');
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Structured values (RFC 5545 §3.8.1.6 GEO, §3.8.8.3 REQUEST-STATUS)
+// ---------------------------------------------------------------------------
+
+describe("ICalendarCodec structured values", () => {
+	const wrap = (...lines: Array<string>) =>
+		ical(
+			"BEGIN:VCALENDAR",
+			"VERSION:2.0",
+			"PRODID:-//Test//EN",
+			"BEGIN:VEVENT",
+			"UID:structured-test@example.com",
+			"DTSTAMP:20060717T210714Z",
+			...lines,
+			"END:VEVENT",
+			"END:VCALENDAR",
+		);
+
+	const valueNamed = (doc: IrDocument, name: string) =>
+		doc.root.components[0]?.properties.find((p) => p.name === name)?.value;
+
+	it("decodes REQUEST-STATUS as its fields and re-encodes the separators verbatim", async () => {
+		const line = "REQUEST-STATUS:3.1;Invalid property value;DTSTART:96-Apr-01";
+		const doc = await run(wrap(line));
+		expect(valueNamed(doc, "REQUEST-STATUS")).toEqual({
+			type: "STRUCTURED",
+			value: [["3.1"], ["Invalid property value"], ["DTSTART:96-Apr-01"]],
+		});
+		expect(await enc(doc)).toContain(`${line}\r\n`);
+	});
+
+	it("keeps an escaped comma in a REQUEST-STATUS description", async () => {
+		const doc = await run(wrap("REQUEST-STATUS:2.0;Success\\, mostly"));
+		expect(valueNamed(doc, "REQUEST-STATUS")).toEqual({
+			type: "STRUCTURED",
+			value: [["2.0"], ["Success, mostly"]],
+		});
+		expect(await enc(doc)).toContain(
+			"REQUEST-STATUS:2.0;Success\\, mostly\r\n",
+		);
+	});
+
+	it("decodes GEO as latitude and longitude and re-encodes it verbatim", async () => {
+		const doc = await run(wrap("GEO:37.386013;-122.082932"));
+		expect(valueNamed(doc, "GEO")).toEqual({
+			type: "STRUCTURED",
+			value: [["37.386013"], ["-122.082932"]],
+		});
+		expect(await enc(doc)).toContain("GEO:37.386013;-122.082932\r\n");
+	});
+});

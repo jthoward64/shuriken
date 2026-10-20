@@ -18,14 +18,14 @@ export const VCARD_DEFAULT_TYPES = new Map<string, IrValueType>([
 	["XML", "TEXT"],
 	// Identification
 	["FN", "TEXT"],
-	["N", "TEXT"], // structured name: Surname;Given;Additional;Prefix;Suffix
+	["N", "STRUCTURED"], // Surname;Given;Additional;Prefix;Suffix
 	["NICKNAME", "TEXT_LIST"],
 	["PHOTO", "URI"],
 	["BDAY", "DATE_AND_OR_TIME"],
 	["ANNIVERSARY", "DATE_AND_OR_TIME"],
-	["GENDER", "TEXT"],
+	["GENDER", "STRUCTURED"],
 	// Delivery addressing
-	["ADR", "TEXT"],
+	["ADR", "STRUCTURED"],
 	// Communications
 	["TEL", "TEXT"],
 	["EMAIL", "TEXT"],
@@ -38,7 +38,7 @@ export const VCARD_DEFAULT_TYPES = new Map<string, IrValueType>([
 	["TITLE", "TEXT"],
 	["ROLE", "TEXT"],
 	["LOGO", "URI"],
-	["ORG", "TEXT"],
+	["ORG", "STRUCTURED"],
 	["MEMBER", "URI"],
 	["RELATED", "URI"],
 	// Explanatory
@@ -48,7 +48,7 @@ export const VCARD_DEFAULT_TYPES = new Map<string, IrValueType>([
 	["REV", "DATE_AND_OR_TIME"],
 	["SOUND", "URI"],
 	["UID", "URI"],
-	["CLIENTPIDMAP", "TEXT"],
+	["CLIENTPIDMAP", "STRUCTURED"],
 	["URL", "URI"],
 	// Security / Calendar
 	["KEY", "URI"],

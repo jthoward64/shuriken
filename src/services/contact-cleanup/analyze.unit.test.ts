@@ -26,6 +26,17 @@ const prop = (
 	isKnown: true,
 });
 
+// A structured property as the codec decodes it
+const structured = (
+	name: string,
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+): IrProperty => ({
+	name,
+	parameters: [],
+	value: { type: "STRUCTURED", value: fields },
+	isKnown: true,
+});
+
 const typed = (name: string, value: string, type: string): IrProperty =>
 	prop(name, value, [{ name: "TYPE", value: type }]);
 
@@ -96,7 +107,9 @@ describe("analyzeNames", () => {
 	});
 
 	it("suggests case correction for a structured N", () => {
-		const out = analyzeNames(vcard([prop("N", "MCDONALD;JOHN;;;")]));
+		const out = analyzeNames(
+			vcard([structured("N", [["MCDONALD"], ["JOHN"], [""], [""], [""]])]),
+		);
 		expect(out[0]?.fix).toMatchObject({
 			_tag: "SetNameCase",
 			field: "N",

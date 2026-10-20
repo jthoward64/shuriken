@@ -17,6 +17,17 @@ const prop = (
 	isKnown: true,
 });
 
+// A structured property as the codec decodes it
+const structured = (
+	name: string,
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+): IrProperty => ({
+	name,
+	parameters: [],
+	value: { type: "STRUCTURED", value: fields },
+	isKnown: true,
+});
+
 const vcard = (props: ReadonlyArray<IrProperty>): IrComponent => ({
 	name: "VCARD",
 	properties: props,
@@ -47,7 +58,10 @@ describe("parseVcardToForm (group-aware)", () => {
 
 	it("splits N into family/given", () => {
 		const form = parseVcardToForm(
-			vcard([prop("FN", "A"), prop("N", "Smith;John;Q;Dr;Jr")]),
+			vcard([
+				prop("FN", "A"),
+				structured("N", [["Smith"], ["John"], ["Q"], ["Dr"], ["Jr"]]),
+			]),
 		);
 		expect(form.familyName).toBe("Smith");
 		expect(form.givenName).toBe("John");

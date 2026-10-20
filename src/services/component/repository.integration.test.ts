@@ -376,6 +376,45 @@ describe("ComponentRepository value type round-trips (integration)", () => {
 		}
 	});
 
+	it("round-trips STRUCTURED value with empty fields, several values and literal separators", async () => {
+		const fields = [
+			[""],
+			[""],
+			["1 Main; Rear", "Back, Door"],
+			["Town"],
+			[""],
+			[""],
+			[""],
+		];
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const entity = yield* makeEntity();
+				const entityId = EntityId(entity.id);
+				const comp = yield* ComponentRepository;
+				yield* comp.insertTree(entityId, {
+					name: "VCARD",
+					properties: [
+						{
+							name: "ADR",
+							parameters: [],
+							value: { type: "STRUCTURED", value: fields },
+							isKnown: true,
+						},
+					],
+					components: [],
+				});
+				return yield* comp.loadTree(entityId, "vcard");
+			}).pipe(Effect.orDie),
+			layer,
+		);
+
+		const root = Option.getOrThrow(result);
+		expect(root.properties[0]?.value).toEqual({
+			type: "STRUCTURED",
+			value: fields,
+		});
+	});
+
 	it("round-trips RECUR value", async () => {
 		const result = await runSuccess(
 			Effect.gen(function* () {

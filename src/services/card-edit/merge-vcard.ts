@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { IrComponent, IrProperty, IrValue } from "#src/data/ir.ts";
-import { baseName, getText, groupOf } from "#src/data/vcard/prop.ts";
+import {
+	baseName,
+	fieldsValueFor,
+	getText,
+	groupOf,
+} from "#src/data/vcard/prop.ts";
 import {
 	AB_RELATED_PROP,
 	RELATED_PROP,
@@ -13,7 +18,7 @@ import {
 	sourceMatchesRelation,
 } from "#src/data/vcard/related.ts";
 import {
-	addressJoined,
+	addressValue,
 	adrProp,
 	bdayValueOrText,
 	categoriesValue,
@@ -31,6 +36,7 @@ import {
 	serviceParams,
 	socialProp,
 	telProp,
+	textValues,
 	typeParams,
 	urlProp,
 } from "./build-vcard.ts";
@@ -130,7 +136,7 @@ const withValue = (prop: IrProperty, value: IrValue): IrProperty => ({
 
 const withTypedValue = (
 	prop: IrProperty,
-	value: string,
+	value: IrValue,
 	channel: {
 		readonly types: ReadonlyArray<string>;
 		readonly label?: string;
@@ -146,7 +152,7 @@ const withTypedValue = (
 		...labelParams(channel.label),
 		...prefParams(channel.preferred),
 	],
-	value: { type: "TEXT", value },
+	value,
 });
 
 const withServiceValue = (
@@ -227,7 +233,7 @@ const updateMulti = (
 		case "EMAIL":
 		case "TEL": {
 			const tv = row as ContactFormData["emails"][number];
-			return withTypedValue(prop, tv.value, tv);
+			return withTypedValue(prop, { type: "TEXT", value: tv.value }, tv);
 		}
 		case "URL":
 			return withValue(prop, {
@@ -236,7 +242,11 @@ const updateMulti = (
 			});
 		case "ADR": {
 			const addr = row as ContactFormData["addresses"][number];
-			return withTypedValue(prop, addressJoined(addr), addr);
+			return withTypedValue(
+				prop,
+				fieldsValueFor(prop, addressValue(addr)),
+				addr,
+			);
 		}
 		case "SOCIALPROFILE":
 		case "IMPP":
@@ -306,7 +316,12 @@ const hasSingle = (base: Single, form: ContactFormData): boolean => {
 
 const text = (value: string): IrValue => ({ type: "TEXT", value });
 
-const singleValue = (base: Single, form: ContactFormData): IrValue => {
+// `prop` is the property being updated, absent when one is built
+const singleValue = (
+	base: Single,
+	form: ContactFormData,
+	prop: IrProperty | undefined,
+): IrValue => {
 	switch (base) {
 		case "FN":
 			return text(form.fn);
@@ -315,19 +330,19 @@ const singleValue = (base: Single, form: ContactFormData): IrValue => {
 		case "NICKNAME":
 			return text(form.nickname);
 		case "ORG":
-			return text(form.org);
+			return fieldsValueFor(prop, textValues(form.org));
 		case "TITLE":
 			return text(form.title);
 		case "NOTE":
 			return text(form.note);
 		case "GENDER":
-			return text(form.gender);
+			return fieldsValueFor(prop, textValues(form.gender));
 		case "GRAMGENDER":
 			return text(form.gramGender);
 		case "PRONOUNS":
 			return text(form.pronouns);
 		case "N":
-			return text(nValue(form));
+			return fieldsValueFor(prop, nValue(form));
 		case "BDAY":
 			return bdayValueOrText(form.bday);
 		case "ANNIVERSARY":
@@ -346,12 +361,12 @@ const updateSingle = (
 	base: Single,
 	prop: IrProperty,
 	form: ContactFormData,
-): IrProperty => withValue(prop, singleValue(base, form));
+): IrProperty => withValue(prop, singleValue(base, form, prop));
 
 const buildSingle = (base: Single, form: ContactFormData): IrProperty => ({
 	name: base,
 	parameters: [],
-	value: singleValue(base, form),
+	value: singleValue(base, form, undefined),
 	isKnown: true,
 });
 

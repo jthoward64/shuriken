@@ -22,7 +22,7 @@ export const ICAL_DEFAULT_TYPES = new Map<string, IrValueType>([
 	["CLASS", "TEXT"],
 	["COMMENT", "TEXT"],
 	["DESCRIPTION", "TEXT"],
-	["GEO", "TEXT"],
+	["GEO", "STRUCTURED"],
 	["LOCATION", "TEXT"],
 	["PERCENT-COMPLETE", "INTEGER"],
 	["PRIORITY", "INTEGER"],
@@ -65,7 +65,7 @@ export const ICAL_DEFAULT_TYPES = new Map<string, IrValueType>([
 	["DTSTAMP", "DATE_TIME"],
 	["LAST-MODIFIED", "DATE_TIME"],
 	["SEQUENCE", "INTEGER"],
-	["REQUEST-STATUS", "TEXT"],
+	["REQUEST-STATUS", "STRUCTURED"],
 ]);
 
 /**

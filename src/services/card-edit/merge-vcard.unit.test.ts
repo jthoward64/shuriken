@@ -4,7 +4,7 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import type { IrComponent, IrParameter, IrProperty } from "#src/data/ir.ts";
-import { baseName, getText } from "#src/data/vcard/prop.ts";
+import { baseName, getFields, getText } from "#src/data/vcard/prop.ts";
 import { mergeFormIntoVcard } from "./merge-vcard.ts";
 import { parseVcardToForm } from "./parse-vcard.ts";
 import type { ContactFormData } from "./types.ts";
@@ -19,6 +19,18 @@ const prop = (
 	parameters,
 	value: { type: "TEXT", value },
 	isKnown: !name.startsWith("X-"),
+});
+
+// A structured property as the codec decodes it
+const structured = (
+	name: string,
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+	parameters: ReadonlyArray<IrParameter> = [],
+): IrProperty => ({
+	name,
+	parameters,
+	value: { type: "STRUCTURED", value: fields },
+	isKnown: true,
 });
 
 const vcard = (props: ReadonlyArray<IrProperty>): IrComponent => ({
@@ -179,7 +191,7 @@ describe("mergeFormIntoVcard", () => {
 			prop("VERSION", "4.0"),
 			prop("UID", UID),
 			prop("FN", "A"),
-			prop("N", "Smith;John;Quincy;Dr;Jr"),
+			structured("N", [["Smith"], ["John"], ["Quincy"], ["Dr"], ["Jr"]]),
 		]);
 		// Real flow: parse pre-populates all 5 N components onto the form, so
 		// editing just family/given still round-trips the rest.
@@ -190,7 +202,13 @@ describe("mergeFormIntoVcard", () => {
 			givenName: "Jane",
 		};
 		const out = mergeFormIntoVcard(existing, edited, UID);
-		expect(getText(find(out, "N"))).toBe("Jones;Jane;Quincy;Dr;Jr");
+		expect(getFields(find(out, "N"))).toEqual([
+			"Jones",
+			"Jane",
+			"Quincy",
+			"Dr",
+			"Jr",
+		]);
 	});
 
 	it("overwrites N straight from the form (no hidden preservation)", () => {
@@ -198,14 +216,14 @@ describe("mergeFormIntoVcard", () => {
 			prop("VERSION", "4.0"),
 			prop("UID", UID),
 			prop("FN", "A"),
-			prop("N", "Smith;John;Quincy;Dr;Jr"),
+			structured("N", [["Smith"], ["John"], ["Quincy"], ["Dr"], ["Jr"]]),
 		]);
 		const out = mergeFormIntoVcard(
 			existing,
 			form({ fn: "A", familyName: "Jones", givenName: "Jane" }),
 			UID,
 		);
-		expect(getText(find(out, "N"))).toBe("Jones;Jane;;;");
+		expect(getFields(find(out, "N"))).toEqual(["Jones", "Jane", "", "", ""]);
 	});
 
 	it("keeps multiple grouped emails paired positionally", () => {
@@ -271,7 +289,11 @@ describe("mergeFormIntoVcard", () => {
 			prop("VERSION", "4.0"),
 			prop("UID", UID),
 			prop("FN", "A"),
-			prop("ADR", ";;1 Old St;Town;;;", [{ name: "TYPE", value: "home" }]),
+			structured(
+				"ADR",
+				[[""], [""], ["1 Old St"], ["Town"], [""], [""], [""]],
+				[{ name: "TYPE", value: "home" }],
+			),
 		]);
 		const out = mergeFormIntoVcard(
 			existing,
@@ -294,7 +316,7 @@ describe("mergeFormIntoVcard", () => {
 			UID,
 		);
 		const adr = find(out, "ADR");
-		expect(getText(adr)).toBe(";;2 New Rd;City;;;");
+		expect(getFields(adr)).toEqual(["", "", "2 New Rd", "City", "", "", ""]);
 		expect(adr?.parameters).toContainEqual({
 			name: "TYPE",
 			value: "billing,delivery",
@@ -306,7 +328,7 @@ describe("mergeFormIntoVcard", () => {
 			prop("VERSION", "4.0"),
 			prop("UID", UID),
 			prop("FN", "A"),
-			prop("ORG", "Acme"),
+			structured("ORG", [["Acme"]]),
 		]);
 		const out = mergeFormIntoVcard(existing, form({ fn: "A", org: "" }), UID);
 		expect(find(out, "ORG")).toBeUndefined();

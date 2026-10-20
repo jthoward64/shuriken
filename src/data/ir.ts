@@ -112,6 +112,12 @@ const IrValueTextListSchema = Schema.Struct({
 	type: Schema.Literal("TEXT_LIST"),
 	value: Schema.Array(Schema.String),
 });
+// The fields of a `;`-separated value, each a list of its unescaped `,`-separated values (RFC 5545 §3.8.8.3, RFC 6350 §3.4)
+export const StructuredFieldsSchema = Schema.Array(Schema.Array(Schema.String));
+const IrValueStructuredSchema = Schema.Struct({
+	type: Schema.Literal("STRUCTURED"),
+	value: StructuredFieldsSchema,
+});
 const IrValueDateListSchema = Schema.Struct({
 	type: Schema.Literal("DATE_LIST"),
 	value: Schema.Array(PlainDateSchema),
@@ -174,6 +180,7 @@ const IrValueSchema = Schema.Union([
 	IrValueBinarySchema,
 	IrValueJsonSchema,
 	IrValueTextListSchema,
+	IrValueStructuredSchema,
 	IrValueDateListSchema,
 	IrValueDateTimeListSchema,
 	IrValueDurationIntervalSchema,

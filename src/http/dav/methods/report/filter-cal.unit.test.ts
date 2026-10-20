@@ -611,6 +611,54 @@ describe("evaluateCalFilter — propValueText covers multiple IrValue types", ()
 		).toBe(false);
 	});
 
+	const requestStatusFilter = (needle: string): CalFilter => ({
+		compFilter: {
+			name: "VCALENDAR",
+			propFilters: [],
+			compFilters: [
+				{
+					name: "VEVENT",
+					propFilters: [
+						{
+							name: "REQUEST-STATUS",
+							paramFilters: [],
+							textMatch: {
+								value: needle,
+								collation: "i;ascii-casemap",
+								matchType: "contains",
+								negate: false,
+							},
+						},
+					],
+					compFilters: [],
+				},
+			],
+		},
+	});
+
+	const requestStatusDoc = makeDoc([
+		makeComponent("VEVENT", [
+			{
+				name: "REQUEST-STATUS",
+				parameters: [],
+				value: { type: "STRUCTURED", value: [["2.0"], ["Success"]] },
+				isKnown: true,
+			},
+		]),
+	]);
+
+	it("STRUCTURED text-match sees a field past the first", () => {
+		expect(
+			evaluateCalFilter(requestStatusDoc, requestStatusFilter("success"), UTC),
+		).toBe(true);
+	});
+
+	it("STRUCTURED text-match does not match an absent value", () => {
+		expect(
+			evaluateCalFilter(requestStatusDoc, requestStatusFilter("3.7"), UTC),
+		).toBe(false);
+	});
+
 	// RFC 4791 §7.5.1: i;octet is a mandatory, case-sensitive collation.
 	const makeOctetFilter = (needle: string): CalFilter => ({
 		compFilter: {

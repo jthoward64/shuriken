@@ -943,3 +943,41 @@ describe("evaluateCardFilter — propValueText coverage", () => {
 		).toBe(false);
 	});
 });
+
+describe("evaluateCardFilter — structured values", () => {
+	const doc = makeDoc([
+		{
+			name: "ADR",
+			parameters: [],
+			value: {
+				type: "STRUCTURED",
+				value: [[""], [""], ["1 Main St"], ["Springfield"], [""], [""], [""]],
+			},
+			isKnown: true,
+		},
+	]);
+
+	it("contains sees a field past the first", () => {
+		expect(
+			evaluateCardFilter(
+				doc,
+				allof([propFilter("ADR", { textMatches: [textMatch("springfield")] })]),
+			),
+		).toBe(true);
+	});
+
+	it("equals matches the fields joined by semicolons", () => {
+		expect(
+			evaluateCardFilter(
+				doc,
+				allof([
+					propFilter("ADR", {
+						textMatches: [
+							textMatch(";;1 Main St;Springfield;;;", { matchType: "equals" }),
+						],
+					}),
+				]),
+			),
+		).toBe(true);
+	});
+});

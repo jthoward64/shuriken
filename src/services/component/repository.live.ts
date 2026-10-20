@@ -3,14 +3,15 @@
 
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { Effect, Layer, Match, Metric, Option } from "effect";
+import { Effect, Layer, Match, Metric, Option, Schema } from "effect";
 import type { Temporal } from "temporal-polyfill";
 import { isKnownIcalProperty } from "#src/data/icalendar/known.ts";
-import type {
-	IrComponent,
-	IrParameter,
-	IrProperty,
-	IrValue,
+import {
+	type IrComponent,
+	type IrParameter,
+	type IrProperty,
+	type IrValue,
+	StructuredFieldsSchema,
 } from "#src/data/ir.ts";
 import { isKnownVcardProperty } from "#src/data/vcard/known.ts";
 import { DatabaseClient } from "#src/db/client.ts";
@@ -97,6 +98,7 @@ const irValueToDbColumns = (value: IrValue): PropertyValueColumns =>
 			valueBytes: Buffer.from(v.value),
 		})),
 		Match.when({ type: "JSON" }, (v) => ({ valueJson: v.value })),
+		Match.when({ type: "STRUCTURED" }, (v) => ({ valueJson: v.value })),
 		Match.when(
 			{ type: Match.is("TEXT_LIST", "PERIOD_LIST") },
 			(v): PropertyValueColumns => ({
@@ -136,6 +138,9 @@ const TEXT_BACKED = Match.is(
 	"CAL_ADDRESS",
 	"PERIOD",
 );
+
+// Throws on a value_json that is not an array of string arrays
+const decodeStructuredFields = Schema.decodeUnknownSync(StructuredFieldsSchema);
 
 /** Fails loudly rather than silently substituting a value the row never held. */
 const requireColumn = <A>(value: A | null | undefined, what: string): A => {
@@ -184,6 +189,12 @@ const dbColumnsToIrValue = (
 			).slice() as Uint8Array<ArrayBuffer>,
 		})),
 		Match.when("JSON", (type) => ({ type, value: row.valueJson })),
+		Match.when("STRUCTURED", (type) => ({
+			type,
+			value: decodeStructuredFields(
+				requireColumn(row.valueJson, "STRUCTURED property missing valueJson"),
+			),
+		})),
 		Match.when(
 			Match.is("TEXT_LIST", "PERIOD_LIST"),
 			(type): IrValue => ({ type, value: row.valueTextArray ?? [] }),

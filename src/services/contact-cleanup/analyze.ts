@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { IrComponent } from "#src/data/ir.ts";
+import { getText } from "#src/data/vcard/prop.ts";
 import type { InstanceId } from "#src/domain/ids.ts";
 import { analyzeDuplicates } from "./analyze-duplicates.ts";
 import { analyzeEmails } from "./analyze-email.ts";
 import { analyzeLabels } from "./analyze-labels.ts";
 import { analyzeNames } from "./analyze-name.ts";
 import { analyzePhones } from "./analyze-phone.ts";
-import { getText } from "./fields.ts";
 import type { CleanupSuggestion } from "./types.ts";
 
 // ---------------------------------------------------------------------------

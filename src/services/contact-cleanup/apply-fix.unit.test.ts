@@ -6,8 +6,8 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Result } from "effect";
 import type { IrComponent, IrParameter, IrProperty } from "#src/data/ir.ts";
+import { getFields, getText, getTypeTokens } from "#src/data/vcard/prop.ts";
 import { applyFix } from "./apply-fix.ts";
-import { getText, getTypeTokens } from "./fields.ts";
 import type { CleanupFix } from "./types.ts";
 
 const prop = (
@@ -18,6 +18,17 @@ const prop = (
 	name,
 	parameters,
 	value: { type: "TEXT", value },
+	isKnown: true,
+});
+
+// A structured property as the codec decodes it
+const structured = (
+	name: string,
+	fields: ReadonlyArray<ReadonlyArray<string>>,
+): IrProperty => ({
+	name,
+	parameters: [],
+	value: { type: "STRUCTURED", value: fields },
 	isKnown: true,
 });
 
@@ -65,15 +76,22 @@ describe("applyFix", () => {
 	});
 
 	it("SetNameCase updates N", () => {
-		const out = apply(vcard([prop("N", "MCDONALD;john;;;")]), {
-			_tag: "SetNameCase",
-			field: "N",
-			current: "MCDONALD;john;;;",
-			next: "McDonald;John;;;",
-		});
-		expect(getText(out.properties.find((p) => p.name === "N"))).toBe(
-			"McDonald;John;;;",
+		const out = apply(
+			vcard([structured("N", [["MCDONALD"], ["john"], [""], [""], [""]])]),
+			{
+				_tag: "SetNameCase",
+				field: "N",
+				current: "MCDONALD;john;;;",
+				next: "McDonald;John;;;",
+			},
 		);
+		expect(getFields(out.properties.find((p) => p.name === "N"))).toEqual([
+			"McDonald",
+			"John",
+			"",
+			"",
+			"",
+		]);
 	});
 
 	it("RemoveDuplicate drops the target property", () => {
