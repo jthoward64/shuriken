@@ -301,6 +301,37 @@ describe("ComponentRepository value type round-trips (integration)", () => {
 		}
 	});
 
+	it("round-trips a floating PLAIN_DATE_TIME at its wall time, whatever the process zone", async () => {
+		const wall = Temporal.PlainDateTime.from("2030-06-03T10:00:00");
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const entity = yield* makeEntity();
+				const entityId = EntityId(entity.id);
+				const comp = yield* ComponentRepository;
+				yield* comp.insertTree(entityId, {
+					name: "VEVENT",
+					properties: [
+						{
+							name: "DTSTART",
+							parameters: [],
+							value: { type: "PLAIN_DATE_TIME", value: wall },
+							isKnown: true,
+						},
+					],
+					components: [],
+				});
+				return yield* comp.loadTree(entityId, "icalendar");
+			}).pipe(Effect.orDie),
+			layer,
+		);
+
+		const v = Option.getOrThrow(result).properties[0]?.value;
+		expect(v?.type).toBe("PLAIN_DATE_TIME");
+		if (v?.type === "PLAIN_DATE_TIME") {
+			expect(v.value.toString()).toBe(wall.toString());
+		}
+	});
+
 	it("round-trips DATE_TIME_LIST with mixed zoned and floating items", async () => {
 		// RDATE in a VTIMEZONE observance is floating (RFC 5545 §3.6.5); a UTC item
 		// exercises the zoned branch. Order and per-item form must survive.

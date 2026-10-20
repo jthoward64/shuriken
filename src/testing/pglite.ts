@@ -23,6 +23,17 @@ const MIGRATIONS_FOLDER = resolve(HERE, "../db/drizzle/migrations");
 // with a LinkError.
 const INITIAL_MEMORY = 134_217_728; // 128 MiB
 const DUMP_PATH = resolve(HERE, "test-db-cache.tar.gz");
+// Postgres type OID of `timestamp` (without time zone)
+const TIMESTAMP_OID = 1114;
+
+// Every instance is built with these; PGlite `clone()` keeps only the data dir
+const instanceOptions = async () => ({
+	relaxedDurability: true,
+	initialMemory: INITIAL_MEMORY,
+	icuDataDir: await icuDataDir(),
+	// `timestamp` stays text, as production's pg-types yields its wall time; PGlite would otherwise build a local-zone Date
+	parsers: { [TIMESTAMP_OID]: (value: string) => value },
+});
 
 let needGenerateDump = false;
 async function makePgLiteInstance(): Promise<PGlite> {
@@ -36,9 +47,7 @@ async function makePgLiteInstance(): Promise<PGlite> {
 	const pg = new PGlite({
 		fs: memoryFs,
 		loadDataDir: dumpData,
-		relaxedDurability: true,
-		initialMemory: INITIAL_MEMORY,
-		icuDataDir: await icuDataDir(),
+		...(await instanceOptions()),
 	});
 
 	return pg;
@@ -54,7 +63,10 @@ async function acquireClonedInstance(): Promise<PGliteInterface> {
 	if (!cachedPgLiteInstance) {
 		cachedPgLiteInstance = await makePgLiteInstance();
 	}
-	const pg = await cachedPgLiteInstance.clone();
+	const pg = await PGlite.create({
+		loadDataDir: await cachedPgLiteInstance.dumpDataDir("none"),
+		...(await instanceOptions()),
+	});
 	if (needGenerateDump) {
 		// Raw drizzle client used solely to run migrations one time.
 		const migrationDb = drizzle({ client: pg as PGlite, relations });
