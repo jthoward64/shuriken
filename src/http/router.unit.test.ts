@@ -348,6 +348,7 @@ const stubLayers = Layer.mergeAll(
 			lmtpHost: "127.0.0.1",
 			lmtpMaxDataBytes: 26_214_400,
 			lmtpMaxRecipients: 100,
+			imipTrustedAuthservIds: [],
 			profiles: [],
 		},
 		embed: {

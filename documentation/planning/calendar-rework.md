@@ -325,7 +325,7 @@ Status: done (migration `20261020192737_schedule_reply_state`, uncommitted).
 ### Out of scope, found while building R
 
 - **PGlite read `timestamp` in the process's local zone** (fixed): floating DATE-TIMEs drifted by the machine's offset on each read-and-rewrite in tests. Production's `pg-types` was unaffected. `src/testing/pglite.ts` now returns `timestamp` as text, and a repository test round-trips a floating value.
-- **Inbound iMIP does not check `From` against the replying `ATTENDEE`.** Anyone can mail a REPLY in an attendee's name. Not new with R; `isSenderAuthorized` only compares `ORGANIZER` and the recipient.
+- **Inbound iMIP sender authentication** (done): `From` cannot identify the originator (RFC 6047 §2.3), so `IMIP_TRUSTED_AUTHSERV_IDS` names the MTA authserv-ids whose `Authentication-Results` (RFC 8601) to trust. When set, a message is applied only with a trusted `dmarc=pass` for every originator's domain: each ATTENDEE of a REPLY, the ORGANIZER of a REQUEST or CANCEL. Empty by default, which checks nothing (RFC 8601 §7.1). Domains match exactly; S/MIME (RFC 6047 §2.2.2) is not implemented.
 
 ## C0. One scheduling path
 

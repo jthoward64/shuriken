@@ -63,6 +63,13 @@ Reference index for all RFCs relevant to this CalDAV/CardDAV server implementati
 | [RFC 8291](rfc8291.txt) | Message Encryption for Web Push | November 2017 | End-to-end `aes128gcm` encryption of push payloads via ECDH on P-256 plus HKDF with a shared auth secret. Section 5 carries a full worked test vector. |
 | [RFC 8292](rfc8292.txt) | Voluntary Application Server Identification (VAPID) for Web Push | November 2017 | Lets an application server identify itself to a push service with a signed ES256 JWT, binding subscriptions to one server. |
 
+## Mail transport
+
+| RFC | Title | Date | Notes |
+|-----|-------|------|-------|
+| [RFC 6047](rfc6047.txt) | iCalendar Message-Based Interoperability Protocol (iMIP) | December 2010 | Binds iTIP to email: MIME structure, the originator (ORGANIZER for requests, ATTENDEE for replies) and authorization. The originator MUST be read from the calendar body, not `From`; authentication MUST use S/MIME. Obsoletes RFC 2447. **Primary iMIP reference.** |
+| [RFC 8601](rfc8601.txt) | Message Header Field for Indicating Message Authentication Status | May 2019 | Defines `Authentication-Results`: the authserv-id that identifies the MTA which checked the message, and per-method results such as `dmarc=pass header.from=...`. Consumers trust only authserv-ids they know. Obsoletes RFC 7601. |
+
 ## Collation and String Comparison
 
 | RFC | Title | Date | Notes |
@@ -85,6 +92,7 @@ RFC 4918  (WebDAV core)
 
 RFC 5545  (iCalendar core)
   ├── RFC 5546  (iTIP scheduling, profiled by RFC 6638)
+  │     └── RFC 6047  (iMIP, iTIP over email)
   ├── RFC 6868  (parameter encoding)
   ├── RFC 7529  (non-Gregorian recurrence)
   ├── RFC 7986  (new iCalendar properties)
@@ -102,6 +110,8 @@ RFC 6764  (service discovery for CalDAV + CardDAV)
 
 RFC 4790  (collation registry)
   └── RFC 5051  (i;unicode-casemap collation)
+
+RFC 8601  (Authentication-Results, read by inbound iMIP)
 
 draft-bitfire-webdav-push  (WebDAV-Push)
   ├── RFC 4918  (WebDAV core)

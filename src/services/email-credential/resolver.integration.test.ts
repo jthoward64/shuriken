@@ -51,6 +51,7 @@ const buildMail = (mail: MailOverride) => ({
 	lmtpHost: "127.0.0.1",
 	lmtpMaxDataBytes: 26_214_400,
 	lmtpMaxRecipients: 100,
+	imipTrustedAuthservIds: [],
 	profiles: (mail.profiles ?? []).map((p) => ({
 		...p,
 		password: Redacted.make(p.password),

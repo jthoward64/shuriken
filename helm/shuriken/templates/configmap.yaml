@@ -122,3 +122,4 @@ data:
   LMTP_HOST: {{ .Values.config.mail.lmtpHost | quote }}
   LMTP_MAX_DATA_MIB: {{ .Values.config.mail.lmtpMaxDataMib | quote }}
   LMTP_MAX_RECIPIENTS: {{ .Values.config.mail.lmtpMaxRecipients | quote }}
+  IMIP_TRUSTED_AUTHSERV_IDS: {{ .Values.config.mail.imipTrustedAuthservIds | quote }}

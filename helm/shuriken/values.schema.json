@@ -364,6 +364,9 @@
 							"type": "integer",
 							"minimum": 1
 						},
+						"imipTrustedAuthservIds": {
+							"type": "string"
+						},
 						"profilesJson": {
 							"type": "string"
 						},

@@ -481,6 +481,24 @@ const MailConfig = Config.all({
 		Config.withDefault(DEFAULT_LMTP_MAX_RECIPIENTS),
 	),
 	/**
+	 * Authentication-Results authserv-ids (RFC 8601 §2.5) whose results inbound
+	 * iMIP trusts. When set, a message is applied only if one of them reports
+	 * `dmarc=pass` for the originator's domain: the ATTENDEE of a REPLY, the
+	 * ORGANIZER otherwise. Empty by default, which checks nothing (RFC 8601
+	 * §7.1). The MTA in front of LMTP must strip forged copies of its own
+	 * header field (§5).
+	 */
+	imipTrustedAuthservIds: Config.string("imipTrustedAuthservIds").pipe(
+		Config.withDefault(""),
+		Config.map(
+			(value): ReadonlyArray<string> =>
+				value
+					.split(",")
+					.map((id) => id.trim().toLowerCase())
+					.filter((id) => id !== ""),
+		),
+	),
+	/**
 	 * Server-wide regex-scoped SMTP profiles. JSON-encoded array; each entry:
 	 *   {
 	 *     "pattern": "^.*@example\\.com$",

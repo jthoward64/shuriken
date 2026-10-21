@@ -74,6 +74,7 @@ export const testAppConfig: AppConfigType = {
 		lmtpHost: "127.0.0.1",
 		lmtpMaxDataBytes: 26_214_400,
 		lmtpMaxRecipients: 100,
+		imipTrustedAuthservIds: [] as ReadonlyArray<string>,
 		profiles: [] as ReadonlyArray<{
 			pattern: string;
 			host: string;

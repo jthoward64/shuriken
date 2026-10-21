@@ -238,6 +238,11 @@ config:
     # against unbounded memory growth from a malicious/misbehaving peer.
     lmtpMaxDataMib: 25
     lmtpMaxRecipients: 100
+    # Authentication-Results authserv-ids (comma-separated) whose results
+    # inbound iMIP trusts. When set, a message needs dmarc=pass for the
+    # originator's domain. Empty checks nothing; the MTA must strip forged
+    # copies of its own header field.
+    imipTrustedAuthservIds: ""
     # JSON-encoded regex-scoped relay profiles. See README of the app
     # for the schema.
     profilesJson: ""

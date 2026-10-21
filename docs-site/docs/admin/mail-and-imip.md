@@ -44,3 +44,12 @@ transport, Dovecot, etc.) that forwards inbound iTIP mail — it does no
 spam/relay filtering itself. Disabled by default, since inbound iMIP
 isn't useful without a configured upstream MTA. In Kubernetes, expose it
 via the chart's `service.lmtp.enabled` (default port 2400).
+
+An emailed `From:` proves nothing, so by default inbound iMIP trusts the
+calendar body (RFC 6047). If your MTA checks DMARC and records it in an
+`Authentication-Results` header (RFC 8601), list its authserv-id in
+`IMIP_TRUSTED_AUTHSERV_IDS` (comma-separated). A message is then applied
+only when one of those headers reports `dmarc=pass` for the originator's
+domain: the attendee for a reply, the organizer for an invitation or
+cancellation. The MTA must strip forged copies of its own header from
+incoming mail, which conforming MTAs do.

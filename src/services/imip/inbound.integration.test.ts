@@ -20,6 +20,7 @@ import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceRepository } from "#src/services/instance/repository.ts";
 import { ProvisioningService } from "#src/services/provisioning/index.ts";
 import { UserService } from "#src/services/user/index.ts";
+import { testAppConfig } from "#src/testing/config.ts";
 import { makeScriptRunnerLayer } from "#src/testing/script-runner/layer.ts";
 import { ImipInboundService } from "./inbound.ts";
 
@@ -168,8 +169,13 @@ const ORGANIZER_SERIES = [
 ].join("\r\n");
 
 // An emailed REPLY from carol to alice
-const REPLY_BODY = (lines: ReadonlyArray<string>, organizer = "alice") =>
+const REPLY_BODY = (
+	lines: ReadonlyArray<string>,
+	organizer = "alice",
+	headers: ReadonlyArray<string> = [],
+) =>
 	[
+		...headers,
 		"From: carol@external.test",
 		"To: alice@example.com",
 		"Subject: Reply",
@@ -186,6 +192,29 @@ const REPLY_BODY = (lines: ReadonlyArray<string>, organizer = "alice") =>
 		"END:VEVENT",
 		"END:VCALENDAR",
 	].join("\r\n");
+
+// Alice's organizer copy of the series, created as inbound REQUESTs are
+const createOrganizerSeries = Effect.fn("test.createOrganizerSeries")(
+	function* (aliceCal: CollectionId) {
+		const doc = yield* decodeICalendar(ORGANIZER_SERIES).pipe(Effect.orDie);
+		const vevent = doc.root.components[0];
+		if (vevent === undefined) {
+			return yield* Effect.die("fixture has no VEVENT");
+		}
+		const calEdit = yield* CalEditService;
+		yield* calEdit
+			.create(aliceCal, parseVeventToForm(vevent), SERIES_UID)
+			.pipe(Effect.orDie);
+		const instances = yield* Effect.flatMap(InstanceRepository, (r) =>
+			r.listByCollection(aliceCal),
+		);
+		const created = instances[0];
+		if (created === undefined) {
+			return yield* Effect.die("organizer copy was not created");
+		}
+		return EntityId(created.entityId);
+	},
+);
 
 // carol's PARTSTAT on the master, or on the override whose RECURRENCE-ID starts with `date`
 const carolPartstat = (root: IrComponent, date?: string): string | undefined =>
@@ -211,27 +240,7 @@ describe("ImipInboundService REPLY (integration)", () => {
 		try {
 			const { aliceCal } = await runtime.runPromise(provisionAlice());
 			const entityId = await runtime.runPromise(
-				Effect.gen(function* () {
-					const doc = yield* decodeICalendar(ORGANIZER_SERIES).pipe(
-						Effect.orDie,
-					);
-					const vevent = doc.root.components[0];
-					if (vevent === undefined) {
-						return yield* Effect.die("fixture has no VEVENT");
-					}
-					const calEdit = yield* CalEditService;
-					yield* calEdit
-						.create(aliceCal, parseVeventToForm(vevent), SERIES_UID)
-						.pipe(Effect.orDie);
-					const instances = yield* Effect.flatMap(InstanceRepository, (r) =>
-						r.listByCollection(aliceCal),
-					);
-					const created = instances[0];
-					if (created === undefined) {
-						return yield* Effect.die("organizer copy was not created");
-					}
-					return EntityId(created.entityId);
-				}),
+				createOrganizerSeries(aliceCal),
 			);
 			const organizerCopy = () =>
 				runtime.runPromise(
@@ -284,6 +293,80 @@ describe("ImipInboundService REPLY (integration)", () => {
 			);
 			expect(misdirected._tag).toBe("SenderNotAuthorized");
 			expect(carolPartstat(await organizerCopy())).toBe("ACCEPTED");
+		} finally {
+			await runtime.dispose();
+		}
+	});
+});
+
+describe("ImipInboundService sender authentication (RFC 8601)", () => {
+	it("applies a message only with a trusted dmarc=pass for its originator", async () => {
+		const runtime = ManagedRuntime.make(
+			makeScriptRunnerLayer({
+				mail: {
+					...testAppConfig.mail,
+					imipTrustedAuthservIds: ["mx.example.net"],
+				},
+			}),
+		);
+		try {
+			const { aliceCal } = await runtime.runPromise(provisionAlice());
+			const entityId = await runtime.runPromise(
+				createOrganizerSeries(aliceCal),
+			);
+			const carolOnMaster = async () =>
+				carolPartstat(
+					await runtime.runPromise(
+						Effect.flatMap(ComponentRepository, (r) =>
+							r.loadTree(entityId, "icalendar"),
+						).pipe(Effect.map(Option.getOrThrow)),
+					),
+				);
+			const accept = (headers: ReadonlyArray<string>) =>
+				runtime.runPromise(
+					deliver(
+						REPLY_BODY(
+							[
+								"DTSTAMP:20300102T100000Z",
+								"ATTENDEE;PARTSTAT=ACCEPTED:mailto:carol@external.test",
+							],
+							"alice",
+							headers,
+						),
+						"alice@example.com",
+					),
+				);
+
+			expect((await accept([]))._tag).toBe("SenderNotAuthorized");
+			expect(
+				(
+					await accept([
+						"Authentication-Results: mx.attacker.test; dmarc=pass header.from=external.test",
+					])
+				)._tag,
+			).toBe("SenderNotAuthorized");
+			expect(await carolOnMaster()).toBe("NEEDS-ACTION");
+
+			const trusted = await accept([
+				"Authentication-Results: mx.example.net;",
+				"\tdkim=pass header.d=external.test;",
+				"\tdmarc=pass (p=reject) header.from=external.test",
+			]);
+			expect(trusted._tag).toBe("Applied");
+			expect(await carolOnMaster()).toBe("ACCEPTED");
+
+			// An invitation speaks for its ORGANIZER: a pass for another domain does not cover it
+			const invitation = [
+				"Authentication-Results: mx.example.net; dmarc=pass header.from=external.test",
+				REQUEST_BODY("remote-evt@example.com", "Lunch").replace(
+					"BEGIN:VEVENT\r\n",
+					"BEGIN:VEVENT\r\nORGANIZER:mailto:organizer@remote.example\r\n",
+				),
+			].join("\r\n");
+			expect(
+				(await runtime.runPromise(deliver(invitation, "alice@example.com")))
+					._tag,
+			).toBe("SenderNotAuthorized");
 		} finally {
 			await runtime.dispose();
 		}

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** biome-ignore-all lint/style/useNamingConvention: tagged-union discriminants use _tag */
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { simpleParser } from "mailparser";
+import { AppConfigService } from "#src/config.ts";
 import { decodeICalendar } from "#src/data/icalendar/codec.ts";
 import { editTargetOf } from "#src/data/icalendar/series.ts";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
@@ -29,6 +30,7 @@ import { InstanceService } from "#src/services/instance/index.ts";
 import { InstanceRepository } from "#src/services/instance/repository.ts";
 import { SchedulingService } from "#src/services/scheduling/service.ts";
 import { UserRepository } from "#src/services/user/repository.ts";
+import { originatorsAuthenticated } from "./authentication-results.ts";
 import {
 	extractAttendeeAddresses,
 	extractOrganizerAddress,
@@ -143,12 +145,46 @@ const findExistingByUid = Effect.fn("imip.inbound.findExistingByUid")(
 	},
 );
 
+// The raw header lines of a mailparser result; the package ships no types
+const decodeHeaderLines = Schema.decodeUnknownOption(
+	Schema.Struct({
+		headerLines: Schema.Array(
+			Schema.Struct({ key: Schema.String, line: Schema.String }),
+		),
+	}),
+);
+
+/** The value of every Authentication-Results header field, unfolded */
+const authenticationResultsOf = (parsed: unknown): ReadonlyArray<string> =>
+	Option.match(decodeHeaderLines(parsed), {
+		onNone: () => [],
+		onSome: ({ headerLines }) =>
+			headerLines
+				.filter((l) => l.key.toLowerCase() === "authentication-results")
+				.map((l) =>
+					l.line
+						.slice(l.line.indexOf(":") + 1)
+						.replace(/\r?\n[ \t]+/gu, " ")
+						.trim(),
+				),
+	});
+
+/** Who a message speaks for (RFC 6047 §2): every ATTENDEE of a REPLY, else the ORGANIZER */
+const originatorsOf = (payload: ImipPayload): ReadonlyArray<string> =>
+	payload.method === "REPLY"
+		? payload.doc.root.components
+				.filter((c) => c.name === "VEVENT")
+				.flatMap(extractAttendeeAddresses)
+		: Option.toArray(extractOrganizerAddress(payload.vevent));
+
 /** The decoded scheduling content of an inbound iMIP message */
 interface ImipPayload {
 	readonly method: string;
 	readonly vevent: IrComponent;
 	readonly uid: string;
 	readonly doc: IrDocument;
+	// Raw values of its Authentication-Results header fields, unfolded
+	readonly authenticationResults: ReadonlyArray<string>;
 }
 
 /** Decode the MIME message down to its iMIP payload, or say why it is unusable */
@@ -185,6 +221,7 @@ const decodeImipMessage = Effect.fn("imip.inbound.decodeMessage")(function* (
 		vevent: veventOpt.value,
 		uid: uid.value,
 		doc,
+		authenticationResults: authenticationResultsOf(parsed),
 	};
 	return payload;
 });
@@ -314,6 +351,7 @@ const process_ = (input: {
 }): Effect.Effect<
 	ImipInboundOutcome,
 	DatabaseError | DavError | InternalError,
+	| AppConfigService
 	| CalEditService
 	| CollectionRepository
 	| ComponentRepository
@@ -347,6 +385,24 @@ const process_ = (input: {
 		if ("_tag" in decoded) {
 			return decoded;
 		}
+		const config = yield* AppConfigService;
+		if (
+			!originatorsAuthenticated(
+				config.mail.imipTrustedAuthservIds,
+				decoded.authenticationResults,
+				originatorsOf(decoded),
+			)
+		) {
+			yield* Effect.logInfo("imip.inbound: originator not authenticated", {
+				method: decoded.method,
+				uid: decoded.uid,
+			});
+			return {
+				_tag: "SenderNotAuthorized" as const,
+				recipientEmail: input.recipientEmail,
+				uid: decoded.uid,
+			};
+		}
 		if (decoded.method === "REPLY") {
 			return yield* deliverReply(
 				PrincipalId(recipient.principal.id),
@@ -379,6 +435,7 @@ const process_ = (input: {
 export const ImipInboundServiceLive = Layer.effect(
 	ImipInboundService,
 	Effect.gen(function* () {
+		const config = yield* AppConfigService;
 		const calEdit = yield* CalEditService;
 		const collRepo = yield* CollectionRepository;
 		const componentRepo = yield* ComponentRepository;
@@ -390,6 +447,7 @@ export const ImipInboundServiceLive = Layer.effect(
 		return {
 			process: (input) =>
 				process_(input).pipe(
+					Effect.provideService(AppConfigService, config),
 					Effect.provideService(CalEditService, calEdit),
 					Effect.provideService(CollectionRepository, collRepo),
 					Effect.provideService(ComponentRepository, componentRepo),
