@@ -22,6 +22,7 @@ export type ComponentId = UuidString & Brand.Brand<"ComponentId">;
 export type PropertyId = UuidString & Brand.Brand<"PropertyId">;
 export type VirtualResourceId = UuidString & Brand.Brand<"VirtualResourceId">;
 export type PushSubscriptionId = UuidString & Brand.Brand<"PushSubscriptionId">;
+export type ScheduleMessageId = UuidString & Brand.Brand<"ScheduleMessageId">;
 export type RequestId = string & Brand.Brand<"RequestId">;
 
 export const PrincipalId = Brand.nominal<PrincipalId>();
@@ -36,6 +37,7 @@ export const ComponentId = Brand.nominal<ComponentId>();
 export const PropertyId = Brand.nominal<PropertyId>();
 export const VirtualResourceId = Brand.nominal<VirtualResourceId>();
 export const PushSubscriptionId = Brand.nominal<PushSubscriptionId>();
+export const ScheduleMessageId = Brand.nominal<ScheduleMessageId>();
 export const RequestId = Brand.nominal<RequestId>();
 
 // ---------------------------------------------------------------------------

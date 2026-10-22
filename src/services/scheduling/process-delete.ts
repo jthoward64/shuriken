@@ -7,7 +7,11 @@
 
 import { Effect, Option } from "effect";
 import type { IrDocument } from "#src/data/ir.ts";
-import { PrincipalId } from "#src/domain/ids.ts";
+import {
+	type CollectionId,
+	type EntityId,
+	PrincipalId,
+} from "#src/domain/ids.ts";
 import { deliverToInbox } from "./auto-apply.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import {
@@ -21,16 +25,34 @@ import {
 	extractSorUid,
 	isSor,
 } from "./itip-extract.ts";
+import { queueImip } from "./outbox.ts";
 import { actingCalAddress, determineRole } from "./principal-role.ts";
 
-/** Organizer DELETE: CANCEL the event for every on-server attendee */
+/** The object a DELETE removes and who removes it */
+interface DeleteContext {
+	readonly actingPrincipalId: PrincipalId;
+	readonly entityId: EntityId;
+	readonly collectionId: CollectionId;
+	readonly doc: IrDocument;
+	readonly organizerCalAddress: string;
+	readonly uid: string;
+}
+
+/** Organizer DELETE: CANCEL the event for every attendee, on-server through their Inbox and off-server over iMIP */
 const cancelForAttendees = Effect.fn("SchedulingService.cancelForAttendees")(
-	function* (deps: SchedulingDeps, doc: IrDocument, uid: string) {
+	function* (deps: SchedulingDeps, ctx: DeleteContext) {
+		const { doc, uid } = ctx;
 		const cancelDoc = buildItipCancel(doc);
 		const serverAttendees = extractAttendees(doc).filter(
 			(a) => a.scheduleAgent === "SERVER",
 		);
 		for (const attendee of serverAttendees) {
+			if (
+				attendee.calAddress.toLowerCase() ===
+				ctx.organizerCalAddress.toLowerCase()
+			) {
+				continue;
+			}
 			const recipientOpt = yield* deps.repo.findPrincipalByCalAddress(
 				attendee.calAddress,
 			);
@@ -43,22 +65,26 @@ const cancelForAttendees = Effect.fn("SchedulingService.cancelForAttendees")(
 						uid,
 					),
 				);
+			} else {
+				yield* Effect.ignore(
+					queueImip(deps, {
+						method: "CANCEL",
+						itipDoc: cancelDoc,
+						actingPrincipalId: ctx.actingPrincipalId,
+						sourceCollectionId: ctx.collectionId,
+						entityId: Option.some(ctx.entityId),
+						sender: ctx.organizerCalAddress,
+						recipient: attendee.calAddress,
+					}),
+				);
 			}
 		}
 	},
 );
 
-/** The acting principal and the resource a DELETE-time REPLY is built from */
-interface DeclineContext {
-	readonly actingPrincipalId: PrincipalId;
-	readonly doc: IrDocument;
-	readonly organizerCalAddress: string;
-	readonly uid: string;
-}
-
-/** Attendee DELETE with RSVP=TRUE: REPLY DECLINED to the organizer */
+/** Attendee DELETE with RSVP=TRUE: REPLY DECLINED to the organizer, through their Inbox or over iMIP */
 const declineForAttendee = Effect.fn("SchedulingService.declineForAttendee")(
-	function* (deps: SchedulingDeps, ctx: DeclineContext) {
+	function* (deps: SchedulingDeps, ctx: DeleteContext) {
 		const myAddrOpt = yield* actingCalAddress(deps, ctx.actingPrincipalId);
 		if (Option.isNone(myAddrOpt)) {
 			return;
@@ -70,6 +96,7 @@ const declineForAttendee = Effect.fn("SchedulingService.declineForAttendee")(
 		if (!attendeeInfo?.rsvp) {
 			return;
 		}
+		const replyDoc = buildItipReply(patchPartstat(ctx.doc, "DECLINED"), myAddr);
 		const organizerOpt = yield* deps.repo.findPrincipalByCalAddress(
 			ctx.organizerCalAddress,
 		);
@@ -78,11 +105,23 @@ const declineForAttendee = Effect.fn("SchedulingService.declineForAttendee")(
 				deliverToInbox(
 					deps,
 					PrincipalId(organizerOpt.value.principal.id),
-					buildItipReply(patchPartstat(ctx.doc, "DECLINED"), myAddr),
+					replyDoc,
 					ctx.uid,
 				),
 			);
+			return;
 		}
+		yield* Effect.ignore(
+			queueImip(deps, {
+				method: "REPLY",
+				itipDoc: replyDoc,
+				actingPrincipalId: ctx.actingPrincipalId,
+				sourceCollectionId: ctx.collectionId,
+				entityId: Option.some(ctx.entityId),
+				sender: myAddr,
+				recipient: ctx.organizerCalAddress,
+			}),
+		);
 	},
 );
 
@@ -92,6 +131,8 @@ export const processAfterDelete = Effect.fn(
 	deps: SchedulingDeps,
 	opts: {
 		actingPrincipalId: PrincipalId;
+		entityId: EntityId;
+		collectionId: CollectionId;
 		doc: IrDocument;
 		suppressReply: boolean;
 	},
@@ -119,14 +160,17 @@ export const processAfterDelete = Effect.fn(
 		opts.actingPrincipalId,
 		organizerCalAddress,
 	);
+	const ctx: DeleteContext = {
+		actingPrincipalId: opts.actingPrincipalId,
+		entityId: opts.entityId,
+		collectionId: opts.collectionId,
+		doc: opts.doc,
+		organizerCalAddress,
+		uid,
+	};
 	if (role === "organizer") {
-		yield* cancelForAttendees(deps, opts.doc, uid);
+		yield* cancelForAttendees(deps, ctx);
 	} else if (role === "attendee" && !opts.suppressReply) {
-		yield* declineForAttendee(deps, {
-			actingPrincipalId: opts.actingPrincipalId,
-			doc: opts.doc,
-			organizerCalAddress,
-			uid,
-		});
+		yield* declineForAttendee(deps, ctx);
 	}
 });

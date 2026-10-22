@@ -31,7 +31,8 @@ export type ImipMethod = "REQUEST" | "CANCEL" | "REPLY";
 
 export interface ImipBuildInput {
 	readonly method: ImipMethod;
-	readonly vevent: IrComponent;
+	// The message's VEVENTs or VTODOs (a series and its overrides) and the VTIMEZONEs they reference
+	readonly components: ReadonlyArray<IrComponent>;
 	readonly to: ReadonlyArray<string>;
 	readonly subjectPrefix?: string;
 	/**
@@ -174,10 +175,33 @@ const anchorComponent = (
 	return { component: { ...comp, properties, components }, anchored };
 };
 
+const isSchedulable = (c: IrComponent): boolean =>
+	c.name === "VEVENT" || c.name === "VTODO";
+
+const tzidOf = (vtimezone: IrComponent): string | undefined => {
+	const p = vtimezone.properties.find((x) => x.name === "TZID");
+	return p?.value.type === "TEXT" ? p.value.value : undefined;
+};
+
+// VTIMEZONEs first, so a client reading in order resolves TZIDs before it meets them; `vtimezone` joins only when no component defines its TZID yet
+const withAnchorZone = (
+	components: ReadonlyArray<IrComponent>,
+	vtimezone: IrComponent | null,
+): ReadonlyArray<IrComponent> => {
+	const zones = components.filter((c) => c.name === "VTIMEZONE");
+	const defined = new Set(zones.map(tzidOf));
+	const extra =
+		vtimezone !== null && !defined.has(tzidOf(vtimezone)) ? [vtimezone] : [];
+	return [
+		...extra,
+		...zones,
+		...components.filter((c) => c.name !== "VTIMEZONE"),
+	];
+};
+
 const wrapInVcalendarWithMethod = (
 	method: ImipMethod,
-	vevent: IrComponent,
-	vtimezone: IrComponent | null,
+	components: ReadonlyArray<IrComponent>,
 ): IrDocument => {
 	const props: Array<IrProperty> = [
 		{
@@ -204,15 +228,19 @@ const wrapInVcalendarWithMethod = (
 		root: {
 			name: "VCALENDAR",
 			properties: props,
-			// VTIMEZONE first so a client reading in order resolves the TZID
-			// references before it meets them
-			components: vtimezone === null ? [vevent] : [vtimezone, vevent],
+			components: [...components],
 		},
 	};
 };
 
-const summaryOf = (vevent: IrComponent): string => {
-	const summary = vevent.properties.find((p) => p.name === "SUMMARY");
+// The series master's SUMMARY, else the first component's
+const summaryOf = (components: ReadonlyArray<IrComponent>): string => {
+	const schedulable = components.filter(isSchedulable);
+	const main =
+		schedulable.find(
+			(c) => !c.properties.some((p) => p.name === "RECURRENCE-ID"),
+		) ?? schedulable[0];
+	const summary = main?.properties.find((p) => p.name === "SUMMARY");
 	if (summary && summary.value.type === "TEXT") {
 		return summary.value.value;
 	}
@@ -220,7 +248,7 @@ const summaryOf = (vevent: IrComponent): string => {
 };
 
 const subjectFor = (input: ImipBuildInput): string => {
-	const summary = summaryOf(input.vevent);
+	const summary = summaryOf(input.components);
 	const prefix =
 		input.subjectPrefix ??
 		(input.method === "CANCEL"
@@ -239,11 +267,19 @@ export const buildImipMessage = (
 		// recipient's own local time. Falling back to UTC still names one
 		// instant, and needs no VTIMEZONE because `Z` is self-describing.
 		const zone = input.zone ?? UTC;
-		const { component, anchored } = anchorComponent(input.vevent, zone);
+		const results = input.components.map((c) =>
+			isSchedulable(c)
+				? anchorComponent(c, zone)
+				: { component: c, anchored: false },
+		);
+		const anchored = results.some((r) => r.anchored);
+		const components = results.map((r) => r.component);
 		const doc = wrapInVcalendarWithMethod(
 			input.method,
-			component,
-			anchored && zone !== UTC ? (input.vtimezone ?? null) : null,
+			withAnchorZone(
+				components,
+				anchored && zone !== UTC ? (input.vtimezone ?? null) : null,
+			),
 		);
 		const body = yield* encodeICalendar(doc);
 		const message: MailMessage = {

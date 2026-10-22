@@ -5,8 +5,8 @@
 // SchedulingRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { Effect, Layer, Option } from "effect";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { Duration, Effect, Layer, Match, Option, Schema } from "effect";
 import type { IrComponent } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import {
@@ -19,18 +19,28 @@ import {
 	user,
 } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery, runDbRaw } from "#src/db/query.ts";
-import { DatabaseError } from "#src/domain/errors.ts";
-import type {
-	CollectionId,
+import { withTransaction } from "#src/db/transaction.ts";
+import type { DatabaseError } from "#src/domain/errors.ts";
+import {
+	type CollectionId,
 	EntityId,
-	InstanceId,
-	PrincipalId,
+	type InstanceId,
+	type PrincipalId,
+	ScheduleMessageId,
+	UserId,
 } from "#src/domain/ids.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
+import { MailMessageSchema } from "#src/services/mailer/service.ts";
 import type { PrincipalWithUser } from "#src/services/principal/repository.ts";
+import { type AttemptOutcome, attemptFailed } from "./attempt-outcome.ts";
 import { SchedulingRepository } from "./repository.ts";
-import type { NewScheduleMessage, ReplyStamp, ReplyStateKey } from "./types.ts";
+import type {
+	ClaimedScheduleMessage,
+	QueuedScheduleMessage,
+	ReplyStamp,
+	ReplyStateKey,
+} from "./types.ts";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -236,46 +246,152 @@ const findInboxInstance = Effect.fn("SchedulingRepository.findInboxInstance")(
 	),
 );
 
-const insertScheduleMessage = Effect.fn(
-	"SchedulingRepository.insertScheduleMessage",
-)(
-	function* (msg: NewScheduleMessage) {
+const decodeMailMessage = Schema.decodeUnknownOption(MailMessageSchema);
+
+const queueMessage = Effect.fn("SchedulingRepository.queueMessage")(
+	function* (msg: QueuedScheduleMessage) {
 		yield* Effect.annotateCurrentSpan({
 			"scheduling.recipient": msg.recipient,
 			"scheduling.method": msg.method,
 		});
-		yield* Effect.logTrace("repo.scheduling.insertScheduleMessage", {
+		yield* Effect.logTrace("repo.scheduling.queueMessage", {
 			recipient: msg.recipient,
 			method: msg.method,
+			supersedes: msg.supersedes,
 		});
-		return yield* runDbQuery((db) =>
-			db
-				.insert(davScheduleMessage)
-				.values({
-					collectionId: msg.collectionId,
-					entityId: msg.entityId,
-					sender: msg.sender,
-					recipient: msg.recipient,
-					method: msg.method,
-					status: "pending",
-				})
-				.returning(),
-		).pipe(
-			Effect.flatMap((r) => {
-				const row = r[0];
-				if (!row) {
-					return Effect.fail(
-						new DatabaseError({
-							cause: new Error("insertScheduleMessage returned no rows"),
-						}),
-					);
-				}
-				return Effect.succeed(row);
+		const superseded = Option.filter(msg.entityId, () => msg.supersedes);
+		yield* withTransaction(
+			Effect.gen(function* () {
+				yield* Option.match(superseded, {
+					onNone: () => Effect.void,
+					onSome: (entityId) =>
+						runDbQuery((db) =>
+							db
+								.update(davScheduleMessage)
+								.set({ deletedAt: sql`now()`, updatedAt: sql`now()` })
+								.where(
+									and(
+										eq(davScheduleMessage.entityId, entityId),
+										sql`lower(${davScheduleMessage.recipient}) = ${msg.recipient.toLowerCase()}`,
+										eq(davScheduleMessage.status, "pending"),
+										isNull(davScheduleMessage.deletedAt),
+									),
+								),
+						),
+				});
+				yield* runDbQuery((db) =>
+					db.insert(davScheduleMessage).values({
+						collectionId: msg.collectionId,
+						entityId: Option.getOrNull(msg.entityId),
+						sender: msg.sender,
+						recipient: msg.recipient,
+						method: msg.method,
+						senderUserId: msg.senderUserId,
+						payload: msg.payload,
+						status: "pending",
+					}),
+				);
 			}),
 		);
 	},
 	Effect.tapError((e: DatabaseError) =>
-		Effect.logWarning("repo.scheduling.insertScheduleMessage failed", e.cause),
+		Effect.logWarning("repo.scheduling.queueMessage failed", e.cause),
+	),
+);
+
+const claimDue = Effect.fn("SchedulingRepository.claimDue")(
+	function* (limit: number, lease: Duration.Duration) {
+		const leaseSeconds = Duration.toSeconds(lease);
+		const rows = yield* runDbQuery((db) =>
+			db
+				.update(davScheduleMessage)
+				.set({
+					nextAttemptAt: sql`now() + make_interval(secs => ${leaseSeconds})`,
+					attempts: sql`${davScheduleMessage.attempts} + 1`,
+					updatedAt: sql`now()`,
+				})
+				.where(
+					inArray(
+						davScheduleMessage.id,
+						db
+							.select({ id: davScheduleMessage.id })
+							.from(davScheduleMessage)
+							.where(
+								and(
+									eq(davScheduleMessage.status, "pending"),
+									isNull(davScheduleMessage.deletedAt),
+									lte(davScheduleMessage.nextAttemptAt, sql`now()`),
+								),
+							)
+							.orderBy(davScheduleMessage.nextAttemptAt)
+							.limit(limit)
+							.for("update", { skipLocked: true }),
+					),
+				)
+				.returning(),
+		);
+		const claimed: Array<ClaimedScheduleMessage> = [];
+		for (const row of rows) {
+			const id = ScheduleMessageId(row.id);
+			const payload = decodeMailMessage(row.payload);
+			if (Option.isNone(payload)) {
+				yield* recordAttempt(
+					id,
+					attemptFailed("payload is not a mail message"),
+				);
+				continue;
+			}
+			claimed.push({
+				id,
+				entityId: Option.map(Option.fromNullishOr(row.entityId), EntityId),
+				sender: row.sender,
+				recipient: row.recipient,
+				method: row.method,
+				senderUserId: UserId(row.senderUserId),
+				payload: payload.value,
+				attempts: row.attempts,
+			});
+		}
+		return claimed;
+	},
+	Effect.tapError((e: DatabaseError) =>
+		Effect.logWarning("repo.scheduling.claimDue failed", e.cause),
+	),
+);
+
+const recordAttempt = Effect.fn("SchedulingRepository.recordAttempt")(
+	function* (id: ScheduleMessageId, outcome: AttemptOutcome) {
+		yield* Effect.annotateCurrentSpan({ "scheduling.message_id": id });
+		yield* runDbQuery((db) =>
+			db
+				.update(davScheduleMessage)
+				.set(
+					Match.value(outcome).pipe(
+						Match.discriminatorsExhaustive("kind")({
+							delivered: () => ({
+								status: "delivered" as const,
+								deliveredAt: sql`now()`,
+								diagnostics: null,
+								updatedAt: sql`now()`,
+							}),
+							failed: ({ reason }) => ({
+								status: "failed" as const,
+								diagnostics: { reason },
+								updatedAt: sql`now()`,
+							}),
+							retry: ({ at, reason }) => ({
+								nextAttemptAt: at,
+								diagnostics: { reason },
+								updatedAt: sql`now()`,
+							}),
+						}),
+					),
+				)
+				.where(eq(davScheduleMessage.id, id)),
+		);
+	},
+	Effect.tapError((e: DatabaseError) =>
+		Effect.logWarning("repo.scheduling.recordAttempt failed", e.cause),
 	),
 );
 
@@ -427,9 +543,12 @@ export const SchedulingRepositoryLive = Layer.effect(
 				run(findSorByUid(...args)),
 			findInboxInstance: (...args: Parameters<typeof findInboxInstance>) =>
 				run(findInboxInstance(...args)),
-			insertScheduleMessage: (
-				...args: Parameters<typeof insertScheduleMessage>
-			) => run(insertScheduleMessage(...args)),
+			queueMessage: (...args: Parameters<typeof queueMessage>) =>
+				run(queueMessage(...args)),
+			claimDue: (...args: Parameters<typeof claimDue>) =>
+				run(claimDue(...args)),
+			recordAttempt: (...args: Parameters<typeof recordAttempt>) =>
+				run(recordAttempt(...args)),
 			updateScheduleTag: (...args: Parameters<typeof updateScheduleTag>) =>
 				run(updateScheduleTag(...args)),
 			lockForReplies: (...args: Parameters<typeof lockForReplies>) =>

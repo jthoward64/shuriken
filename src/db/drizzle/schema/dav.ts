@@ -29,6 +29,7 @@ import {
 	timestampStr,
 	timestampTz,
 } from "./types.ts";
+import { user } from "./user.ts";
 
 const entityTypeEnum = drizzleEnum(
 	"entity_type",
@@ -504,12 +505,20 @@ export const davScheduleMessage = pgTable(
 			.references(() => davCollection.id, { onDelete: "cascade" })
 			.$type<UuidString>(),
 		entityId: uuid("entity_id")
-			.notNull()
-			.references(() => davEntity.id, { onDelete: "restrict" })
+			.references(() => davEntity.id, { onDelete: "set null" })
 			.$type<UuidString>(),
 		sender: text().notNull(),
 		recipient: text().notNull(),
 		method: text().notNull().$type<ScheduleMethod>(),
+		// The rendered iMIP message, decoded by the scheduling repository
+		payload: jsonb().notNull(),
+		// Whose SMTP profile sends it
+		senderUserId: uuid("sender_user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" })
+			.$type<UuidString>(),
+		attempts: integer().default(0).notNull(),
+		nextAttemptAt: timestampTz("next_attempt_at").default(sql`now()`).notNull(),
 		status: text().default("pending").notNull().$type<ScheduleStatus>(),
 		diagnostics: jsonb(),
 		createdAt: timestampTz("created_at").default(sql`now()`).notNull(),
@@ -536,6 +545,16 @@ export const davScheduleMessage = pgTable(
 		index("idx_dav_schedule_message_status")
 			.using("btree", table.status.asc().nullsLast())
 			.where(sql`(deleted_at IS NULL)`),
+		index("idx_dav_schedule_message_due")
+			.using("btree", table.nextAttemptAt.asc().nullsLast())
+			.where(sql`((status = 'pending') AND (deleted_at IS NULL))`),
+		index("idx_dav_schedule_message_entity_recipient")
+			.using(
+				"btree",
+				table.entityId.asc().nullsLast(),
+				table.recipient.asc().nullsLast(),
+			)
+			.where(sql`((status = 'pending') AND (deleted_at IS NULL))`),
 		check("dav_schedule_message_method_check", scheduleMethodEnum.sql),
 		check("dav_schedule_message_status_check", scheduleStatusEnum.sql),
 	],

@@ -18,10 +18,12 @@
 import { Effect, Layer } from "effect";
 import { DatabaseClient } from "#src/db/client.ts";
 import { AclService } from "#src/services/acl/index.ts";
+import { CollectionRepository } from "#src/services/collection/index.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { EntityRepository } from "#src/services/entity/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import { PrincipalRepository } from "#src/services/principal/index.ts";
+import { IanaTimezoneService } from "#src/services/timezone/iana.ts";
 import { deliverToInbox } from "./auto-apply.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { processOutboxPost } from "./outbox-freebusy.ts";
@@ -41,6 +43,8 @@ export const SchedulingServiceLive = Layer.effect(
 			entityRepo: yield* EntityRepository,
 			instanceSvc: yield* InstanceService,
 			aclSvc: yield* AclService,
+			collectionRepo: yield* CollectionRepository,
+			iana: yield* IanaTimezoneService,
 			db: yield* DatabaseClient,
 		};
 

@@ -8,7 +8,7 @@
 import { Effect, Option } from "effect";
 import type { IrDocument } from "#src/data/ir.ts";
 import {
-	CollectionId,
+	type CollectionId,
 	type EntityId,
 	type InstanceId,
 	PrincipalId,
@@ -26,11 +26,13 @@ import {
 	extractSorUid,
 	isSor,
 } from "./itip-extract.ts";
+import { queueImip } from "./outbox.ts";
 import { persistScheduleStatus } from "./persist.ts";
 import { actingCalAddress, determineRole } from "./principal-role.ts";
 import {
 	SCHED_STATUS_DELIVERED,
 	SCHED_STATUS_FAILED,
+	SCHED_STATUS_NO_ROUTE,
 	SCHED_STATUS_PENDING,
 } from "./sor-patch.ts";
 import type { AttendeeInfo, SchedulingRole } from "./types.ts";
@@ -39,6 +41,7 @@ import type { AttendeeInfo, SchedulingRole } from "./types.ts";
 interface PutContext {
 	readonly actingPrincipalId: PrincipalId;
 	readonly entityId: EntityId;
+	readonly sourceCollectionId: CollectionId;
 	readonly uid: string;
 	readonly organizerCalAddress: string;
 	readonly doc: IrDocument;
@@ -92,28 +95,29 @@ const notifyServerAttendee = Effect.fn(
 	);
 });
 
-/** Queue an iMIP row for an off-server attendee and mark its status pending */
+/** Queue the REQUEST for an off-server attendee over iMIP and record it pending, or undeliverable when it could not be queued */
 const queueExternalAttendee = Effect.fn(
 	"SchedulingService.queueExternalAttendee",
-)(function* (deps: SchedulingDeps, ctx: PutContext, attendee: AttendeeInfo) {
-	const inboxOpt = yield* deps.repo.findInbox(ctx.actingPrincipalId);
-	if (Option.isSome(inboxOpt)) {
-		yield* Effect.ignore(
-			deps.repo.insertScheduleMessage({
-				collectionId: CollectionId(inboxOpt.value.id),
-				entityId: ctx.entityId,
-				sender: ctx.organizerCalAddress,
-				recipient: attendee.calAddress,
-				method: "REQUEST",
-			}),
-		);
-	}
+)(function* (
+	deps: SchedulingDeps,
+	ctx: OrganizerContext,
+	attendee: AttendeeInfo,
+) {
+	const queued = yield* queueImip(deps, {
+		method: "REQUEST",
+		itipDoc: ctx.requestDoc,
+		actingPrincipalId: ctx.actingPrincipalId,
+		sourceCollectionId: ctx.sourceCollectionId,
+		entityId: Option.some(ctx.entityId),
+		sender: ctx.organizerCalAddress,
+		recipient: attendee.calAddress,
+	}).pipe(Effect.orElseSucceed(() => false));
 	yield* Effect.ignore(
 		persistScheduleStatus(
 			deps,
 			ctx.entityId,
 			attendee.calAddress,
-			SCHED_STATUS_PENDING,
+			queued ? SCHED_STATUS_PENDING : SCHED_STATUS_NO_ROUTE,
 		),
 	);
 });
@@ -141,6 +145,18 @@ const cancelRemovedAttendees = Effect.fn(
 					cancelDoc,
 					ctx.uid,
 				),
+			);
+		} else {
+			yield* Effect.ignore(
+				queueImip(deps, {
+					method: "CANCEL",
+					itipDoc: cancelDoc,
+					actingPrincipalId: ctx.actingPrincipalId,
+					sourceCollectionId: ctx.sourceCollectionId,
+					entityId: Option.some(ctx.entityId),
+					sender: ctx.organizerCalAddress,
+					recipient: attendee.calAddress,
+				}),
 			);
 		}
 	}
@@ -235,19 +251,17 @@ const sendReplyToOrganizer = Effect.fn(
 		);
 		return;
 	}
-	// External organizer — iMIP
-	const inboxOpt = yield* deps.repo.findInbox(ctx.actingPrincipalId);
-	if (Option.isSome(inboxOpt)) {
-		yield* Effect.ignore(
-			deps.repo.insertScheduleMessage({
-				collectionId: CollectionId(inboxOpt.value.id),
-				entityId: ctx.entityId,
-				sender: myAddr,
-				recipient: ctx.organizerCalAddress,
-				method: "REPLY",
-			}),
-		);
-	}
+	yield* Effect.ignore(
+		queueImip(deps, {
+			method: "REPLY",
+			itipDoc: buildItipReply(ctx.doc, myAddr),
+			actingPrincipalId: ctx.actingPrincipalId,
+			sourceCollectionId: ctx.sourceCollectionId,
+			entityId: Option.some(ctx.entityId),
+			sender: myAddr,
+			recipient: ctx.organizerCalAddress,
+		}),
+	);
 });
 
 /** Attendee PUT: REPLY to the organizer when the acting attendee's PARTSTAT moved */
@@ -332,11 +346,16 @@ export const processAfterPut = Effect.fn("SchedulingService.processAfterPut")(
 			hasPreviousDoc: Option.isSome(opts.previousDoc),
 		});
 
-		if (!isSor(opts.doc)) {
+		// An object that stops being a scheduling object still CANCELs the attendees it had (RFC 6638 §3.2.1.2)
+		const stillSor = isSor(opts.doc);
+		const schedulingDoc = stillSor
+			? Option.some(opts.doc)
+			: Option.filter(opts.previousDoc, isSor);
+		if (Option.isNone(schedulingDoc)) {
 			return Option.none<string>();
 		}
-		const organizerCalAddress = extractOrganizerCalAddress(opts.doc);
-		const uid = extractSorUid(opts.doc);
+		const organizerCalAddress = extractOrganizerCalAddress(schedulingDoc.value);
+		const uid = extractSorUid(schedulingDoc.value);
 		if (!(organizerCalAddress && uid)) {
 			return Option.none<string>();
 		}
@@ -355,11 +374,19 @@ export const processAfterPut = Effect.fn("SchedulingService.processAfterPut")(
 		const ctx: PutContext = {
 			actingPrincipalId: opts.actingPrincipalId,
 			entityId: opts.entityId,
+			sourceCollectionId: opts.collectionId,
 			uid,
 			organizerCalAddress,
 			doc: opts.doc,
 			previousDoc: opts.previousDoc,
 		};
+
+		if (!stillSor) {
+			if (role === "organizer") {
+				yield* processOrganizerPut(deps, ctx);
+			}
+			return Option.none<string>();
+		}
 
 		if (role === "organizer") {
 			yield* processOrganizerPut(deps, ctx);

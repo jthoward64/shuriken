@@ -12,8 +12,7 @@ import {
 	preconditionFailed,
 	unauthorized,
 } from "#src/domain/errors.ts";
-import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
-import { EntityId } from "#src/domain/ids.ts";
+import { CollectionId, EntityId, type PrincipalId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_NO_CONTENT } from "#src/http/status.ts";
@@ -155,6 +154,8 @@ const scheduleBeforeDelete = Effect.fn("dav.delete.schedule")(function* (
 	yield* Effect.ignore(
 		schedulingSvc.processAfterDelete({
 			actingPrincipalId,
+			entityId: EntityId(instance.entityId),
+			collectionId: CollectionId(instance.collectionId),
 			doc: { kind: "icalendar", root: treeOpt.value },
 			suppressReply,
 		}),

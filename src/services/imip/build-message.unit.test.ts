@@ -55,7 +55,7 @@ describe("buildImipMessage", () => {
 		const msg = await Effect.runPromise(
 			buildImipMessage({
 				method: "REQUEST",
-				vevent: sampleVevent(),
+				components: [sampleVevent()],
 				to: ["bob@remote.example"],
 			}),
 		);
@@ -73,7 +73,7 @@ describe("buildImipMessage", () => {
 		const msg = await Effect.runPromise(
 			buildImipMessage({
 				method: "CANCEL",
-				vevent: sampleVevent(),
+				components: [sampleVevent()],
 				to: ["bob@remote.example"],
 			}),
 		);
@@ -157,7 +157,7 @@ describe("buildImipMessage — floating time anchoring", () => {
 		const msg = await Effect.runPromise(
 			buildImipMessage({
 				method: "REQUEST",
-				vevent: floatingVevent(),
+				components: [floatingVevent()],
 				to: ["bob@remote.example"],
 				zone: resolutionZone("Europe/Berlin"),
 				vtimezone: berlinVtimezone(),
@@ -174,7 +174,7 @@ describe("buildImipMessage — floating time anchoring", () => {
 		const msg = await Effect.runPromise(
 			buildImipMessage({
 				method: "REQUEST",
-				vevent: floatingVevent(),
+				components: [floatingVevent()],
 				to: ["bob@remote.example"],
 			}),
 		);
@@ -188,7 +188,7 @@ describe("buildImipMessage — floating time anchoring", () => {
 		const msg = await Effect.runPromise(
 			buildImipMessage({
 				method: "REQUEST",
-				vevent: sampleVevent(),
+				components: [sampleVevent()],
 				to: ["bob@remote.example"],
 				zone: resolutionZone("Europe/Berlin"),
 				vtimezone: berlinVtimezone(),
@@ -223,7 +223,7 @@ describe("buildImipMessage — floating time anchoring", () => {
 		const msg = await Effect.runPromise(
 			buildImipMessage({
 				method: "REQUEST",
-				vevent: zoned,
+				components: [zoned],
 				to: ["bob@remote.example"],
 				zone: resolutionZone("Europe/Berlin"),
 				vtimezone: berlinVtimezone(),
@@ -276,7 +276,7 @@ describe("buildImipMessage — RRULE UNTIL follows DTSTART's form", () => {
 		await Effect.runPromise(
 			buildImipMessage({
 				method: "REQUEST",
-				vevent: recurring(rrule),
+				components: [recurring(rrule)],
 				to: ["bob@remote.example"],
 				zone: resolutionZone(tzid),
 			}),

@@ -5,7 +5,7 @@
 // SchedulingRepository — RFC 6638 data access
 // ---------------------------------------------------------------------------
 
-import type { Effect, Option } from "effect";
+import type { Duration, Effect, Option } from "effect";
 import { Context } from "effect";
 import type { IrComponent } from "#src/data/ir.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";
@@ -14,15 +14,17 @@ import type {
 	EntityId,
 	InstanceId,
 	PrincipalId,
+	ScheduleMessageId,
 } from "#src/domain/ids.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
 import type { PrincipalWithUser } from "#src/services/principal/repository.ts";
+import type { AttemptOutcome } from "./attempt-outcome.ts";
 import type {
-	NewScheduleMessage,
+	ClaimedScheduleMessage,
+	QueuedScheduleMessage,
 	ReplyStamp,
 	ReplyStateKey,
-	ScheduleMessageRow,
 } from "./types.ts";
 
 // ---------------------------------------------------------------------------
@@ -79,10 +81,22 @@ export interface SchedulingRepositoryShape {
 		DatabaseError
 	>;
 
-	/** Insert a pending schedule message (for iMIP pickup). */
-	readonly insertScheduleMessage: (
-		msg: NewScheduleMessage,
-	) => Effect.Effect<ScheduleMessageRow, DatabaseError>;
+	/** Queue an iMIP message, first withdrawing the recipient's older pending messages about the object when it supersedes them */
+	readonly queueMessage: (
+		msg: QueuedScheduleMessage,
+	) => Effect.Effect<void, DatabaseError>;
+
+	/** Claim up to `limit` due messages, leasing each for `lease` so a claimant that dies leaves it to be retried */
+	readonly claimDue: (
+		limit: number,
+		lease: Duration.Duration,
+	) => Effect.Effect<ReadonlyArray<ClaimedScheduleMessage>, DatabaseError>;
+
+	/** Record what a claimed message's send attempt came to */
+	readonly recordAttempt: (
+		id: ScheduleMessageId,
+		outcome: AttemptOutcome,
+	) => Effect.Effect<void, DatabaseError>;
 
 	/** Update the schedule_tag on an instance row. */
 	readonly updateScheduleTag: (

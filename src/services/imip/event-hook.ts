@@ -3,11 +3,8 @@
 
 import { Effect, Option } from "effect";
 import { resolveCalendarZone } from "#src/data/icalendar/calendar-zone.ts";
-import { decodeICalendar } from "#src/data/icalendar/codec.ts";
-import type { ResolutionZone } from "#src/data/icalendar/resolve-floating.ts";
-import { UTC } from "#src/data/icalendar/resolve-floating.ts";
 import { editTargetOf } from "#src/data/icalendar/series.ts";
-import type { IrComponent, IrDocument } from "#src/data/ir.ts";
+import type { IrComponent } from "#src/data/ir.ts";
 import type {
 	DatabaseError,
 	DavError,
@@ -22,7 +19,8 @@ import {
 import { CollectionRepository } from "#src/services/collection/index.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
-import { IanaTimezoneService } from "#src/services/timezone/iana.ts";
+import type { IanaTimezoneService } from "#src/services/timezone/iana.ts";
+import { resolveVtimezoneComponent } from "#src/services/timezone/vtimezone-component.ts";
 import { UserService } from "#src/services/user/index.ts";
 import type { ImipMethod } from "./build-message.ts";
 import { ImipDispatchService } from "./dispatch.ts";
@@ -37,37 +35,6 @@ import { ImipDispatchService } from "./dispatch.ts";
 // Designed to be Effect.fork'd from event-write handlers so the response
 // returns immediately while delivery happens in the background.
 // ---------------------------------------------------------------------------
-
-/**
- * VTIMEZONE component for a resolution zone, absent when none is needed or
- * available. UTC is self-describing, and a zone the library cannot render is
- * not worth failing an invitation over - the anchored values still carry a
- * TZID the recipient's own tz database can resolve.
- */
-const resolveVtimezoneComponent = (
-	zone: ResolutionZone,
-): Effect.Effect<Option.Option<IrComponent>, never, IanaTimezoneService> =>
-	Effect.gen(function* () {
-		if (zone === UTC) {
-			return Option.none();
-		}
-		const iana = yield* IanaTimezoneService;
-		const text = iana.getVtimezone(zone);
-		if (Option.isNone(text)) {
-			return Option.none();
-		}
-		const docOpt = yield* decodeICalendar(text.value).pipe(
-			Effect.map(Option.some),
-			Effect.catchCause(() => Effect.succeed(Option.none<IrDocument>())),
-		);
-		return Option.flatMap(docOpt, (doc) =>
-			doc.kind === "icalendar"
-				? Option.fromNullishOr(
-						doc.root.components.find((c) => c.name === "VTIMEZONE"),
-					)
-				: Option.none(),
-		);
-	});
 
 const dispatchForInstance = (
 	method: ImipMethod,

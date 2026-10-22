@@ -329,7 +329,12 @@ Status: done (migration `20261020192737_schedule_reply_state`, uncommitted).
 
 ## C0. One scheduling path
 
-Status: design approved. Step 1 done.
+Status: steps 1 to 3 done (migration `20261021205540_schedule_outbox`, uncommitted). Step 4 next.
+
+Also done in step 3:
+- `build-message.ts` renders a whole iTIP document (a series and its overrides, plus VTIMEZONEs), anchoring floating times in every component, instead of one VEVENT.
+- An organizer PUT that leaves the object without attendees still CANCELs the attendees it had (RFC 6638 §3.2.1.2). It used to skip scheduling, since the result is not a scheduling object.
+- A message that cannot be queued (no sender Inbox or user) records `SCHEDULE-STATUS` `5.2`.
 
 ### Today
 
@@ -371,7 +376,9 @@ Status: design approved. Step 1 done.
   - `attempts`
   - `next_attempt_at`
   - `sender_user_id`: whose SMTP profile sends it
-- `entity_id` becomes nullable, because a delete's CANCEL outlives the entity.
+- `entity_id` becomes nullable and `ON DELETE SET NULL` (it was `RESTRICT`), because a delete's CANCEL outlives the entity.
+- `payload` is NOT NULL, so steps 2 and 3 land together: no row can be queued that nothing could send. Rows already queued without one are deleted by the migration.
+- `sender_user_id` cascades on user delete: without the user there is no SMTP profile to send through.
 - **Superseding:** queueing a whole-object message for an `(entity, recipient)` soft-deletes that pair's older pending rows. A message limited to one occurrence (C) never supersedes, because the recipient would then miss the series.
 - **Claim** (lease based, at least once):
   - `UPDATE ... SET next_attempt_at = now() + lease WHERE id IN (SELECT ... WHERE status = 'pending' AND next_attempt_at <= now() FOR UPDATE SKIP LOCKED LIMIT n) RETURNING *`.

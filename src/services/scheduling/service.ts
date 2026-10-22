@@ -59,6 +59,9 @@ export interface SchedulingServiceShape {
 	 */
 	readonly processAfterDelete: (opts: {
 		actingPrincipalId: PrincipalId;
+		// The object being deleted and the calendar holding it
+		entityId: EntityId;
+		collectionId: CollectionId;
 		doc: IrDocument;
 		suppressReply: boolean;
 	}) => Effect.Effect<void, DavError | DatabaseError>;

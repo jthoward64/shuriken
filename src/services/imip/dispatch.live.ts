@@ -79,7 +79,7 @@ const dispatchToAttendee = Effect.fn("imip.dispatch.toAttendee")(function* (
 	const mailer = yield* MailerService;
 	const message = yield* buildImipMessage({
 		method: input.method,
-		vevent: input.vevent,
+		components: [input.vevent],
 		to: [recipient],
 		...(input.zone !== undefined ? { zone: input.zone } : {}),
 		...(input.vtimezone !== undefined ? { vtimezone: input.vtimezone } : {}),

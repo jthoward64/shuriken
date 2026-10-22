@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Effect } from "effect";
-import { Context } from "effect";
+import { Context, Schema } from "effect";
 import type { InternalError } from "#src/domain/errors.ts";
 import type { UserId } from "#src/domain/ids.ts";
 
@@ -22,18 +22,20 @@ import type { UserId } from "#src/domain/ids.ts";
 // `text` directly — see `services/imip/build-message.ts`.
 // ---------------------------------------------------------------------------
 
-export interface MailMessage {
-	readonly to: ReadonlyArray<string>;
-	readonly subject: string;
+export const MailMessageSchema = Schema.Struct({
+	to: Schema.Array(Schema.String),
+	subject: Schema.String,
 	/** Plain-text body; iMIP messages put VCALENDAR here. */
-	readonly text: string;
+	text: Schema.String,
 	/** Optional structured `Content-Type` override (defaults to text/plain). */
-	readonly contentType?: string;
+	contentType: Schema.optionalKey(Schema.String),
 	/** Optional extra headers (e.g. `Reply-To`). Header names are case-insensitive. */
-	readonly extraHeaders?: Readonly<Record<string, string>>;
+	extraHeaders: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
 	/** Optional inline / multipart alternative HTML. */
-	readonly html?: string;
-}
+	html: Schema.optionalKey(Schema.String),
+});
+
+export type MailMessage = Schema.Schema.Type<typeof MailMessageSchema>;
 
 export interface SendOutcome {
 	readonly accepted: ReadonlyArray<string>;

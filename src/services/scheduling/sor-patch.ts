@@ -15,6 +15,8 @@ import type { AttendeeReply } from "./types.ts";
 export const SCHED_STATUS_PENDING = "1.0";
 export const SCHED_STATUS_DELIVERED = "1.2";
 export const SCHED_STATUS_FAILED = "5.1";
+// No way to send the message, such as a sender without an Inbox
+export const SCHED_STATUS_NO_ROUTE = "5.2";
 
 /** SCHEDULE-STATUS recorded from a REPLY carrying no REQUEST-STATUS (RFC 6638 §4.2) */
 export const SCHED_STATUS_REPLY = "2.0";

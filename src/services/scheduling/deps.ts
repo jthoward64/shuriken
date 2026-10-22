@@ -10,10 +10,12 @@
 
 import type { DbClient } from "#src/db/client.ts";
 import type { AclServiceShape } from "#src/services/acl/service.ts";
+import type { CollectionRepositoryShape } from "#src/services/collection/repository.ts";
 import type { ComponentRepositoryShape } from "#src/services/component/repository.ts";
 import type { EntityRepositoryShape } from "#src/services/entity/repository.ts";
 import type { InstanceServiceShape } from "#src/services/instance/service.ts";
 import type { PrincipalRepositoryShape } from "#src/services/principal/repository.ts";
+import type { IanaTimezoneServiceShape } from "#src/services/timezone/iana.ts";
 import type { SchedulingRepositoryShape } from "./repository.ts";
 
 export interface SchedulingDeps {
@@ -23,5 +25,7 @@ export interface SchedulingDeps {
 	readonly entityRepo: EntityRepositoryShape;
 	readonly instanceSvc: InstanceServiceShape;
 	readonly aclSvc: AclServiceShape;
+	readonly collectionRepo: CollectionRepositoryShape;
+	readonly iana: IanaTimezoneServiceShape;
 	readonly db: DbClient;
 }

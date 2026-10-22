@@ -14,7 +14,13 @@ import type {
 	davScheduleMessage,
 	ScheduleMethod,
 } from "#src/db/drizzle/schema/index.ts";
-import type { CollectionId, EntityId, PrincipalId } from "#src/domain/ids.ts";
+import type {
+	CollectionId,
+	EntityId,
+	ScheduleMessageId,
+	UserId,
+} from "#src/domain/ids.ts";
+import type { MailMessage } from "#src/services/mailer/service.ts";
 
 export type ScheduleMessageRow = InferSelectModel<typeof davScheduleMessage>;
 
@@ -42,16 +48,36 @@ export interface AttendeeReply {
 }
 
 // ---------------------------------------------------------------------------
-// NewScheduleMessage — input for inserting a dav_schedule_message row
+// The iMIP outbox (dav_schedule_message)
 // ---------------------------------------------------------------------------
 
-export interface NewScheduleMessage {
-	readonly collectionId: CollectionId; // inbox collection id
-	readonly entityId: EntityId; // source SOR entity — for iMIP reconstruction
-	readonly sender: string; // organizer cal-address
-	readonly recipient: string; // external attendee cal-address
+/** An iMIP message to queue for an off-server recipient, rendered at queue time */
+export interface QueuedScheduleMessage {
+	// The sender's scheduling Inbox
+	readonly collectionId: CollectionId;
+	// None when the object no longer exists, as for a delete's CANCEL
+	readonly entityId: Option.Option<EntityId>;
+	readonly sender: string;
+	readonly recipient: string;
 	readonly method: ScheduleMethod;
-	readonly principalId?: PrincipalId; // acting principal (for audit)
+	// Whose SMTP profile sends it
+	readonly senderUserId: UserId;
+	readonly payload: MailMessage;
+	// Whether it replaces that recipient's older pending messages about the object; false for a message about one occurrence
+	readonly supersedes: boolean;
+}
+
+/** A message claimed for sending, leased to the claimant until it records an attempt */
+export interface ClaimedScheduleMessage {
+	readonly id: ScheduleMessageId;
+	readonly entityId: Option.Option<EntityId>;
+	readonly sender: string;
+	readonly recipient: string;
+	readonly method: ScheduleMethod;
+	readonly senderUserId: UserId;
+	readonly payload: MailMessage;
+	// Attempts made, this one included
+	readonly attempts: number;
 }
 
 /** The SEQUENCE and DTSTAMP of one REPLY component (RFC 5546 §2.1.5); DTSTAMP absent when the sender omitted it */
