@@ -14,22 +14,24 @@ import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import { withTransaction } from "#src/db/transaction.ts";
 import { CollectionId, EntityId, type PrincipalId } from "#src/domain/ids.ts";
+import { cancelInstances, mergeOrganizerUpdate } from "./attendee-merge.ts";
 import type { SchedulingDeps } from "./deps.ts";
-import { patchPartstat, stripMethod } from "./itip-build.ts";
+import { patchPartstatOf, stripMethod } from "./itip-build.ts";
 import {
 	extractOrganizerCalAddress,
 	getMethod,
 	replyComponents,
 } from "./itip-extract.ts";
 import { persistItipToCollection, updateExistingSor } from "./persist.ts";
+import { actingCalAddress } from "./principal-role.ts";
 import { applyReply } from "./reply-apply.ts";
 import { isNewerReply } from "./reply-order.ts";
-import { isPartstatOnlyChange, setStatusCancelled } from "./sor-patch.ts";
+import { isPartstatOnlyChange } from "./sor-patch.ts";
 import type { ReplyComponent, ReplyStateKey } from "./types.ts";
 
 /**
- * REQUEST (RFC 6638 §4.1): create the SOR, or update an existing copy with the
- * same UID rather than duplicating it.
+ * REQUEST (RFC 6638 §4.1): update the recipient's copy with the same UID, or
+ * place a new one in their schedule-default-calendar.
  */
 const autoApplyRequest = Effect.fn("SchedulingService.autoApplyRequest")(
 	function* (
@@ -39,37 +41,40 @@ const autoApplyRequest = Effect.fn("SchedulingService.autoApplyRequest")(
 		uid: string,
 	) {
 		const calendarDoc = stripMethod(requestDoc);
+		const recipient = Option.getOrElse(
+			yield* actingCalAddress(deps, recipientPrincipalId),
+			() => "",
+		);
 		const sorOpt = yield* deps.repo.findSorByUid(recipientPrincipalId, uid);
 		if (Option.isSome(sorOpt)) {
-			// Update case: the Organizer's view is authoritative. The Schedule-Tag
-			// changes for a consequential change, but RFC 6638 §3.2.10 Attendee
-			// rule 2 requires it to stay stable when the update only changes
-			// Attendees' participation status — otherwise a concurrent RSVP would
-			// spuriously fail another client's If-Schedule-Tag-Match conditional
-			// PUT. Diff the incoming REQUEST against the stored copy to decide.
 			const prevTreeOpt = yield* deps.componentRepo.loadTree(
 				EntityId(sorOpt.value.instance.entityId),
 				"icalendar",
 			);
+			const merged = Option.match(prevTreeOpt, {
+				onNone: () => calendarDoc.root,
+				onSome: (prev) =>
+					mergeOrganizerUpdate(prev, calendarDoc.root, recipient),
+			});
+			// RFC 6638 §3.2.10 Attendee rule 2: a participation-only update keeps the Schedule-Tag
 			const partstatOnly =
 				Option.isSome(prevTreeOpt) &&
-				isPartstatOnlyChange(prevTreeOpt.value, calendarDoc.root);
+				isPartstatOnlyChange(prevTreeOpt.value, merged);
 			yield* updateExistingSor(
 				deps,
 				sorOpt.value.instance,
-				calendarDoc.root,
+				merged,
 				partstatOnly ? undefined : crypto.randomUUID(),
 			);
 			return;
 		}
-		// New message: auto-place into the schedule-default-calendar with the
-		// recipient's participation reset to NEEDS-ACTION (RFC 6638 §3.4.2).
+		// New message: the recipient's participation starts at NEEDS-ACTION (RFC 6638 §3.4.2)
 		const defaultCalOpt =
 			yield* deps.repo.findDefaultCalendar(recipientPrincipalId);
 		if (Option.isSome(defaultCalOpt)) {
 			yield* persistItipToCollection(deps, {
 				collectionId: CollectionId(defaultCalOpt.value.id),
-				itipDoc: patchPartstat(calendarDoc, "NEEDS-ACTION"),
+				itipDoc: patchPartstatOf(calendarDoc, recipient, "NEEDS-ACTION"),
 				uid,
 				scheduleTag: crypto.randomUUID(),
 			});
@@ -164,13 +169,15 @@ const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
 });
 
 /**
- * CANCEL (RFC 6638 §4.1): mark the recipient's SOR cancelled. A cancellation is
- * consequential, so the Schedule-Tag changes.
+ * CANCEL (RFC 6638 §4.1): mark the recipient's copy cancelled, or only the
+ * occurrences the CANCEL names. A cancellation is consequential, so the
+ * Schedule-Tag changes.
  */
 const autoApplyCancel = Effect.fn("SchedulingService.autoApplyCancel")(
 	function* (
 		deps: SchedulingDeps,
 		recipientPrincipalId: PrincipalId,
+		cancelDoc: IrDocument,
 		uid: string,
 	) {
 		const sorOpt = yield* deps.repo.findSorByUid(recipientPrincipalId, uid);
@@ -184,10 +191,13 @@ const autoApplyCancel = Effect.fn("SchedulingService.autoApplyCancel")(
 		if (Option.isNone(treeOpt)) {
 			return;
 		}
+		const zone = resolveCalendarZone({
+			collectionTzid: sorOpt.value.collection.timezoneTzid,
+		});
 		yield* updateExistingSor(
 			deps,
 			sorOpt.value.instance,
-			setStatusCancelled(treeOpt.value),
+			cancelInstances(treeOpt.value, cancelDoc.root, zone),
 			crypto.randomUUID(),
 		);
 	},
@@ -220,7 +230,9 @@ const autoApply = Effect.fn("SchedulingService.autoApply")(function* (
 		return;
 	}
 	if (method === "CANCEL") {
-		yield* Effect.ignore(autoApplyCancel(deps, recipientPrincipalId, uid));
+		yield* Effect.ignore(
+			autoApplyCancel(deps, recipientPrincipalId, itipDoc, uid),
+		);
 	}
 });
 

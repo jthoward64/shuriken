@@ -65,6 +65,7 @@
 		"mailparser": "npm:mailparser@^3.9.11",
 		"nodemailer": "npm:nodemailer@^9.0.1",
 		"postgres": "npm:postgres@^3.4.9",
+		"pg": "npm:pg@^8.22.0",
 		"rrule-temporal": "npm:rrule-temporal@^1.5.3",
 		"temporal-polyfill": "npm:temporal-polyfill@^1.0.1",
 		"temporal-polyfill/global": "npm:temporal-polyfill@^1.0.1/global",

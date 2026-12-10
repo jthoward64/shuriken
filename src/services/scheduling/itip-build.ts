@@ -12,12 +12,24 @@ import { isSchedulable } from "./itip-extract.ts";
 /** An IR document already narrowed to the iCalendar variant */
 type IcalDocument = Extract<IrDocument, { kind: "icalendar" }>;
 
-/** Rebuild a VCALENDAR around the given components, with METHOD forced to `method` */
+/** Rebuild a VCALENDAR around the given components, with METHOD forced to `method` and each schedulable component stamped with the message's creation time (RFC 5545 §3.8.7.2), which RFC 5546 §2.1.5 orders same-SEQUENCE messages by */
 const asItipMessage = (
 	doc: IcalDocument,
 	method: string,
 	components: ReadonlyArray<IrComponent>,
 ): IrDocument => {
+	const stamp = makeDtstamp();
+	const stamped = components.map((c) =>
+		isSchedulable(c)
+			? {
+					...c,
+					properties: [
+						...c.properties.filter((p) => p.name !== "DTSTAMP"),
+						stamp,
+					],
+				}
+			: c,
+	);
 	const methodProp: IrProperty = {
 		name: "METHOD",
 		parameters: [],
@@ -30,7 +42,7 @@ const asItipMessage = (
 		root: {
 			name: "VCALENDAR",
 			properties: [methodProp, ...carriedProps],
-			components,
+			components: stamped,
 		},
 	};
 };
@@ -76,23 +88,18 @@ const asCancelledComponent = (comp: IrComponent): IrComponent => {
 	};
 };
 
-/** Keep only the replying ATTENDEE and re-stamp DTSTAMP, as an iTIP REPLY requires */
+/** Keep only the replying ATTENDEE, as an iTIP REPLY requires */
 const asReplyComponent = (
 	comp: IrComponent,
 	replyingCalAddress: string,
 ): IrComponent => ({
 	...comp,
-	properties: comp.properties
-		.filter((p) => {
-			if (p.name !== "ATTENDEE") {
-				return true;
-			}
-			return (
-				p.value.type === "CAL_ADDRESS" &&
-				p.value.value.toLowerCase() === replyingCalAddress.toLowerCase()
-			);
-		})
-		.map((p) => (p.name === "DTSTAMP" ? makeDtstamp() : p)),
+	properties: comp.properties.filter(
+		(p) =>
+			p.name !== "ATTENDEE" ||
+			(p.value.type === "CAL_ADDRESS" &&
+				p.value.value.toLowerCase() === replyingCalAddress.toLowerCase()),
+	),
 });
 
 /** Map the schedulable components of a document, leaving others untouched */
@@ -129,9 +136,10 @@ export const buildItipReply = (
 			)
 		: doc;
 
-/** Force PARTSTAT to `partstat` on every ATTENDEE of every schedulable component */
-export const patchPartstat = (
+// PARTSTAT forced to `partstat` on the ATTENDEEs `matches` picks, in every schedulable component
+const patchPartstatWhere = (
 	doc: IrDocument,
+	matches: (attendee: IrProperty) => boolean,
 	partstat: string,
 ): IrDocument => {
 	if (doc.kind !== "icalendar") {
@@ -144,7 +152,7 @@ export const patchPartstat = (
 			components: mapSchedulable(doc, (comp) => ({
 				...comp,
 				properties: comp.properties.map((p) =>
-					p.name === "ATTENDEE"
+					p.name === "ATTENDEE" && matches(p)
 						? {
 								...p,
 								parameters: [
@@ -158,6 +166,20 @@ export const patchPartstat = (
 		},
 	};
 };
+
+/** Set PARTSTAT to `partstat` on the ATTENDEE with this cal-address, in every schedulable component */
+export const patchPartstatOf = (
+	doc: IrDocument,
+	calAddress: string,
+	partstat: string,
+): IrDocument =>
+	patchPartstatWhere(
+		doc,
+		(p) =>
+			p.value.type === "CAL_ADDRESS" &&
+			p.value.value.toLowerCase() === calAddress.toLowerCase(),
+		partstat,
+	);
 
 /**
  * Strip the VCALENDAR METHOD property. iTIP messages carry METHOD; a calendar

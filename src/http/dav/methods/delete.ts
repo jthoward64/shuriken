@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
+import type { AppConfigService } from "#src/config.ts";
 import type { DatabaseClient } from "#src/db/client.ts";
 import {
 	type DatabaseError,
@@ -12,7 +13,7 @@ import {
 	preconditionFailed,
 	unauthorized,
 } from "#src/domain/errors.ts";
-import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
+import type { PrincipalId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_NO_CONTENT } from "#src/http/status.ts";
@@ -21,20 +22,17 @@ import {
 	type CollectionRepository,
 	CollectionService,
 } from "#src/services/collection/index.ts";
-import {
-	isAutoManagedCollection,
-	isReadOnlyCollection,
-} from "#src/services/collection/read-only-guard.ts";
+import { isReadOnlyCollection } from "#src/services/collection/read-only-guard.ts";
+import { removeCollection } from "#src/services/collection/remove.ts";
 import type { ComponentRepository } from "#src/services/component/index.ts";
 import type { EntityRepository } from "#src/services/entity/index.ts";
-import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
+import type { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import {
 	type InstanceRepository,
 	InstanceService,
 } from "#src/services/instance/index.ts";
 import { ObjectWriter } from "#src/services/object-writer/service.ts";
 import { PushService } from "#src/services/push/service.ts";
-import { deleteCollection } from "./copy-move.ts";
 
 // ---------------------------------------------------------------------------
 // DELETE handler — RFC 4918 §9.6
@@ -80,6 +78,7 @@ export const deleteHandler = (
 	| ObjectWriter
 	| PushService
 	| DatabaseClient
+	| AppConfigService
 > =>
 	Effect.gen(function* () {
 		// Auth gate first — anonymous probes must not learn resource shapes
@@ -111,15 +110,6 @@ export const deleteHandler = (
 		) {
 			return yield* forbidden("DAV:need-privileges");
 		}
-		// Auto-managed collections (e.g. birthdays) reject collection-level
-		// DELETE too — there's no "unsubscribe" semantics, the server owns it.
-		if (
-			path.kind === "collection" &&
-			(yield* isAutoManagedCollection(path.collectionId))
-		) {
-			return yield* forbidden("DAV:need-privileges");
-		}
-
 		return path.kind === "instance"
 			? yield* deleteInstanceResource(path, ctx, principal.principalId)
 			: yield* deleteCollectionResource(path, principal.principalId);
@@ -154,54 +144,16 @@ const deleteInstanceResource = Effect.fn("dav.delete.instance")(function* (
 // Collection DELETE
 // ---------------------------------------------------------------------------
 
-/**
- * Drops the subscription claim when a subscribed collection is deleted. If that
- * was the last claim on the shared external_calendar row, soft-delete it so the
- * scheduler stops polling; otherwise recompute its sync interval. Done before
- * deleting the collection because claim.collection_id is ON DELETE CASCADE.
- */
-const releaseExternalClaim = Effect.fn("dav.delete.externalClaim")(function* (
-	collectionId: CollectionId,
-) {
-	const extRepo = yield* ExternalCalendarRepository;
-	const claimOpt = yield* extRepo.findClaimByCollection(collectionId);
-	if (Option.isNone(claimOpt)) {
-		return;
-	}
-	const claim = claimOpt.value;
-	yield* extRepo.deleteClaim(claim.id);
-	const remaining = yield* extRepo.countClaimsForExternal(
-		claim.externalCalendarId,
-	);
-	yield* remaining === 0
-		? extRepo.softDelete(claim.externalCalendarId)
-		: extRepo.recomputeSyncInterval(claim.externalCalendarId);
-});
-
 const deleteCollectionResource = Effect.fn("dav.delete.collection")(function* (
 	path: Extract<ResolvedDavPath, { kind: "collection" }>,
 	principalId: PrincipalId,
 ) {
-	// ACL: unbind from the owner principal's namespace.
+	// ACL: unbind from the owner principal's namespace
 	const acl = yield* AclService;
 	yield* acl.check(principalId, path.principalId, "principal", "DAV:unbind");
-
-	// Verify the collection exists (returns 404 via service if not found).
-	const collectionSvc = yield* CollectionService;
-	const collRow = yield* collectionSvc.findById(path.collectionId);
-
-	// RFC 6638: inbox and outbox are server-managed; clients must not delete them.
-	if (
-		collRow.collectionType === "inbox" ||
-		collRow.collectionType === "outbox"
-	) {
-		return yield* forbidden();
-	}
-
-	yield* releaseExternalClaim(path.collectionId);
-
-	// Delete all active instances then the collection (RFC 4918 §9.6.1).
-	yield* deleteCollection(path.collectionId);
-
+	const collection = yield* (yield* CollectionService).findById(
+		path.collectionId,
+	);
+	yield* removeCollection(collection);
 	return new Response(null, { status: HTTP_NO_CONTENT });
 });

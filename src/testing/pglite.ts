@@ -49,8 +49,25 @@ async function makePgLiteInstance(): Promise<PGlite> {
 		loadDataDir: dumpData,
 		...(await instanceOptions()),
 	});
+	if (dumpData !== undefined && !(await hasEveryMigration(pg))) {
+		needGenerateDump = true;
+	}
 
 	return pg;
+}
+
+// A dump made before the newest migrations; migrating its clone applies only the missing ones
+async function hasEveryMigration(pg: PGlite): Promise<boolean> {
+	const applied = await pg
+		.query<{ n: number }>(
+			"select count(*)::int as n from drizzle.__drizzle_migrations",
+		)
+		.then((r) => r.rows[0]?.n ?? 0)
+		.catch(() => 0);
+	return (
+		applied ===
+		readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).length
+	);
 }
 
 let cachedPgLiteInstance: PGlite | undefined;

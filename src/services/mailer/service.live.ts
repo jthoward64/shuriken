@@ -25,16 +25,17 @@ import { MailerService } from "./service.ts";
 const cacheKeyOf = (creds: ResolvedSmtpCreds): string =>
 	`${creds.host}:${creds.port}:${creds.username}:${creds.security}`;
 
+// No username means an unauthenticated relay; nodemailer fails an AUTH attempted with empty credentials
 const buildTransport = (creds: ResolvedSmtpCreds) =>
 	nodemailer.createTransport({
 		host: creds.host,
 		port: creds.port,
 		secure: creds.security === "tls",
 		requireTLS: creds.security === "starttls",
-		auth: {
-			user: creds.username,
-			pass: Redacted.value(creds.password),
-		},
+		auth:
+			creds.username === ""
+				? undefined
+				: { user: creds.username, pass: Redacted.value(creds.password) },
 	});
 
 const fromHeader = (creds: ResolvedSmtpCreds): string =>

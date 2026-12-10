@@ -51,6 +51,11 @@ export interface SchedulingRepositoryShape {
 		principalId: PrincipalId,
 	) => Effect.Effect<Option.Option<CollectionRow>, DatabaseError>;
 
+	/** Find a principal's scheduling outbox collection. */
+	readonly findOutbox: (
+		principalId: PrincipalId,
+	) => Effect.Effect<Option.Option<CollectionRow>, DatabaseError>;
+
 	/**
 	 * Find the default calendar for auto-placement of incoming invitations.
 	 * Returns the collection referenced by inbox.scheduleDefaultCalendarId.

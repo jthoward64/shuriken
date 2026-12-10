@@ -87,8 +87,11 @@ const cacheVtimezones = Effect.fn("ObjectWriter.cacheVtimezones")(function* (
 	);
 });
 
-/** Normalise, validate and canonically encode the document to store */
-const prepare = Effect.fn("ObjectWriter.prepare")(function* (doc: IrDocument) {
+/** Normalise, validate and canonically encode `doc`, noting whether it differs from what the caller sent */
+const prepare = Effect.fn("ObjectWriter.prepare")(function* (
+	doc: IrDocument,
+	sent: IrDocument,
+) {
 	const entityType = entityTypeOf(doc);
 	const stamped = ensureDtstamp(doc);
 	const uid = yield* requireUid(stamped, entityType);
@@ -107,7 +110,7 @@ const prepare = Effect.fn("ObjectWriter.prepare")(function* (doc: IrDocument) {
 		uid,
 		etag: ETag(yield* makeEtag(canonical)),
 		contentLength: new TextEncoder().encode(canonical).byteLength,
-		amended: stamped !== doc,
+		amended: stamped !== sent,
 	};
 	return prepared;
 });
@@ -290,7 +293,6 @@ const reportableEtag = Effect.fn("ObjectWriter.reportableEtag")(function* (
 
 const create = Effect.fn("ObjectWriter.create")(function* (
 	input: ObjectPut & { readonly target: { readonly kind: "create" } },
-	prepared: Prepared,
 ) {
 	const { collectionId, slug } = input.target;
 	const acl = yield* AclService;
@@ -300,9 +302,18 @@ const create = Effect.fn("ObjectWriter.create")(function* (
 		"collection",
 		"DAV:bind",
 	);
+	const prepared = yield* prepare(input.doc, input.doc);
 	const collection = yield* (yield* CollectionService).findById(collectionId);
 	yield* checkCollectionAccepts(collection, prepared);
 	yield* checkNewUid(input, collectionId, prepared);
+	if (prepared.entityType === "icalendar") {
+		yield* (yield* SchedulingService).authorizeScheduling({
+			actingPrincipalId: input.actingPrincipalId,
+			collectionId,
+			doc: prepared.doc,
+			previous: Option.none(),
+		});
+	}
 
 	const db = yield* DatabaseClient;
 	const { entityId, instanceId } = yield* withTransaction(
@@ -334,7 +345,6 @@ const create = Effect.fn("ObjectWriter.create")(function* (
 
 const replace = Effect.fn("ObjectWriter.replace")(function* (
 	input: ObjectPut & { readonly target: { readonly kind: "replace" } },
-	prepared: Prepared,
 ) {
 	const { instance } = input.target;
 	const instanceId = InstanceId(instance.id);
@@ -346,17 +356,38 @@ const replace = Effect.fn("ObjectWriter.replace")(function* (
 		"instance",
 		"DAV:write-content",
 	);
+
+	const scheduling = yield* SchedulingService;
+	const previous =
+		input.doc.kind === "icalendar"
+			? yield* loadStoredDoc(instance)
+			: Option.none<IrDocument>();
+	const revised = yield* Option.match(previous, {
+		onNone: () => Effect.succeed(input.doc),
+		onSome: (oldDoc) =>
+			scheduling.reviseOrganizerChange({
+				actingPrincipalId: input.actingPrincipalId,
+				collectionId,
+				oldDoc,
+				newDoc: input.doc,
+			}),
+	});
+	const prepared = yield* prepare(revised, input.doc);
 	const collection = yield* (yield* CollectionService).findById(collectionId);
 	yield* checkCollectionAccepts(collection, prepared);
 	yield* checkReplacedUid(instance, prepared);
-
-	const previous =
-		prepared.entityType === "icalendar"
-			? yield* loadStoredDoc(instance)
-			: Option.none<IrDocument>();
-	if (Option.isSome(previous)) {
-		yield* (yield* SchedulingService).validateSchedulingChange({
+	if (prepared.entityType === "icalendar") {
+		yield* scheduling.authorizeScheduling({
 			actingPrincipalId: input.actingPrincipalId,
+			collectionId,
+			doc: prepared.doc,
+			previous,
+		});
+	}
+	if (Option.isSome(previous)) {
+		yield* scheduling.validateSchedulingChange({
+			actingPrincipalId: input.actingPrincipalId,
+			collectionId,
 			oldDoc: previous.value,
 			newDoc: prepared.doc,
 		});
@@ -392,14 +423,13 @@ const replace = Effect.fn("ObjectWriter.replace")(function* (
 });
 
 const put = Effect.fn("ObjectWriter.put")(function* (input: ObjectPut) {
-	const prepared = yield* prepare(input.doc);
 	const { target } = input;
 	return target.kind === "create"
-		? yield* create({ ...input, target }, prepared)
-		: yield* replace({ ...input, target }, prepared);
+		? yield* create({ ...input, target })
+		: yield* replace({ ...input, target });
 });
 
-/** Schedule the CANCEL or REPLY a calendar object's removal sends (RFC 6638 §3.2.2.3, §3.2.3.2); best effort, so a scheduling failure never blocks the delete */
+/** Schedule the CANCEL or REPLY a calendar object's removal sends (RFC 6638 §3.2.2.3, §3.2.3.2), once the remover is allowed to send it; delivery is best effort, so it never blocks the delete */
 const scheduleRemoval = Effect.fn("ObjectWriter.scheduleRemoval")(function* (
 	input: ObjectRemove,
 ) {
@@ -408,11 +438,18 @@ const scheduleRemoval = Effect.fn("ObjectWriter.scheduleRemoval")(function* (
 		return;
 	}
 	const scheduling = yield* SchedulingService;
+	const collectionId = CollectionId(input.instance.collectionId);
+	yield* scheduling.authorizeScheduling({
+		actingPrincipalId: input.actingPrincipalId,
+		collectionId,
+		doc: stored.value,
+		previous: Option.none(),
+	});
 	yield* Effect.ignore(
 		scheduling.processAfterDelete({
 			actingPrincipalId: input.actingPrincipalId,
 			entityId: EntityId(input.instance.entityId),
-			collectionId: CollectionId(input.instance.collectionId),
+			collectionId,
 			doc: stored.value,
 			suppressReply: input.suppressReply,
 		}),

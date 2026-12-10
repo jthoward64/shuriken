@@ -26,7 +26,7 @@ import {
 	notFound,
 	unauthorized,
 } from "#src/domain/errors.ts";
-import { CollectionId, isUuid, type PrincipalId } from "#src/domain/ids.ts";
+import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { encodeSegment } from "#src/http/dav/encode-segment.ts";
@@ -36,19 +36,23 @@ import {
 	xmlChild,
 	xmlPath,
 } from "#src/http/dav/methods/xml-node.ts";
+import { parseDavPath } from "#src/http/dav/parse-path.ts";
 import { normalizeClarkNames } from "#src/http/dav/xml/clark.ts";
 import type { DavResponse, Propstat } from "#src/http/dav/xml/multistatus.ts";
 import { multistatusResponse } from "#src/http/dav/xml/multistatus.ts";
 import { parseXml, readXmlBody } from "#src/http/dav/xml/parser.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
+import type { CollectionRepository } from "#src/services/collection/repository.ts";
 import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
+import type { GroupRepository } from "#src/services/group/repository.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
+import type { InstanceRepository } from "#src/services/instance/repository.ts";
+import type { PrincipalRepository } from "#src/services/principal/repository.ts";
 import { PrincipalService } from "#src/services/principal/service.ts";
 import { IanaTimezoneService } from "#src/services/timezone/iana.ts";
 import { CalTimezoneRepository } from "#src/services/timezone/index.ts";
-
-const TRAILING_SLASH = /\/$/u;
+import type { UserRepository } from "#src/services/user/repository.ts";
 
 // ---------------------------------------------------------------------------
 // Namespace constants
@@ -402,38 +406,34 @@ const resolveScheduleTransp = (
 /** RFC 6638 §9.2: the value wraps a DAV:href naming a calendar the principal owns */
 const resolveScheduleDefaultCalendar = Effect.fn(
 	"dav.proppatch.defaultCalendar",
-)(function* (
-	ops: PropOp,
-	ownerPrincipalId: PrincipalId,
-): Generator<
-	Effect.Effect<unknown, DavError | DatabaseError, CollectionService>,
-	CollectionId | null | undefined
-> {
+)(function* (ops: PropOp, ownerPrincipalId: PrincipalId, origin: string) {
 	if (!ops.set.has(SCHEDULE_DEFAULT_CAL_URL_PROP)) {
-		return ops.remove.has(SCHEDULE_DEFAULT_CAL_URL_PROP) ? null : undefined;
+		// RFC 6638 §4.3: scheduling messages need somewhere to land
+		return ops.remove.has(SCHEDULE_DEFAULT_CAL_URL_PROP)
+			? yield* forbidden("CALDAV:default-calendar-needed")
+			: undefined;
 	}
+	const invalid = forbidden("CALDAV:valid-schedule-default-calendar-URL");
 	const rawVal = ops.set.get(SCHEDULE_DEFAULT_CAL_URL_PROP);
 	const hrefStr = isXmlNode(rawVal)
 		? String(rawVal[`{${DAV_NS}}href`] ?? "")
 		: "";
-	// The last non-empty path segment is the collection UUID
-	const lastSeg = hrefStr.replace(TRAILING_SLASH, "").split("/").at(-1) ?? "";
-	if (!isUuid(lastSeg)) {
-		return undefined;
+	const url = yield* Effect.try({
+		try: () => new URL(hrefStr, origin),
+		catch: () => undefined,
+	}).pipe(Effect.catch(() => invalid));
+	const target = yield* parseDavPath(url).pipe(Effect.catch(() => invalid));
+	if (target.kind !== "collection") {
+		return yield* invalid;
 	}
-	// Look up the collection to validate it exists and belongs to this principal.
 	const collSvc = yield* CollectionService;
-	const targetOpt = yield* collSvc
-		.findById(CollectionId(lastSeg))
-		.pipe(Effect.option);
-	return Option.match(targetOpt, {
-		onNone: () => undefined,
-		onSome: (target) =>
-			target.collectionType === "calendar" &&
-			target.ownerPrincipalId === ownerPrincipalId
-				? CollectionId(lastSeg)
-				: undefined,
-	});
+	const calendar = yield* collSvc
+		.findById(target.collectionId)
+		.pipe(Effect.catch(() => invalid));
+	return calendar.collectionType === "calendar" &&
+		calendar.ownerPrincipalId === ownerPrincipalId
+		? target.collectionId
+		: yield* invalid;
 });
 
 /**
@@ -524,6 +524,7 @@ const proppatchCollection = Effect.fn("dav.proppatch.collection")(function* (
 	const newScheduleDefaultCalendarId = yield* resolveScheduleDefaultCalendar(
 		ops,
 		path.principalId,
+		origin,
 	);
 
 	yield* syncSubscriptionOverrides(path.collectionId, ops, newDisplayName);
@@ -657,6 +658,11 @@ export const proppatchHandler = (
 	| ExternalCalendarRepository
 	| IanaTimezoneService
 	| CalTimezoneRepository
+	| PrincipalRepository
+	| UserRepository
+	| GroupRepository
+	| CollectionRepository
+	| InstanceRepository
 > =>
 	Effect.gen(function* () {
 		if (

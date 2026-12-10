@@ -29,6 +29,7 @@ import {
 import { queueImip } from "./outbox.ts";
 import { patchScheduleStatuses, type ScheduleStatusPatch } from "./persist.ts";
 import { actingCalAddress, determineRole } from "./principal-role.ts";
+import { reviseSequences } from "./sequence.ts";
 import {
 	SCHED_STATUS_DELIVERED,
 	SCHED_STATUS_FAILED,
@@ -397,3 +398,24 @@ export const processAfterPut = Effect.fn("SchedulingService.processAfterPut")(
 		return Option.some(scheduleTag.tag);
 	},
 );
+
+/** The organizer's update with SEQUENCE raised where RFC 5546 §2.1.4 requires; anyone else's unchanged */
+export const reviseOrganizerChange = Effect.fn(
+	"SchedulingService.reviseOrganizerChange",
+)(function* (
+	deps: SchedulingDeps,
+	opts: {
+		actingPrincipalId: PrincipalId;
+		oldDoc: IrDocument;
+		newDoc: IrDocument;
+	},
+) {
+	const organizer = extractOrganizerCalAddress(opts.newDoc);
+	if (!(isSor(opts.newDoc) && organizer)) {
+		return opts.newDoc;
+	}
+	const role = yield* determineRole(deps, opts.actingPrincipalId, organizer);
+	return role === "organizer"
+		? reviseSequences(opts.oldDoc, opts.newDoc)
+		: opts.newDoc;
+});

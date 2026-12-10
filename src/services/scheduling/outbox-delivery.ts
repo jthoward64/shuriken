@@ -84,6 +84,10 @@ const deliverClaimed = Effect.fn("SchedulingService.deliverClaimed")(function* (
 		method: msg.method,
 		attempts: msg.attempts,
 		result: result.kind,
+		reason:
+			result.kind === "rejected" || result.kind === "transient"
+				? result.reason
+				: undefined,
 		outcome: delivery.outcome.kind,
 	});
 	const patch = Option.all({

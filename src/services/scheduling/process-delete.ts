@@ -17,7 +17,7 @@ import type { SchedulingDeps } from "./deps.ts";
 import {
 	buildItipCancel,
 	buildItipReply,
-	patchPartstat,
+	patchPartstatOf,
 } from "./itip-build.ts";
 import {
 	extractAttendees,
@@ -96,7 +96,10 @@ const declineForAttendee = Effect.fn("SchedulingService.declineForAttendee")(
 		if (!attendeeInfo?.rsvp) {
 			return;
 		}
-		const replyDoc = buildItipReply(patchPartstat(ctx.doc, "DECLINED"), myAddr);
+		const replyDoc = buildItipReply(
+			patchPartstatOf(ctx.doc, myAddr, "DECLINED"),
+			myAddr,
+		);
 		const organizerOpt = yield* deps.repo.findPrincipalByCalAddress(
 			ctx.organizerCalAddress,
 		);

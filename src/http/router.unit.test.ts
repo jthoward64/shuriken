@@ -287,6 +287,8 @@ const stubLayers = Layer.mergeAll(
 	Layer.succeed(SchedulingService, {
 		processAfterPut: die,
 		validateSchedulingChange: die,
+		reviseOrganizerChange: die,
+		authorizeScheduling: die,
 		processAfterDelete: die,
 		processOutboxPost: die,
 		deliverIncoming: die,

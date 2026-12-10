@@ -442,6 +442,8 @@ const makeRouterLayer = (
 		Layer.succeed(SchedulingService, {
 			processAfterPut: (_opts) => Effect.succeed(Option.none()),
 			validateSchedulingChange: (_opts) => Effect.void,
+			reviseOrganizerChange: (opts) => Effect.succeed(opts.newDoc),
+			authorizeScheduling: (_opts) => Effect.void,
 			processAfterDelete: (_opts) => Effect.void,
 			processOutboxPost: (_opts) => Effect.succeed([]),
 			deliverIncoming: (_opts) => Effect.succeed("no-inbox" as const),

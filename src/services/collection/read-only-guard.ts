@@ -3,7 +3,7 @@
 
 import { Effect, Option } from "effect";
 import type { DatabaseError } from "#src/domain/errors.ts";
-import { CollectionId } from "#src/domain/ids.ts";
+import { CollectionId, PrincipalId } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import { CollectionRepository, type CollectionRow } from "./repository.ts";
@@ -108,3 +108,23 @@ export const applyReadOnlyPrivileges = (
 	readOnly
 		? privileges.filter((p) => !HIDDEN_WRITE_PRIVILEGES.has(p))
 		: privileges;
+
+/** Whether a calendar is its owner's schedule-default-calendar, which RFC 6638 §4.3 forbids deleting */
+export const isScheduleDefaultCalendar = (
+	row: CollectionRow,
+): Effect.Effect<boolean, DatabaseError, CollectionRepository> =>
+	Effect.gen(function* () {
+		if (row.collectionType !== "calendar") {
+			return false;
+		}
+		const collRepo = yield* CollectionRepository;
+		const owned = yield* collRepo.listByOwner(
+			PrincipalId(row.ownerPrincipalId),
+		);
+		return owned.some(
+			(c) =>
+				c.collectionType === "inbox" &&
+				c.deletedAt === null &&
+				c.scheduleDefaultCalendarId === row.id,
+		);
+	});

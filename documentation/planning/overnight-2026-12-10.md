@@ -19,10 +19,36 @@ Nothing is committed. Each unit's diff is saved as a patch under
 | 4 | The shared writer is `ObjectWriter` in `src/services/object-writer/` (not `CalObjectWriter`) and covers vCard too | DAV PUT stores vCards through the same steps; leaving them in `put.ts` would keep two write paths | Rename only |
 | 5 | Object removal moves the instance to the trash and keeps its content | The DAV delete dropped the component tree, so restoring a DAV-deleted object from the trash brought back an empty resource (reproduced with a test before the change) | Yes |
 
+| 6 | Added `"pg": "npm:pg@^8.22.0"` to the import map | Needed for the floating-time fix below. Already in the lockfile as `@effect/sql-pg`'s dependency, so nothing new is downloaded or shipped; flagged because you asked to approve dependencies. The no-dependency alternative (rebuilding the wall time from the local `Date`) loses times in a DST gap | Yes |
+| 7 | Inbound REQUEST/CANCEL whose ORGANIZER differs from the recipient's existing copy is refused (LMTP 550) | Lets nobody but the event's organizer rewrite or cancel it; on-server senders always match | Yes, `fromCurrentOrganizer` in `auto-apply.ts` |
+| 8 | When the organizer changes DTSTART, DTEND, DURATION, DUE, RRULE, RDATE, EXDATE or STATUS without raising SEQUENCE, the server raises it on that component (a new override starts above the master) | RFC 5546 §2.1.4 MUST; with implicit scheduling the server is the organizer's agent, and neither our UI nor many clients bump it. The stored object changes, so that PUT returns no ETag | Yes, `reviseOrganizerChange` |
+| 9 | An organizer's REQUEST merges into the attendee's copy instead of replacing it: the attendee keeps their PARTSTAT unless the component was rescheduled (RFC 6638 §3.2.8 list), plus their TRANSP, PERCENT-COMPLETE, COMPLETED and VALARMs (§3.2.2.1). A REQUEST without the master updates only the occurrences it carries; with the master, overrides it no longer sends are dropped. A CANCEL naming occurrences cancels just those, as cancelled overrides | RFC 6638 §4.1 says "update" the copy; the rest follows the attendee-owned list in §3.2.2.1. A cancelled override (not an EXDATE) keeps a cancelled instance visible, like a whole-event CANCEL does | Yes, `attendee-merge.ts` |
+
+## Bugs found and fixed (with how they were proven)
+
+- **Floating times and DATEs drift on every write in a non-UTC process.** node-postgres turns `timestamp` and `date` into local-zone `Date`s; `timestampStr` read them as UTC. On this machine (EDT) a floating 09:00 became 13:00, then 17:00 on the next PUT. Production containers run in UTC, which hid it, as do the Docker-based external suites. `PgClientLive` now has node-postgres hand both types over as text (`pgTypeParsers` in `src/db/client.ts`). Reproduced against the harness Postgres, fixed, re-run including a DST-gap wall time.
+- **Real-time wake-ups never fired against Postgres.** `@effect/sql-pg`'s `listen` drops a notification whose payload is empty, and both the WebDAV-Push and iMIP outbox triggers sent `''`. Push and iMIP only ever went out on their one-minute sweeps. Migration `20261210060000_notify_payload` sends `'wake'`. PGlite delivers empty payloads, so the tests never saw it; `src/db/notify-payload.integration.test.ts` asserts on the payload and fails without the migration.
+- **SMTP without a username could not send.** The mailer always passed `auth`, and nodemailer fails an AUTH with empty credentials (`EAUTH`), which the outbox classified as transient and retried for hours. `auth` is now omitted when no username is set. The attempt log now carries the failure reason.
+- **The PGlite test dump went stale silently.** `src/testing/test-db-cache.tar.gz` was only rebuilt when missing, so a new migration was not applied in tests until someone deleted it. The helper now compares the dump's applied migrations with the folder and rebuilds when they differ.
+
+- **iTIP messages reused the stored DTSTAMP, and a reschedule kept SEQUENCE.** An update was indistinguishable from the original by the RFC 5546 §2.1.5 ordering, so recipients could drop it as a duplicate. Every outgoing REQUEST/CANCEL/REPLY now carries its creation time as DTSTAMP (RFC 5545 §3.8.7.2), and see decision 8.
+- **Organizer updates overwrote the attendee's copy wholesale** (on-server and iMIP alike): the attendee's ACCEPTED went back to NEEDS-ACTION, their VALARMs vanished, a REQUEST for one occurrence replaced the whole series with that occurrence, and a CANCEL for one occurrence cancelled the series. See decision 9.
+- **A new invitation reset every attendee's PARTSTAT** on the recipient's copy, not only the recipient's own.
+
+## iMIP harness
+
+`external-test-suite/imip/` (`run.sh up|test|down|restart|all`): a throwaway Postgres, GreenMail for SMTP and IMAP, and the server from the working tree with mail and LMTP on, on ports that do not clash with a dev server. `driver.py` (stdlib only) runs 62 checks over the organizer flow (on-server bob, off-server carol over SMTP and IMAP), the attendee flow (dave's Google-style and Outlook-style mail into LMTP), the web UI, recurring series with per-occurrence REQUEST and CANCEL, a forged organizer, and non-ASCII text. All pass. It is not wired into `external-test-suite/run.sh`, which is Docker-only, and has no baseline file; it asserts directly.
+
+- **Restoring a DAV-deleted collection brought it back empty.** DAV DELETE soft-deleted each member with its content dropped, and restore revives only the collection row. DAV and UI collection deletes now share `removeCollection` (`src/services/collection/remove.ts`), which soft-deletes the collection alone so restore brings its members back, as the UI path already did. That also gave DAV the UI's retention-0 hard delete (it used to soft-delete forever with no purge in that mode) and gave the UI the DAV path's subscription-claim release (a subscription deleted from the UI kept being polled).
+- **The default calendar could be deleted** (RFC 6638 §4.3 MUST NOT); the invitations that followed went only to the Inbox. Both delete paths now refuse it with `CALDAV:default-calendar-needed`.
+- **`schedule-default-calendar-URL` PROPPATCH**: a slug href (what PROPFIND hands clients) was silently ignored, an invalid one reported success, and removing the property was allowed. The href is now resolved like any request path; an invalid target fails with `CALDAV:valid-schedule-default-calendar-URL` and removal with `CALDAV:default-calendar-needed`.
+
 ## Findings not yet fixed
 
-- **Restoring a DAV-deleted collection brings it back empty.** `deleteCollection` soft-deletes each member with `softDeleteInstanceTree` (content dropped), and `CollectionRepository.restore` only clears the collection's own `deleted_at`.
-- **COPY/MOVE overwrite** still use `softDeleteInstanceTree` for the overwritten destination, so it lands in the trash without content.
+- **COPY/MOVE overwrite** still use `softDeleteInstanceTree` for the overwritten destination, so it lands in the trash without content. Restoring it would also collide with the resource that replaced it at the same slug, so I left it rather than guess what you want there.
+- `isLocalAddress` in `imip/build-message.ts` is used only by its own unit test (it was already unused before tonight).
+- The committed `caldav-server-tester/baseline.txt` is empty, so that suite always reports a regression. Its output is identical between the baseline tree and tonight's tree (43 lines); `./run.sh caldav-server-tester --update-baseline` would accept it.
+- The project CLAUDE.md says the push listener only ever ran against PGlite; it has now run against real Postgres (see the NOTIFY fix). I did not edit CLAUDE.md.
 
 ## C0 steps 5 to 7
 

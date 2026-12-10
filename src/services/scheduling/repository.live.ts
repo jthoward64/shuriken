@@ -108,10 +108,14 @@ const findSender = Effect.fn("SchedulingRepository.findSender")(
 	),
 );
 
-const findInbox = Effect.fn("SchedulingRepository.findInbox")(
-	function* (principalId: PrincipalId) {
+// A principal's scheduling Inbox or Outbox
+const findSchedulingBox = Effect.fn("SchedulingRepository.findSchedulingBox")(
+	function* (principalId: PrincipalId, box: "inbox" | "outbox") {
 		yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
-		yield* Effect.logTrace("repo.scheduling.findInbox", { principalId });
+		yield* Effect.logTrace("repo.scheduling.findSchedulingBox", {
+			principalId,
+			box,
+		});
 		return yield* runDbQuery((db) =>
 			db
 				.select()
@@ -119,7 +123,7 @@ const findInbox = Effect.fn("SchedulingRepository.findInbox")(
 				.where(
 					and(
 						eq(davCollection.ownerPrincipalId, principalId),
-						eq(davCollection.collectionType, "inbox"),
+						eq(davCollection.collectionType, box),
 						isNull(davCollection.deletedAt),
 					),
 				)
@@ -131,7 +135,7 @@ const findInbox = Effect.fn("SchedulingRepository.findInbox")(
 		);
 	},
 	Effect.tapError((e: DatabaseError) =>
-		Effect.logWarning("repo.scheduling.findInbox failed", e.cause),
+		Effect.logWarning("repo.scheduling.findSchedulingBox failed", e.cause),
 	),
 );
 
@@ -590,8 +594,9 @@ export const SchedulingRepositoryLive = Layer.effect(
 			) => run(findPrincipalByCalAddress(...args)),
 			findSender: (...args: Parameters<typeof findSender>) =>
 				run(findSender(...args)),
-			findInbox: (...args: Parameters<typeof findInbox>) =>
-				run(findInbox(...args)),
+			findInbox: (principalId) => run(findSchedulingBox(principalId, "inbox")),
+			findOutbox: (principalId) =>
+				run(findSchedulingBox(principalId, "outbox")),
 			findDefaultCalendar: (...args: Parameters<typeof findDefaultCalendar>) =>
 				run(findDefaultCalendar(...args)),
 			findSorByUid: (...args: Parameters<typeof findSorByUid>) =>

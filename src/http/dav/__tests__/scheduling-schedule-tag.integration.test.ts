@@ -76,12 +76,12 @@ const firstIcsHref = (body: string): string | undefined => {
 	return href.startsWith("http") ? new URL(href).pathname : href;
 };
 
-/** Flip bob's ATTENDEE PARTSTAT to ACCEPTED, leaving everything else intact. */
-const acceptAsBob = (body: string): string =>
+/** Flip one ATTENDEE's PARTSTAT to ACCEPTED, leaving everything else intact. */
+const acceptAs = (address: string, body: string): string =>
 	body
 		.split(LINE_BREAK)
 		.map((line) =>
-			line.includes("bob@example.com") && line.includes("PARTSTAT=")
+			line.includes(address) && line.includes("PARTSTAT=")
 				? line.replace(PARTSTAT_PARAM, "PARTSTAT=ACCEPTED")
 				: line,
 		)
@@ -123,7 +123,7 @@ describe("Schedule-Tag stability on attendee PARTSTAT update (RFC 6638 §3.2.10)
 					const tagBefore = getStep?.headers["schedule-tag"] ?? "";
 					return put(
 						href,
-						acceptAsBob(getStep?.body ?? ""),
+						acceptAs("bob@example.com", getStep?.body ?? ""),
 						"text/calendar; charset=utf-8",
 						{
 							as: "bob",
@@ -181,7 +181,7 @@ describe("Schedule-Tag stability on attendee PARTSTAT update (RFC 6638 §3.2.10)
 					const getStep = prev[2];
 					return put(
 						getStep?.step.path ?? `${BOB_CAL}missing.ics`,
-						acceptAsBob(getStep?.body ?? ""),
+						acceptAs("bob@example.com", getStep?.body ?? ""),
 						"text/calendar; charset=utf-8",
 						{
 							as: "bob",
@@ -236,8 +236,8 @@ describe("Schedule-Tag stability on attendee PARTSTAT update (RFC 6638 §3.2.10)
 	// substantive change must.
 	// -------------------------------------------------------------------------
 
-	// Re-invite carrying a PARTSTAT-only change (bob now ACCEPTED).
-	const reinvitePartstatOnly = acceptAsBob(invite);
+	// Re-invite carrying a PARTSTAT-only change: the organizer, also an attendee, now ACCEPTED. Bob's own PARTSTAT is his, not the organizer's to set (RFC 6638 §3.2.1)
+	const reinvitePartstatOnly = acceptAs("alice@example.com", invite);
 	// Re-invite carrying a consequential change (different SUMMARY).
 	const reinviteConsequential = invite.replace(
 		"SUMMARY:schedule-tag stability probe",
@@ -289,11 +289,11 @@ describe("Schedule-Tag stability on attendee PARTSTAT update (RFC 6638 §3.2.10)
 		const tagAfter = results[4]?.headers["schedule-tag"];
 		const copyAfter = (results[4]?.body ?? "").replace(/\r?\n[ \t]/gu, "");
 
-		// The update must have landed (bob's copy now reflects ACCEPTED)...
-		const bobLine = copyAfter
+		// The update must have landed (bob's copy now shows the organizer ACCEPTED)...
+		const aliceLine = copyAfter
 			.split(LINE_BREAK)
-			.find((l) => l.includes("bob@example.com"));
-		expect(bobLine).toContain("PARTSTAT=ACCEPTED");
+			.find((l) => l.startsWith("ATTENDEE") && l.includes("alice@example.com"));
+		expect(aliceLine).toContain("PARTSTAT=ACCEPTED");
 		// ...but a PARTSTAT-only update must NOT change the Schedule-Tag.
 		expect(tagBefore, "GET returned a Schedule-Tag").toBeTruthy();
 		expect(

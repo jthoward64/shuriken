@@ -4,6 +4,7 @@
 import { PgClient } from "@effect/sql-pg";
 import { makeWithDefaults } from "drizzle-orm/effect-postgres";
 import { Context, Effect, Layer } from "effect";
+import pg, { type CustomTypesConfig } from "pg";
 import { AppConfigService } from "#src/config.ts";
 import { relations } from "./drizzle/relations.ts";
 
@@ -29,12 +30,28 @@ import { relations } from "./drizzle/relations.ts";
 // itself for `listen`, which Drizzle does not surface. `acquireForStream`
 // defaults to giving LISTEN its own connection, so it never occupies a pool
 // slot that queries need.
+// node-postgres builds a local-zone Date from DATE and TIMESTAMP values, which moves the stored wall time by the process's UTC offset; as text, the schema codecs read it unchanged
+const TEXT_TYPE_OIDS: ReadonlySet<number> = new Set([
+	pg.types.builtins.DATE,
+	pg.types.builtins.TIMESTAMP,
+]);
+
+export const pgTypeParsers: CustomTypesConfig = {
+	getTypeParser: ((oid: number, format?: "text" | "binary") =>
+		TEXT_TYPE_OIDS.has(oid)
+			? (value: string) => value
+			: pg.types.getTypeParser(
+					oid,
+					format,
+				)) as CustomTypesConfig["getTypeParser"],
+};
+
 export const PgClientLive = Layer.unwrap(
 	Effect.gen(function* () {
 		const {
 			database: { url },
 		} = yield* AppConfigService;
-		return PgClient.layer({ url });
+		return PgClient.layer({ url, types: pgTypeParsers });
 	}),
 );
 

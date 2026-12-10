@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect } from "effect";
-import { AppConfigService } from "#src/config.ts";
+import type { AppConfigService } from "#src/config.ts";
 import {
 	type DatabaseError,
 	type DavError,
 	InternalError,
-	needPrivileges,
 } from "#src/domain/errors.ts";
 import { type CollectionId, PrincipalId } from "#src/domain/ids.ts";
 import {
@@ -21,8 +20,9 @@ import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
-import { isAutoManagedCollection } from "#src/services/collection/read-only-guard.ts";
+import { removeCollection } from "#src/services/collection/remove.ts";
 import type { CollectionRepository } from "#src/services/collection/repository.ts";
+import type { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import { PrincipalService } from "#src/services/principal/index.ts";
 
 // ---------------------------------------------------------------------------
@@ -44,6 +44,7 @@ export const collectionsDeleteHandler = (
 	| AppConfigService
 	| CollectionRepository
 	| CollectionService
+	| ExternalCalendarRepository
 	| PrincipalService
 > =>
 	Effect.gen(function* () {
@@ -51,20 +52,9 @@ export const collectionsDeleteHandler = (
 		const acl = yield* AclService;
 		const collectionService = yield* CollectionService;
 		const principalService = yield* PrincipalService;
-		const config = yield* AppConfigService;
 
 		const collection = yield* collectionService.findById(collectionId);
 		const ownerPrincipalId = PrincipalId(collection.ownerPrincipalId);
-
-		// Auto-managed collections (e.g. birthdays) aren't user-deletable: the
-		// server owns their lifecycle, and deleting one leaves no self-service
-		// way to get it back — mirrors the DAV DELETE guard in
-		// src/http/dav/methods/delete.ts.
-		if (yield* isAutoManagedCollection(collectionId)) {
-			return yield* Effect.fail(
-				needPrivileges("collection is server-managed and cannot be deleted"),
-			);
-		}
 
 		const [collPrivs, usersPrivs, groupsPrivs] = yield* Effect.all([
 			acl.currentUserPrivileges(
@@ -103,12 +93,7 @@ export const collectionsDeleteHandler = (
 			catch: (e) => new InternalError({ cause: e }),
 		});
 
-		// Resolve owner before deleting so we can redirect after
-		if (config.trash.retentionDays === 0) {
-			yield* collectionService.hardDelete(collectionId);
-		} else {
-			yield* collectionService.delete(collectionId);
-		}
+		yield* removeCollection(collection);
 
 		// The calendar sidebar's Edit popover passes returnTo=/ui/calendar so it
 		// lands back on the calendar view instead of the owner's page.

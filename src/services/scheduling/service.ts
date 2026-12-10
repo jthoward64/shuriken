@@ -50,8 +50,34 @@ export interface SchedulingServiceShape {
 	 */
 	readonly validateSchedulingChange: (opts: {
 		actingPrincipalId: PrincipalId;
+		collectionId: CollectionId;
 		oldDoc: IrDocument;
 		newDoc: IrDocument;
+	}) => Effect.Effect<void, DavError | DatabaseError>;
+
+	/**
+	 * The document an update stores: for the organizer, `newDoc` with SEQUENCE
+	 * raised wherever a change requires it and the writer did not (RFC 5546
+	 * §2.1.4); otherwise `newDoc` unchanged.
+	 */
+	readonly reviseOrganizerChange: (opts: {
+		actingPrincipalId: PrincipalId;
+		collectionId: CollectionId;
+		oldDoc: IrDocument;
+		newDoc: IrDocument;
+	}) => Effect.Effect<IrDocument, DavError | DatabaseError>;
+
+	/**
+	 * Fails with DAV:need-privileges when someone other than the collection's
+	 * owner writes or deletes a scheduling object there without the owner's
+	 * schedule-send privilege (RFC 6638 §11.2.2). Scheduling always acts as the
+	 * collection's owner.
+	 */
+	readonly authorizeScheduling: (opts: {
+		actingPrincipalId: PrincipalId;
+		collectionId: CollectionId;
+		doc: IrDocument;
+		previous: Option.Option<IrDocument>;
 	}) => Effect.Effect<void, DavError | DatabaseError>;
 
 	/**
