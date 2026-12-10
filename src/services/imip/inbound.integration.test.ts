@@ -111,7 +111,10 @@ const provisionAlice = Effect.fn("test.provisionAlice")(function* () {
 // One inbound delivery and its outcome
 const deliver = Effect.fn("test.deliver")(function* (body: string, to: string) {
 	const inbound = yield* ImipInboundService;
-	return yield* inbound.process({ recipientEmail: to, rawMessage: body });
+	return yield* inbound.process({
+		recipientEmail: to,
+		rawMessage: new TextEncoder().encode(body),
+	});
 });
 
 // The one object stored in a calendar, as its VCALENDAR tree
@@ -201,6 +204,49 @@ describe("ImipInboundService (integration)", () => {
 				.find((c) => c.name === "VEVENT")
 				?.properties.find((p) => p.name === "SUMMARY")?.value;
 			expect(summary).toMatchObject({ value: "Lunch" });
+		} finally {
+			await runtime.dispose();
+		}
+	});
+
+	it("decodes a body in the charset it declares, not as UTF-8", async () => {
+		const runtime = ManagedRuntime.make(makeScriptRunnerLayer());
+		try {
+			const { aliceCal } = await runtime.runPromise(provisionAlice());
+			const latin1 = REQUEST_BODY("latin1@example.com", "Caf\u00e9")
+				.replace("charset=utf-8", "charset=iso-8859-1")
+				.split("")
+				.map((c) => c.charCodeAt(0));
+			const outcome = await runtime.runPromise(
+				Effect.flatMap(ImipInboundService, (inbound) =>
+					inbound.process({
+						recipientEmail: "alice@example.com",
+						rawMessage: Uint8Array.from(latin1),
+					}),
+				),
+			);
+			expect(outcome._tag).toBe("Applied");
+			const stored = await runtime.runPromise(onlyObject(aliceCal));
+			const summary = stored.components
+				.find((c) => c.name === "VEVENT")
+				?.properties.find((p) => p.name === "SUMMARY")?.value;
+			expect(summary).toMatchObject({ value: "Caf\u00e9" });
+		} finally {
+			await runtime.dispose();
+		}
+	});
+
+	it("refuses unparseable calendar data for good", async () => {
+		const runtime = ManagedRuntime.make(makeScriptRunnerLayer());
+		try {
+			await runtime.runPromise(provisionAlice());
+			const outcome = await runtime.runPromise(
+				deliver(
+					"Content-Type: text/calendar; method=REQUEST\r\n\r\nBEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:garbage\r\n",
+					"alice@example.com",
+				),
+			);
+			expect(outcome._tag).toBe("MalformedIcs");
 		} finally {
 			await runtime.dispose();
 		}

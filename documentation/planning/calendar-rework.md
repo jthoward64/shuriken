@@ -329,7 +329,7 @@ Status: done (migration `20261020192737_schedule_reply_state`, uncommitted).
 
 ## C0. One scheduling path
 
-Status: steps 1 to 4 done (step 4 uncommitted: migration `20261022120000_imip_outbox_notify`). Step 5 next.
+Status: done (uncommitted; see `overnight-2026-12-10.md` for steps 5 to 7 and the decisions taken in them).
 
 Also done in step 3:
 - `build-message.ts` renders a whole iTIP document (a series and its overrides, plus VTIMEZONEs), anchoring floating times in every component, instead of one VEVENT.
@@ -340,7 +340,7 @@ Also done in step 4:
 - A missing sender is recorded as rejected with its own reason, not as mail disabled.
 - The worker patch writes through `updateExistingSor`, so the ETag follows the content and the Schedule-Tag stays.
 
-Open, found in step 4: a DAV PUT returns the ETag of the body as sent, then `persistScheduleStatus` adds `SCHEDULE-STATUS` without changing the stored ETag. The stored object and its ETag disagree, and RFC 4791 §5.3.4 says a server that modifies the stored data MUST NOT return an ETag in the PUT response. Changing the PUT response affects clients that rely on its ETag, so it needs a decision.
+Resolved after step 4: the stored ETag now follows the stored content, and a PUT whose stored object differs from what was sent returns no ETag (RFC 4791 §5.3.4). See decision 2 in `overnight-2026-12-10.md`.
 
 ### Today
 

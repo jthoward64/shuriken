@@ -4,6 +4,7 @@
 """A DAV client's view of shuriken behind OpenCloud's proxy (run.sh up first)."""
 
 import base64
+import concurrent.futures
 import json
 import os
 import re
@@ -172,6 +173,24 @@ def spoofing(principal):
     check(status == 401, "X-Remote-User sent straight to shuriken is not trusted", f"HTTP {status}")
 
 
+def first_contact_burst():
+    """A new user's client often opens with several requests at once"""
+    user = (f"burst{uuid.uuid4().hex[:6]}", "Burst-Request1!")
+    body = json.dumps(
+        {
+            "onPremisesSamAccountName": user[0],
+            "displayName": "Burst",
+            "mail": f"{user[0]}@example.org",
+            "passwordProfile": {"password": user[1]},
+            "accountEnabled": True,
+        }
+    ).encode()
+    http("POST", "/graph/v1.0/users", ADMIN, body, {"Content-Type": "application/json"})
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        statuses = list(pool.map(lambda _: http("PROPFIND", "/caldav/", user, None, {"Depth": "0"})[0], range(8)))
+    check(statuses == [207] * 8, "a new user's simultaneous first requests all succeed", str(statuses))
+
+
 def main():
     create_marie()
     found = discovery(ADMIN)
@@ -184,6 +203,7 @@ def main():
         if discovery(MARIE) is not None:
             isolation(cal)
     spoofing(principal)
+    first_contact_burst()
     failed = [r for r in results if not r[0]]
     print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)

@@ -35,7 +35,7 @@ export interface ConnectionOptions {
 	/** Deliver one recipient's copy; a rejection becomes a 451 for that RCPT */
 	readonly deliver: (
 		recipient: string,
-		body: string,
+		body: Uint8Array,
 	) => Promise<ImipInboundOutcome>;
 	/** Run a logging (or other context-bound) Effect on the layer's context */
 	readonly runPromise: <A, E>(effect: Effect.Effect<A, E>) => Promise<A>;
@@ -87,7 +87,23 @@ export const closeQuietly = (closeable: { close: () => void }): void => {
 	Effect.runSync(Effect.try(() => closeable.close()).pipe(Effect.ignore));
 };
 
-/** Read the socket until it closes or the handler stops, feeding decoded text on */
+// Characters per String.fromCharCode call, under engine argument limits
+const BYTES_PER_CALL = 8192;
+
+/** One character per byte, so a message body survives whatever charset it declares; the protocol's own lines are ASCII */
+const byteString = (chunk: Uint8Array): string => {
+	let out = "";
+	for (let i = 0; i < chunk.length; i += BYTES_PER_CALL) {
+		out += String.fromCharCode(...chunk.subarray(i, i + BYTES_PER_CALL));
+	}
+	return out;
+};
+
+/** The bytes a byteString holds */
+export const bytesOf = (text: string): Uint8Array =>
+	Uint8Array.from(text, (c) => c.charCodeAt(0));
+
+/** Read the socket until it closes or the handler stops, feeding its bytes on as a byteString */
 const readSocket = Effect.fn("imip.lmtp.readSocket")(function* (
 	conn: Deno.Conn,
 	onText: (text: string) => void,
@@ -95,9 +111,8 @@ const readSocket = Effect.fn("imip.lmtp.readSocket")(function* (
 ) {
 	yield* Effect.tryPromise({
 		try: async () => {
-			const decoder = new TextDecoder();
 			for await (const chunk of conn.readable) {
-				onText(decoder.decode(chunk, { stream: true }));
+				onText(byteString(chunk));
 				if (isClosed()) {
 					break;
 				}
@@ -169,7 +184,7 @@ export const serveConnection = (
 	}): void => {
 		data.pendingDeliveries += 1;
 		const tasks = delivery.recipients.map((recipient) =>
-			options.deliver(recipient, delivery.body),
+			options.deliver(recipient, bytesOf(delivery.body)),
 		);
 		void Promise.allSettled(tasks).then((results) =>
 			finishDelivery(delivery.recipients, results),

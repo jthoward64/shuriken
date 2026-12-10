@@ -9,6 +9,7 @@ import {
 	Redacted,
 	Ref,
 	Result,
+	Semaphore,
 } from "effect";
 import { Temporal } from "temporal-polyfill";
 import { authenticateBasic, parseBasicAuth } from "#src/auth/layers/basic.ts";
@@ -53,9 +54,9 @@ import type { UserRepository } from "#src/services/user/repository.ts";
 //   2. Session cookie    — a valid web-UI session (issued after OIDC login)
 //                          resolves to its user. DAV clients never send the
 //                          cookie, so this is a no-op for them.
-//   3. REMOTE_USER_HEADER — the user a trusted proxy names (see
+//   3. REMOTE_USER_HEADER - the user a trusted proxy names (see
 //                          auth/layers/remote-user.ts); off unless configured.
-//   4. BASIC_AUTH        — basic auth: Authorization header verified against a
+//   4. BASIC_AUTH        - basic auth: Authorization header verified against a
 //                          local password or an app-password credential.
 //
 // The first method that returns Authenticated wins. If none authenticate, the
@@ -80,6 +81,8 @@ interface RemoteUserConfig {
 	readonly trustedProxies: string;
 	readonly autoProvision: boolean;
 	readonly emailDomain: string;
+	// Serializes provisioning within this process
+	readonly lock: Semaphore.Semaphore;
 	readonly context: Context.Context<UserRepository | ProvisioningService>;
 }
 
@@ -252,6 +255,7 @@ export const CompositeAuthLayer = Layer.effect(
 		const context = yield* Effect.context<
 			UserRepository | ProvisioningService
 		>();
+		const lock = yield* Semaphore.make(1);
 		const remoteUser = Option.map(
 			Option.filter(remoteUserHeader, () => trustedProxies.trim() !== "*"),
 			(header): RemoteUserConfig => ({
@@ -259,6 +263,7 @@ export const CompositeAuthLayer = Layer.effect(
 				trustedProxies,
 				autoProvision: remoteUserAutoProvision,
 				emailDomain: remoteUserEmailDomain,
+				lock,
 				context,
 			}),
 		);

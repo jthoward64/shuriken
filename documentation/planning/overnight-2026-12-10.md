@@ -5,9 +5,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Overnight 2026-12-10: review log
 
-Nothing is committed. Each unit's diff is saved as a patch under
-`~/Projects/Scratch/shuriken/overnight-2026-12-10/`, starting from
-`00-baseline-step4.patch` (the uncommitted step 4 that was already in the tree).
+## Summary
+
+- C0 is done (steps 5 to 7): one write path, `ObjectWriter`, for DAV and the web UI, and the old fire-and-forget iMIP dispatch is gone.
+- iMIP and invitations were driven end to end over real SMTP, IMAP and LMTP. That found and fixed a series of bugs listed below, the worst being floating times drifting on every write in a non-UTC process, wake-ups that never fired against Postgres, and organizer updates that wiped attendees' answers.
+- OpenCloud's new calendar apps turned out not to use CalDAV at all. shuriken can take Radicale's place for external clients, which is prototyped against real OpenCloud and needs your call on decision 12.
+- Verification: `deno task verify` is clean. `deno task test` passes 491 files / 1882 steps. litmus and python-caldav match their baselines. caldav-server-tester output is identical to the pre-session tree. The iMIP harness passes 73/73, the OpenCloud harness 27/27.
+
+Nothing is committed, and the git index is untouched. Each unit's diff is saved as a patch under `~/Projects/Scratch/shuriken/overnight-2026-12-10/`, each relative to the one before:
+- `00-baseline-step4.patch`: the uncommitted C0 step 4 that was already in the tree
+- `01-c0-steps5-6.patch`: `ObjectWriter`, UI onto it, inbound iMIP through scheduling, dispatch removed
+- `02-imip-and-fixes.patch`: everything found with the iMIP harness, the default-calendar and trash fixes, and the harness
+- `03-shared-calendars-and-opencloud.patch`: decision 10, `X-Script-Name`, remote-user auth, the OpenCloud harness
+- `04-break-testing-fixes.patch`: the provisioning race and the LMTP charset and `451` fixes
+
+`tree-*` files next to them hold the git tree ids, so `git diff $(cat tree-00-baseline) $(cat tree-04-break-testing)` shows the whole night.
 
 ## Decisions for review
 
@@ -28,11 +40,34 @@ Nothing is committed. Each unit's diff is saved as a patch under
 
 Also: the Schedule-Tag rule-2 test used to have the organizer set bob's PARTSTAT to ACCEPTED; under decision 9 an attendee's PARTSTAT is theirs (RFC 6638 §3.2.1 says the server SHOULD reject an organizer setting it), so the test now has the organizer change its own PARTSTAT. Rejecting such a PUT outright (the SHOULD) is not implemented.
 
+| 11 | Honour `X-Script-Name` from trusted proxies: hrefs, the well-known redirect and Destination/href parsing use the proxy's mount (e.g. `/caldav`) instead of `/dav`. Every href is now built from a per-request `ctx.davRoot` | OpenCloud forwards `/caldav/...` unchanged and names the mount in `X-Script-Name` (the WSGI convention Radicale follows); it serves its own file WebDAV under `/dav/`, so shuriken cannot use that prefix behind it. Rewriting response bodies instead was rejected: it would also alter user data that mentions the URL. Output without the header is byte-identical | Yes, `src/http/script-name.ts` |
+| 12 | **Re-added trusted-header auth** (`REMOTE_USER_HEADER`, `REMOTE_USER_AUTO_PROVISION`, `REMOTE_USER_EMAIL_DOMAIN`), off by default | The project CLAUDE.md records that `X-Remote-User` proxy auth was removed in favour of OIDC, so this reverses a past decision and needs your call. It is the only way to sit where Radicale sits: OpenCloud's proxy authenticates the user and passes only `X-Remote-User` (the user's UUID). Guard rails: honoured only from `TRUSTED_PROXIES`, and refused outright (with a startup warning) while that is the default `*`, since anyone could then name any user | Yes, delete `remote-user.ts` and the composite step |
+
+## OpenCloud
+
+**What the research found** (source-checked; repos cloned under `~/Projects/Repos/opencloud-eu/`):
+- OpenCloud's new calendar and contacts web apps (`web/packages/web-app-appointments`, `web-app-contacts`, first commit 2026-12-03) do **not** use CalDAV/CardDAV or Radicale. They call OpenCloud's own REST `/groupware/` service, which speaks JMAP to Stalwart (`opencloud` branch `groupware`, `services/groupware`). Backing those apps would mean a JMAP Calendars/Contacts server, or a new non-JMAP supplier in their groupware service; that is a different project from shuriken.
+- Radicale serves only external DAV clients (Thunderbird, DAVx5, Apple). OpenCloud's proxy routes `/caldav/`, `/carddav/` and both `.well-known` paths to it with `X-Remote-User` = the OpenCloud user's UUID and `X-Script-Name` = the prefix (`opencloud-compose/config/opencloud/proxy.yaml`). Radicale auto-creates `def-calendar` and `def-addressbook` per user. The web UI only probes `/.well-known/caldav` and shows the URL on the account page.
+
+**Prototype: shuriken in Radicale's place.** Needed decisions 11 and 12, plus the IPv4-mapped fix below. `external-test-suite/opencloud/` (`run.sh up|test|down|all`) runs real OpenCloud 9.3.0 (the version opencloud-compose pins) in podman with the opencloud-compose proxy routes pointed at shuriken. `driver.py`, as an external client through OpenCloud, checks 27 things, all passing: discovery redirects into `/caldav` and `/carddav`, principal and home sets under the mount, a first-time user provisioned with a calendar and address book, PUT/GET/conditional PUT/DELETE, calendar-query and sync-collection hrefs, MKCALENDAR, MOVE with a `/caldav` Destination, vCards through `/carddav`, a second OpenCloud user unable to read the first's calendar, a spoofed `X-Remote-User` sent straight to shuriken refused, and eight simultaneous first requests from a new user all succeeding.
+
+To deploy it: in OpenCloud's `proxy.yaml`, point the four Radicale routes' `backend` at shuriken; on shuriken set `TRUSTED_PROXIES` to OpenCloud's address, `REMOTE_USER_HEADER=X-Remote-User`, `REMOTE_USER_AUTO_PROVISION=true`.
+
+**Limits of the prototype**
+- The proxy sends only the user's UUID, so a provisioned user's email is `<uuid>@remote-user.invalid`: their scheduling address and iMIP identity are not a real mailbox. Linking to OpenCloud's directory (Graph API or LDAP) by UUID would fix it.
+- Provisioning is serialized within one process; two replicas could still race on a user's first contact.
+- The OpenCloud account page tells users to log in with their username while shuriken sees the UUID; harmless, since the proxy authenticates, but the shuriken principal's slug is derived from the UUID.
+- Collections are named `primary`, not Radicale's `def-calendar`/`def-addressbook`. Clients discover them through the home sets; a migration of existing Radicale data would have to map the names.
+
 ## Bugs found and fixed (with how they were proven)
 
 - **Floating times and DATEs drift on every write in a non-UTC process.** node-postgres turns `timestamp` and `date` into local-zone `Date`s; `timestampStr` read them as UTC. On this machine (EDT) a floating 09:00 became 13:00, then 17:00 on the next PUT. Production containers run in UTC, which hid it, as do the Docker-based external suites. `PgClientLive` now has node-postgres hand both types over as text (`pgTypeParsers` in `src/db/client.ts`). Reproduced against the harness Postgres, fixed, re-run including a DST-gap wall time.
 - **Real-time wake-ups never fired against Postgres.** `@effect/sql-pg`'s `listen` drops a notification whose payload is empty, and both the WebDAV-Push and iMIP outbox triggers sent `''`. Push and iMIP only ever went out on their one-minute sweeps. Migration `20261210060000_notify_payload` sends `'wake'`. PGlite delivers empty payloads, so the tests never saw it; `src/db/notify-payload.integration.test.ts` asserts on the payload and fails without the migration.
 - **SMTP without a username could not send.** The mailer always passed `auth`, and nodemailer fails an AUTH with empty credentials (`EAUTH`), which the outbox classified as transient and retried for hours. `auth` is now omitted when no username is set. The attempt log now carries the failure reason.
+- **`TRUSTED_PROXIES` never matched an IPv4 proxy on the default listener.** Deno's dual-stack `::` listener reports IPv4 clients as `::ffff:a.b.c.d`, which no IPv4 entry (exact or CIDR) matched, so `X-Forwarded-*` from a listed IPv4 proxy was silently ignored. Found when OpenCloud's requests arrived from `::ffff:192.0.0.5`; the matcher now unmaps them.
+- **A new remote user's simultaneous first requests failed** (7 of 8 got 401 as they raced to provision). Found with the OpenCloud harness; provisioning is now serialized.
+- **Inbound mail in any charset but UTF-8 was mangled.** The LMTP listener decoded the socket as UTF-8 before MIME parsing, and the calendar attachment was then read as UTF-8 regardless of its `charset`, so a Latin-1 `Café` arrived as `Caf�`. Bodies now travel as bytes and the calendar part is decoded in its declared charset. Found by sending 8-bit Latin-1 mail into LMTP.
+- **Unparseable calendar data got LMTP `451`** (temporary), so the sending MTA would retry it for days. It is now `550`.
 - **The PGlite test dump went stale silently.** `src/testing/test-db-cache.tar.gz` was only rebuilt when missing, so a new migration was not applied in tests until someone deleted it. The helper now compares the dump's applied migrations with the folder and rebuilds when they differ.
 
 - **iTIP messages reused the stored DTSTAMP, and a reschedule kept SEQUENCE.** An update was indistinguishable from the original by the RFC 5546 §2.1.5 ordering, so recipients could drop it as a duplicate. Every outgoing REQUEST/CANCEL/REPLY now carries its creation time as DTSTAMP (RFC 5545 §3.8.7.2), and see decision 8.

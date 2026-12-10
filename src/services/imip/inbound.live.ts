@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** biome-ignore-all lint/style/useNamingConvention: tagged-union discriminants use _tag */
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Result, Schema } from "effect";
 import { simpleParser } from "mailparser";
 import { AppConfigService } from "#src/config.ts";
 import { decodeICalendar } from "#src/data/icalendar/codec.ts";
@@ -36,22 +36,55 @@ const VCALENDAR_MARKER = /BEGIN:VCALENDAR/iu;
 // organizer.
 // ---------------------------------------------------------------------------
 
-/** The text/calendar body of an inbound message, if it carries one */
-const findVCalendarPart = (
-	parsed: Awaited<ReturnType<typeof simpleParser>>,
-): Option.Option<string> => {
-	if (parsed.text && VCALENDAR_MARKER.test(parsed.text)) {
-		// `simpleParser` puts a text/calendar body into .text when it's the only
-		// body part — happy path for our own outbound messages.
-		return Option.some(parsed.text);
-	}
-	for (const att of parsed.attachments ?? []) {
-		if ((att.contentType ?? "").toLowerCase().startsWith("text/calendar")) {
-			return Option.some(att.content.toString("utf8"));
+// The attachments mailparser found, decoded since the package ships no types
+const decodeAttachments = Schema.decodeUnknownOption(
+	Schema.Array(
+		Schema.Struct({
+			contentType: Schema.optional(Schema.String),
+			content: Schema.instanceOf(Uint8Array),
+			headers: Schema.instanceOf(Map),
+		}),
+	),
+);
+
+// A part's Content-Type parameters, as mailparser exposes them
+const decodeContentType = Schema.decodeUnknownOption(
+	Schema.Struct({
+		params: Schema.Struct({ charset: Schema.optional(Schema.String) }),
+	}),
+);
+
+/** The calendar text of an inbound message, decoded in the charset its part declares (UTF-8 when it names none or one the platform lacks) */
+const findVCalendarPart = Effect.fn("imip.inbound.findVCalendarPart")(
+	function* (parsed: Awaited<ReturnType<typeof simpleParser>>) {
+		if (parsed.text && VCALENDAR_MARKER.test(parsed.text)) {
+			return Option.some(parsed.text);
 		}
-	}
-	return Option.none();
-};
+		const found = Option.flatMap(
+			decodeAttachments(parsed.attachments),
+			(attachments) =>
+				Option.fromNullishOr(
+					attachments.find((a) =>
+						(a.contentType ?? "").toLowerCase().startsWith("text/calendar"),
+					),
+				),
+		);
+		if (Option.isNone(found)) {
+			return Option.none<string>();
+		}
+		const att = found.value;
+		const charset = Option.getOrElse(
+			Option.flatMap(decodeContentType(att.headers.get("content-type")), (ct) =>
+				Option.fromNullishOr(ct.params.charset),
+			),
+			() => "utf-8",
+		);
+		const decoder = yield* Effect.try(() => new TextDecoder(charset)).pipe(
+			Effect.catch(() => Effect.succeed(new TextDecoder())),
+		);
+		return Option.some(decoder.decode(att.content));
+	},
+);
 
 /** The VEVENT an invitation describes: the series master, else its only occurrence */
 const veventOf = (root: IrComponent): Option.Option<IrComponent> =>
@@ -118,24 +151,26 @@ interface ImipPayload {
 
 /** Decode the MIME message down to its iMIP payload, or say why it is unusable */
 const decodeImipMessage = Effect.fn("imip.inbound.decodeMessage")(function* (
-	rawMessage: string,
+	rawMessage: Uint8Array,
 ) {
 	const parsed = yield* Effect.tryPromise({
-		try: () => simpleParser(rawMessage),
+		// mailparser reads a string as UTF-8; the MIME charset only applies to raw bytes
+		try: () => simpleParser(Buffer.from(rawMessage)),
 		catch: (e) => new InternalError({ cause: e }),
 	});
-	const icsOpt = findVCalendarPart(parsed);
+	const icsOpt = yield* findVCalendarPart(parsed);
 	if (Option.isNone(icsOpt)) {
 		return { _tag: "NotImip" as const };
 	}
-	const doc = yield* decodeICalendar(icsOpt.value).pipe(
-		Effect.mapError(
-			(e) =>
-				new InternalError({
-					cause: e instanceof Error ? e : new Error(String(e)),
-				}),
-		),
-	);
+	// Unparseable calendar data never becomes valid on a retry, so it is a permanent refusal
+	const decodedDoc = yield* Effect.result(decodeICalendar(icsOpt.value));
+	if (Result.isFailure(decodedDoc)) {
+		return {
+			_tag: "MalformedIcs" as const,
+			cause: "unparseable iCalendar",
+		};
+	}
+	const doc = decodedDoc.success;
 	const method = methodOf(doc.root);
 	const veventOpt = veventOf(doc.root);
 	if (Option.isNone(veventOpt) || Option.isNone(method)) {
@@ -202,7 +237,7 @@ const deliver = Effect.fn("imip.inbound.deliver")(function* (
 
 const process_ = (input: {
 	readonly recipientEmail: string;
-	readonly rawMessage: string;
+	readonly rawMessage: Uint8Array;
 }): Effect.Effect<
 	ImipInboundOutcome,
 	DatabaseError | DavError | InternalError,

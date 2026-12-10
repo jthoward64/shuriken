@@ -530,7 +530,7 @@ def unicode_flow():
         "DTSTAMP:20300101T000000Z",
         "DTSTART:20300801T090000Z",
         "DTEND:20300801T100000Z",
-        "SUMMARY:Café ☕ — Überprüfung",
+        "SUMMARY:Café ☕ · Überprüfung",
         f"ORGANIZER:mailto:{ORG[0]}",
         f"ATTENDEE;CN=Zoë Ünïcode;RSVP=TRUE:mailto:{CAROL}",
     ])
@@ -538,8 +538,8 @@ def unicode_flow():
     check(status == 201, "organizer PUT with a non-ASCII summary", f"HTTP {status}")
     got = wait_mail(CAROL, method_is("REQUEST", uid))
     if check(len(got) == 1, "non-ASCII invitation is sent", f"got {len(got)}"):
-        check("Café ☕ — Überprüfung" in (got[0]["Subject"] or ""), "Subject decodes to the summary", str(got[0]["Subject"]))
-        check("Café ☕ — Überprüfung" in calendar_text(got[0]), "calendar part decodes to UTF-8 text")
+        check("Café ☕ · Überprüfung" in (got[0]["Subject"] or ""), "Subject decodes to the summary", str(got[0]["Subject"]))
+        check("Café ☕ · Überprüfung" in calendar_text(got[0]), "calendar part decodes to UTF-8 text")
 
 
 def default_calendar_flow():

@@ -63,7 +63,8 @@ export interface ImipInboundServiceShape {
 	 */
 	readonly process: (input: {
 		readonly recipientEmail: string;
-		readonly rawMessage: string;
+		// The message exactly as received, before any charset is applied
+		readonly rawMessage: Uint8Array;
 	}) => Effect.Effect<
 		ImipInboundOutcome,
 		DatabaseError | DavError | InternalError

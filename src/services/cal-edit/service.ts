@@ -17,7 +17,7 @@ import type {
 import type { EventFormData } from "./types.ts";
 
 // ---------------------------------------------------------------------------
-// CalEditService — UI-side event create/update/delete.
+// CalEditService - UI-side event create/update/delete.
 //
 // Owns UID generation and turning the event form into a VCALENDAR; storing it,
 // authorization and scheduling are ObjectWriter's.
