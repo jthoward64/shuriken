@@ -47,6 +47,8 @@ export const bundleClient = async ({
 		outputDir: "dist",
 		write: false,
 		platform: "browser",
+		// classic <script> tags share one global scope; keep each bundle's top-level names private
+		format: "iife",
 		minify,
 	});
 	if (!result.success) {
