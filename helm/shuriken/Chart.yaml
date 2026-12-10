@@ -8,8 +8,8 @@ description: |
   management UI, public iCal feeds, bulk import/export, and
   RFC 6638 scheduling (iMIP).
 type: application
-version: 0.4.7
-appVersion: 0.9.0
+version: 0.4.8
+appVersion: 0.9.1
 home: https://github.com/jthoward64/shuriken
 sources:
   - https://github.com/jthoward64/shuriken
