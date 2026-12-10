@@ -168,7 +168,6 @@ def isolation(cal):
 
 def spoofing(principal):
     direct = DIRECT + principal.replace("/caldav/", "/dav/", 1)
-    status, _, _ = propfind(direct, None, "<d:displayname/>")
     status, _, _ = http("PROPFIND", direct, None, None, {"Depth": "0", "X-Remote-User": "anyone"})
     check(status == 401, "X-Remote-User sent straight to shuriken is not trusted", f"HTTP {status}")
 

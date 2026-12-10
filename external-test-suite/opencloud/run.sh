@@ -61,7 +61,7 @@ ENV
 	echo $! >"$state/server.pid"
 
 	for _ in $(seq 1 120); do
-		code=$(curl -s -o /dev/null -w '%{http_code}' -u einstein:relativity "http://127.0.0.1:${OC_PORT}/graph/v1.0/me" || true)
+		code=$(curl -s -o /dev/null -w '%{http_code}' -u admin:admin "http://127.0.0.1:${OC_PORT}/graph/v1.0/me" || true)
 		[ "$code" = 200 ] && return 0
 		sleep 2
 	done
