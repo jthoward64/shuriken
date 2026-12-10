@@ -9,7 +9,7 @@ export interface PropfindContext {
 	readonly actingPrincipalId: PrincipalId;
 	/** href of the acting principal, for DAV:current-user-principal */
 	readonly actingPrincipalHref: string;
-	readonly origin: string;
+	readonly davRoot: string;
 	readonly request: PropfindKind;
 	readonly depth: 0 | 1;
 }

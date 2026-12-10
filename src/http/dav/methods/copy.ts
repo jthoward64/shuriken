@@ -29,6 +29,7 @@ import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import { type ResolvedDavPath, Slug } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
+import { toInternalDavUrl } from "#src/http/script-name.ts";
 import {
 	HTTP_BAD_GATEWAY,
 	HTTP_CREATED,
@@ -85,7 +86,7 @@ export const copyHandler = Effect.fn("dav.copy")(function* (
 	}
 	const request: CopyMoveRequest = {
 		principalId: principal.principalId,
-		destUrl,
+		destUrl: toInternalDavUrl(destUrl, ctx.davRoot),
 		overwrite: parseOverwrite(req),
 		req,
 	};

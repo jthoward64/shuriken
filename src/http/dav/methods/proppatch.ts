@@ -41,6 +41,7 @@ import { normalizeClarkNames } from "#src/http/dav/xml/clark.ts";
 import type { DavResponse, Propstat } from "#src/http/dav/xml/multistatus.ts";
 import { multistatusResponse } from "#src/http/dav/xml/multistatus.ts";
 import { parseXml, readXmlBody } from "#src/http/dav/xml/parser.ts";
+import { toInternalDavUrl } from "#src/http/script-name.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 import type { CollectionRepository } from "#src/services/collection/repository.ts";
@@ -271,7 +272,7 @@ const proppatchResponse = (
 /** What every PROPPATCH branch needs beyond the resolved path */
 interface ProppatchRequest {
 	readonly actingPrincipalId: PrincipalId;
-	readonly origin: string;
+	readonly davRoot: string;
 	readonly ops: PropOp;
 	readonly allNames: ReadonlyArray<ClarkName>;
 }
@@ -406,7 +407,7 @@ const resolveScheduleTransp = (
 /** RFC 6638 §9.2: the value wraps a DAV:href naming a calendar the principal owns */
 const resolveScheduleDefaultCalendar = Effect.fn(
 	"dav.proppatch.defaultCalendar",
-)(function* (ops: PropOp, ownerPrincipalId: PrincipalId, origin: string) {
+)(function* (ops: PropOp, ownerPrincipalId: PrincipalId, davRoot: string) {
 	if (!ops.set.has(SCHEDULE_DEFAULT_CAL_URL_PROP)) {
 		// RFC 6638 §4.3: scheduling messages need somewhere to land
 		return ops.remove.has(SCHEDULE_DEFAULT_CAL_URL_PROP)
@@ -419,10 +420,12 @@ const resolveScheduleDefaultCalendar = Effect.fn(
 		? String(rawVal[`{${DAV_NS}}href`] ?? "")
 		: "";
 	const url = yield* Effect.try({
-		try: () => new URL(hrefStr, origin),
+		try: () => new URL(hrefStr, davRoot),
 		catch: () => undefined,
 	}).pipe(Effect.catch(() => invalid));
-	const target = yield* parseDavPath(url).pipe(Effect.catch(() => invalid));
+	const target = yield* parseDavPath(toInternalDavUrl(url, davRoot)).pipe(
+		Effect.catch(() => invalid),
+	);
 	if (target.kind !== "collection") {
 		return yield* invalid;
 	}
@@ -478,7 +481,7 @@ const syncSubscriptionOverrides = Effect.fn("dav.proppatch.subscription")(
 
 const proppatchCollection = Effect.fn("dav.proppatch.collection")(function* (
 	path: Extract<ResolvedDavPath, { kind: "collection" }>,
-	{ actingPrincipalId, origin, ops, allNames }: ProppatchRequest,
+	{ actingPrincipalId, davRoot, ops, allNames }: ProppatchRequest,
 ) {
 	const acl = yield* AclService;
 	yield* acl.check(
@@ -492,7 +495,7 @@ const proppatchCollection = Effect.fn("dav.proppatch.collection")(function* (
 	const collRow = yield* collSvc.findById(path.collectionId);
 	const plan = classifyCollectionProps(allNames, collRow.collectionType);
 
-	const href = `${origin}/dav/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}/`;
+	const href = `${davRoot}/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}/`;
 	if (plan.failedNames.size > 0) {
 		return yield* proppatchResponse(
 			href,
@@ -524,7 +527,7 @@ const proppatchCollection = Effect.fn("dav.proppatch.collection")(function* (
 	const newScheduleDefaultCalendarId = yield* resolveScheduleDefaultCalendar(
 		ops,
 		path.principalId,
-		origin,
+		davRoot,
 	);
 
 	yield* syncSubscriptionOverrides(path.collectionId, ops, newDisplayName);
@@ -551,7 +554,7 @@ const proppatchCollection = Effect.fn("dav.proppatch.collection")(function* (
 
 const proppatchInstance = Effect.fn("dav.proppatch.instance")(function* (
 	path: Extract<ResolvedDavPath, { kind: "instance" }>,
-	{ actingPrincipalId, origin, ops, allNames }: ProppatchRequest,
+	{ actingPrincipalId, davRoot, ops, allNames }: ProppatchRequest,
 ) {
 	const acl = yield* AclService;
 	yield* acl.check(
@@ -565,7 +568,7 @@ const proppatchInstance = Effect.fn("dav.proppatch.instance")(function* (
 	const instRow = yield* instSvc.findById(path.instanceId);
 
 	const failedNames = new Set(allNames.filter((n) => PROTECTED_PROPS.has(n)));
-	const href = `${origin}/dav/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}/${encodeSegment(path.instanceSeg)}`;
+	const href = `${davRoot}/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}/${encodeSegment(path.instanceSeg)}`;
 	if (failedNames.size > 0) {
 		return yield* proppatchResponse(
 			href,
@@ -588,7 +591,7 @@ const proppatchInstance = Effect.fn("dav.proppatch.instance")(function* (
 // A collectionHome path carries the same principal identity and is patched as one
 const proppatchPrincipal = Effect.fn("dav.proppatch.principal")(function* (
 	path: Extract<ResolvedDavPath, { kind: "principal" | "collectionHome" }>,
-	{ actingPrincipalId, origin, ops, allNames }: ProppatchRequest,
+	{ actingPrincipalId, davRoot, ops, allNames }: ProppatchRequest,
 ) {
 	const acl = yield* AclService;
 	yield* acl.check(
@@ -615,7 +618,7 @@ const proppatchPrincipal = Effect.fn("dav.proppatch.principal")(function* (
 		}
 	}
 
-	const href = `${origin}/dav/principals/${path.principalSeg}/`;
+	const href = `${davRoot}/principals/${path.principalSeg}/`;
 	if (failedNames.size > 0) {
 		return yield* proppatchResponse(
 			href,
@@ -692,7 +695,7 @@ export const proppatchHandler = (
 		const actingPrincipalId = ctx.auth.principal.principalId;
 
 		const ops = yield* parseProppatchBody(req);
-		const origin = ctx.url.origin;
+		const davRoot = ctx.davRoot;
 
 		// All names in request order: set first, then removes not already in set
 		const allNames: Array<ClarkName> = [
@@ -702,7 +705,7 @@ export const proppatchHandler = (
 
 		const request: ProppatchRequest = {
 			actingPrincipalId,
-			origin,
+			davRoot,
 			ops,
 			allNames,
 		};

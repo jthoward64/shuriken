@@ -86,7 +86,7 @@ export const principalMatchHandler = (
 		}
 		const actingPrincipalId = ctx.auth.principal.principalId;
 
-		const origin = ctx.url.origin;
+		const davRoot = ctx.davRoot;
 
 		// Parse request body: does it use <self/> or <principal-property>?
 		const obj: Record<string, unknown> = isRecord(tree) ? tree : {};
@@ -100,7 +100,7 @@ export const principalMatchHandler = (
 
 		if (hasSelf || !(cn(DAV_NS, "principal-property") in obj)) {
 			// <self/> mode: return the current user's principal resource.
-			const principalHref = `${origin}/dav/principals/${actingPrincipalId}/`;
+			const principalHref = `${davRoot}/principals/${actingPrincipalId}/`;
 
 			const principalRepo = yield* PrincipalRepository;
 			const principalOpt = yield* principalRepo.findById(actingPrincipalId);

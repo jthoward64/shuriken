@@ -111,7 +111,7 @@ export const calendarMultigetHandler = (
 			actingPrincipalId,
 			propNames,
 			entityType: "icalendar",
-			origin: ctx.url.origin,
+			davRoot: ctx.davRoot,
 			dataClarkName: CALENDAR_DATA,
 			dataTree,
 			serializeData: (doc: IrDocument, _tree: unknown, hasFullRead: boolean) =>

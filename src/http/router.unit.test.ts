@@ -305,6 +305,9 @@ const stubLayers = Layer.mergeAll(
 		auth: {
 			autoLogin: Option.none(),
 			trustedProxies: "*",
+			remoteUserHeader: Option.none<string>(),
+			remoteUserAutoProvision: false,
+			remoteUserEmailDomain: "remote-user.invalid",
 			basicAuthEnabled: true,
 			authRateLimitMaxAttempts: 10,
 			authRateLimitWindowS: 60,

@@ -164,12 +164,12 @@ export const propfindHandler = (
 			return yield* unauthorized();
 		}
 		const actingPrincipalId = ctx.auth.principal.principalId;
-		const origin = ctx.url.origin;
+		const davRoot = ctx.davRoot;
 
 		const responses = yield* responsesFor(path, {
 			actingPrincipalId,
-			actingPrincipalHref: `${origin}/dav/principals/${actingPrincipalId}/`,
-			origin,
+			actingPrincipalHref: `${davRoot}/principals/${actingPrincipalId}/`,
+			davRoot,
 			request: yield* parsePropfindBody(req),
 			depth,
 		});

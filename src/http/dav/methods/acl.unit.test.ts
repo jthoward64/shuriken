@@ -73,6 +73,7 @@ const authenticatedCtx: HttpRequestContext = {
 	auth: new Authenticated({ principal: authenticatedPrincipal }),
 	clientIp: Option.none(),
 	caldavTimezones: null,
+	davRoot: "http://localhost/dav",
 };
 
 // ---------------------------------------------------------------------------

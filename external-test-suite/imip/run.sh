@@ -31,6 +31,7 @@ DATABASE_URL=postgresql://shuriken:shuriken@127.0.0.1:${PG_PORT}/shuriken
 PORT=${HTTP_PORT}
 LOG_LEVEL=Info
 NODE_ENV=development
+METRICS_ENABLED=false
 BASIC_AUTH_ENABLED=true
 ADMIN_EMAIL=organizer@shuriken.test
 ADMIN_PASSWORD=organizerpass1

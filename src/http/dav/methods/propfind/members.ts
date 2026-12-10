@@ -30,7 +30,7 @@ export const namespaceOf = (collectionType: string): string =>
 export const collectionMemberResponse = Effect.fn("dav.propfind.member")(
 	function* (coll: CollectionRow, principalSeg: string, ctx: PropfindContext) {
 		const href = collectionHref(
-			ctx.origin,
+			ctx.davRoot,
 			principalSeg,
 			namespaceOf(coll.collectionType),
 			coll.slug || coll.id,
@@ -46,7 +46,7 @@ export const collectionMemberResponse = Effect.fn("dav.propfind.member")(
 		);
 		return collectionResponse(href, coll, {
 			request: ctx.request,
-			origin: ctx.origin,
+			davRoot: ctx.davRoot,
 			privileges,
 			actingPrincipalHref: ctx.actingPrincipalHref,
 		});

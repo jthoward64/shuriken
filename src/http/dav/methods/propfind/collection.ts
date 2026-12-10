@@ -206,13 +206,13 @@ const memberResponse = Effect.fn("dav.propfind.collectionMember")(function* (
 	) {
 		const acl = yield* AclService;
 		const instAces = yield* acl.getAces(InstanceId(inst.id), "instance");
-		live[DAV_ACL] = buildAclValue(instAces, ctx.origin);
+		live[DAV_ACL] = buildAclValue(instAces, ctx.davRoot);
 	}
 
 	return {
 		href: memberInstanceHref(
 			{
-				origin: ctx.origin,
+				davRoot: ctx.davRoot,
 				principalSeg: path.principalSeg,
 				ns: path.namespace,
 				collectionSeg: path.collectionSeg,
@@ -246,14 +246,14 @@ export const collectionResponses = Effect.fn("dav.propfind.collection")(
 		// applies to every member instance below.
 		const collReadOnly = yield* isReadOnlyCollectionRow(collRow);
 		const href = collectionHref(
-			ctx.origin,
+			ctx.davRoot,
 			path.principalSeg,
 			path.namespace,
 			path.collectionSeg,
 		);
-		const ownerHref = `${ctx.origin}/dav/principals/${collRow.ownerPrincipalId}/`;
+		const ownerHref = `${ctx.davRoot}/principals/${collRow.ownerPrincipalId}/`;
 		const collProps = buildCollectionProps(collRow, {
-			origin: ctx.origin,
+			davRoot: ctx.davRoot,
 			privileges: applyReadOnlyPrivileges(collectionPrivileges, collReadOnly),
 			actingPrincipalHref: ctx.actingPrincipalHref,
 		});
@@ -283,7 +283,7 @@ export const collectionResponses = Effect.fn("dav.propfind.collection")(
 			(collectionPrivileges as ReadonlyArray<string>).includes("DAV:read-acl")
 		) {
 			const aces = yield* acl.getAces(path.collectionId, "collection");
-			collProps[DAV_ACL] = buildAclValue(aces, ctx.origin);
+			collProps[DAV_ACL] = buildAclValue(aces, ctx.davRoot);
 		}
 
 		const responses: Array<DavResponse> = [

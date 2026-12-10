@@ -329,7 +329,7 @@ export const calendarQueryHandler = (
 			spec,
 			propfind,
 			hasFullRead,
-			hrefBase: `${ctx.url.origin}/dav/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}`,
+			hrefBase: `${ctx.davRoot}/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}`,
 			// RFC 7809 §3.1.3: resolve the VTIMEZONE stripping function once per request
 			stripTimezones:
 				ctx.caldavTimezones === "F"

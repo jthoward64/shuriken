@@ -57,6 +57,7 @@ const makeCtx = (
 	auth,
 	clientIp: Option.none(),
 	caldavTimezones: null,
+	davRoot: "http://localhost/dav",
 });
 
 const makeNewCollectionPath = (

@@ -20,6 +20,9 @@ export const testAppConfig: AppConfigType = {
 	auth: {
 		autoLogin: Option.none<string>(),
 		trustedProxies: "*",
+		remoteUserHeader: Option.none<string>(),
+		remoteUserAutoProvision: false,
+		remoteUserEmailDomain: "remote-user.invalid",
 		basicAuthEnabled: true,
 		authRateLimitMaxAttempts: 10,
 		authRateLimitWindowS: 60,

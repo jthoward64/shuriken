@@ -1,9 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Layer, Option, Redacted, Ref } from "effect";
+import {
+	type Context,
+	Effect,
+	Layer,
+	Option,
+	Redacted,
+	Ref,
+	Result,
+} from "effect";
 import { Temporal } from "temporal-polyfill";
 import { authenticateBasic, parseBasicAuth } from "#src/auth/layers/basic.ts";
+import { resolveRemoteUser } from "#src/auth/layers/remote-user.ts";
 import { resolveAutoLoginPrincipal } from "#src/auth/layers/single-user.ts";
 import {
 	emptyRateLimitState,
@@ -22,14 +31,17 @@ import {
 } from "#src/domain/types/dav.ts";
 import { Email } from "#src/domain/types/strings.ts";
 import { getCookie, SESSION_COOKIE } from "#src/http/cookie.ts";
+import { isClientTrusted } from "#src/http/trusted-proxy.ts";
 import {
 	CryptoService,
 	type CryptoServiceShape,
 } from "#src/platform/crypto.ts";
+import type { ProvisioningService } from "#src/services/provisioning/service.ts";
 import {
 	SessionService,
 	type SessionServiceShape,
 } from "#src/services/session/service.ts";
+import type { UserRepository } from "#src/services/user/repository.ts";
 
 // ---------------------------------------------------------------------------
 // Composite auth layer
@@ -41,7 +53,9 @@ import {
 //   2. Session cookie    — a valid web-UI session (issued after OIDC login)
 //                          resolves to its user. DAV clients never send the
 //                          cookie, so this is a no-op for them.
-//   3. BASIC_AUTH        — basic auth: Authorization header verified against a
+//   3. REMOTE_USER_HEADER — the user a trusted proxy names (see
+//                          auth/layers/remote-user.ts); off unless configured.
+//   4. BASIC_AUTH        — basic auth: Authorization header verified against a
 //                          local password or an app-password credential.
 //
 // The first method that returns Authenticated wins. If none authenticate, the
@@ -57,7 +71,47 @@ interface CompositeDeps {
 	readonly basicAuthEnabled: boolean;
 	readonly rateLimitConfig: RateLimitConfig;
 	readonly rateLimitState: Ref.Ref<RateLimitState>;
+	// Present only when a header is configured and TRUSTED_PROXIES names specific proxies
+	readonly remoteUser: Option.Option<RemoteUserConfig>;
 }
+
+interface RemoteUserConfig {
+	readonly header: string;
+	readonly trustedProxies: string;
+	readonly autoProvision: boolean;
+	readonly emailDomain: string;
+	readonly context: Context.Context<UserRepository | ProvisioningService>;
+}
+
+/** Step 3: the user a trusted proxy names in its remote-user header */
+const authenticateRemoteUser = Effect.fn("auth.composite.remoteUser")(
+	function* (
+		config: RemoteUserConfig,
+		headers: Headers,
+		clientIp: Option.Option<string>,
+	) {
+		const name = headers.get(config.header)?.trim() ?? "";
+		if (name === "" || !isClientTrusted(clientIp, config.trustedProxies)) {
+			return Option.none<AuthResult>();
+		}
+		yield* Effect.annotateCurrentSpan({ "auth.mode": "remote-user" });
+		const resolved = yield* Effect.result(
+			resolveRemoteUser(name, config).pipe(
+				Effect.provideContext(config.context),
+			),
+		);
+		if (Result.isFailure(resolved)) {
+			yield* Effect.logWarning("auth.composite: remote user unresolved", {
+				cause: resolved.failure,
+			});
+			return Option.none<AuthResult>();
+		}
+		return Option.map(
+			resolved.success,
+			(p): AuthResult => new Authenticated({ principal: p }),
+		);
+	},
+);
 
 /** Step 2: resolve a web-UI session cookie, when the request carries one */
 const authenticateSession = Effect.fn("auth.composite.session")(function* (
@@ -154,7 +208,16 @@ const authenticateComposite = Effect.fn("auth.composite.authenticate")(
 			return session.value;
 		}
 
-		// 3. Basic auth - when enabled
+		// 3. A trusted proxy's remote-user header - when configured
+		const remote = yield* Option.match(deps.remoteUser, {
+			onNone: () => Effect.succeed(Option.none<AuthResult>()),
+			onSome: (config) => authenticateRemoteUser(config, headers, clientIp),
+		});
+		if (Option.isSome(remote)) {
+			return remote.value;
+		}
+
+		// 4. Basic auth - when enabled
 		if (deps.basicAuthEnabled) {
 			const basic = yield* authenticateBasicStep(deps, headers, clientIp);
 			if (Option.isSome(basic)) {
@@ -175,8 +238,30 @@ export const CompositeAuthLayer = Layer.effect(
 				basicAuthEnabled,
 				authRateLimitMaxAttempts,
 				authRateLimitWindowS,
+				trustedProxies,
+				remoteUserHeader,
+				remoteUserAutoProvision,
+				remoteUserEmailDomain,
 			},
 		} = yield* AppConfigService;
+		if (Option.isSome(remoteUserHeader) && trustedProxies.trim() === "*") {
+			yield* Effect.logWarning(
+				"auth: REMOTE_USER_HEADER ignored while TRUSTED_PROXIES is '*'; name the proxy's address",
+			);
+		}
+		const context = yield* Effect.context<
+			UserRepository | ProvisioningService
+		>();
+		const remoteUser = Option.map(
+			Option.filter(remoteUserHeader, () => trustedProxies.trim() !== "*"),
+			(header): RemoteUserConfig => ({
+				header,
+				trustedProxies,
+				autoProvision: remoteUserAutoProvision,
+				emailDomain: remoteUserEmailDomain,
+				context,
+			}),
+		);
 
 		const deps: CompositeDeps = {
 			db: yield* DatabaseClient,
@@ -189,6 +274,7 @@ export const CompositeAuthLayer = Layer.effect(
 				windowSeconds: authRateLimitWindowS,
 			},
 			rateLimitState: yield* Ref.make<RateLimitState>(emptyRateLimitState),
+			remoteUser,
 		};
 
 		return {

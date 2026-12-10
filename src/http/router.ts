@@ -16,6 +16,7 @@ import { buildXml } from "#src/http/dav/xml/builder.ts";
 import { embedHandler, isEmbedPath } from "#src/http/embed/handler.tsx";
 import { feedHandler, isFeedPath } from "#src/http/feed/handler.ts";
 import { resolveForwardedUrl } from "#src/http/forwarded-url.ts";
+import { resolveDavMount } from "#src/http/script-name.ts";
 import { applySecurityHeaders } from "#src/http/security-headers.ts";
 import {
 	HTTP_BAD_REQUEST,
@@ -376,10 +377,18 @@ export const handleRequest = (
 			cfg.auth.trustedProxies,
 		);
 
+		const mount = resolveDavMount(
+			publicUrl,
+			req.headers,
+			clientIp,
+			cfg.auth.trustedProxies,
+		);
+
 		const ctx: HttpRequestContext = {
 			requestId,
 			method: req.method,
-			url: publicUrl,
+			url: mount.url,
+			davRoot: mount.davRoot,
 			headers: req.headers,
 			auth,
 			clientIp,
@@ -388,7 +397,7 @@ export const handleRequest = (
 			),
 		};
 
-		if (isDavPath(url.pathname)) {
+		if (isDavPath(mount.url.pathname)) {
 			return yield* davRouter(req, ctx);
 		}
 

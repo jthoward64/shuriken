@@ -105,6 +105,7 @@ const makeCtx = (method: string, pathname: string) => ({
 	}),
 	clientIp: Option.none(),
 	caldavTimezones: null,
+	davRoot: "http://localhost/dav",
 });
 
 // ---------------------------------------------------------------------------

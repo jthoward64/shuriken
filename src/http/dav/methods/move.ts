@@ -22,6 +22,7 @@ import {
 import { type ResolvedDavPath, Slug } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
+import { toInternalDavUrl } from "#src/http/script-name.ts";
 import {
 	HTTP_BAD_GATEWAY,
 	HTTP_BAD_REQUEST,
@@ -78,7 +79,7 @@ export const moveHandler = Effect.fn("dav.move")(function* (
 	}
 	const request: CopyMoveRequest = {
 		principalId: principal.principalId,
-		destUrl,
+		destUrl: toInternalDavUrl(destUrl, ctx.davRoot),
 		overwrite: parseOverwrite(req),
 		req,
 	};

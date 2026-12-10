@@ -93,7 +93,13 @@ const ipv6InCidr = (ip: string, cidr: string): boolean => {
  *   - An IPv4 CIDR block (contains "." and "/")
  *   - An IPv6 CIDR block (contains ":" and "/")
  */
-const matchesEntry = (ip: string, entry: string): boolean => {
+// A dual-stack listener reports an IPv4 client as ::ffff:a.b.c.d; matched as the IPv4 address it is
+const IPV4_MAPPED = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/iu;
+
+const unmapIpv4 = (ip: string): string => IPV4_MAPPED.exec(ip)?.[1] ?? ip;
+
+const matchesEntry = (rawIp: string, entry: string): boolean => {
+	const ip = entry.includes(":") ? rawIp : unmapIpv4(rawIp);
 	if (!entry.includes("/")) {
 		return entry === ip;
 	}

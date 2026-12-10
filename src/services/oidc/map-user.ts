@@ -56,13 +56,15 @@ const applyRole = Effect.fn("auth.oidc.applyRole")(function* (
 const oidcAuthId = (claims: OidcClaims): string =>
 	`${claims.issuer}|${claims.subject}`;
 
-const toPrincipal = (uwp: UserWithPrincipal): AuthenticatedPrincipal => ({
+export const toPrincipal = (
+	uwp: UserWithPrincipal,
+): AuthenticatedPrincipal => ({
 	principalId: PrincipalId(uwp.principal.id),
 	userId: UserId(uwp.user.id),
 	displayName: Option.fromNullishOr(uwp.principal.displayName),
 });
 
-const randomSlugSuffix = (): string => {
+export const randomSlugSuffix = (): string => {
 	const bytes = new Uint8Array(SLUG_SUFFIX_BYTES);
 	crypto.getRandomValues(bytes);
 	return Array.from(bytes)
@@ -71,7 +73,7 @@ const randomSlugSuffix = (): string => {
 };
 
 /** A valid, non-empty slug derived from the email local part (with fallback). */
-const slugFromEmail = (email: string): string => {
+export const slugFromEmail = (email: string): string => {
 	const local = email.split("@")[0]?.toLowerCase() ?? "";
 	const sanitized = local
 		.replace(/[^a-z0-9._-]/gu, "-")

@@ -115,7 +115,7 @@ export const userMkcolHandler = (
 			displayName,
 		});
 
-		const location = `${ctx.url.origin}/dav/users/${path.slug}/`;
+		const location = `${ctx.davRoot}/users/${path.slug}/`;
 		return new Response(null, {
 			status: HTTP_CREATED,
 			headers: { Location: location },

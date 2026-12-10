@@ -133,7 +133,7 @@ export const principalPropertySearchHandler = (
 			return yield* unauthorized();
 		}
 
-		const origin = ctx.url.origin;
+		const davRoot = ctx.davRoot;
 
 		const obj: Record<string, unknown> = isRecord(tree) ? tree : {};
 
@@ -155,7 +155,7 @@ export const principalPropertySearchHandler = (
 		const responses: Array<DavResponse> = [];
 
 		for (const row of matched) {
-			const principalHref = `${origin}/dav/principals/${row.principal.id}/`;
+			const principalHref = `${davRoot}/principals/${row.principal.id}/`;
 
 			const allProps: Record<ClarkName, unknown> = {
 				[DISPLAYNAME]: row.principal.displayName ?? row.principal.slug,

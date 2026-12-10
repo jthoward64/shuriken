@@ -240,7 +240,7 @@ export const addressbookQueryHandler = (
 			filter,
 			spec,
 			propfind,
-			hrefBase: `${ctx.url.origin}/dav/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}`,
+			hrefBase: `${ctx.davRoot}/principals/${path.principalSeg}/${path.namespace}/${path.collectionSeg}`,
 		};
 
 		// Batch-load all candidate trees in 3 queries instead of 3 per instance.

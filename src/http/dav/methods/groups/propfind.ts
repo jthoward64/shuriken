@@ -37,9 +37,9 @@ const DAV_NS = "DAV:";
 const buildGroupProps = (
 	row: GroupWithPrincipal,
 	memberHrefs: ReadonlyArray<string>,
-	origin: string,
+	davRoot: string,
 ): DavResponse => ({
-	href: `${origin}/dav/groups/${row.principal.slug}/`,
+	href: `${davRoot}/groups/${row.principal.slug}/`,
 	propstats: [
 		{
 			props: {
@@ -68,9 +68,9 @@ const buildGroupProps = (
 
 const buildMemberProps = (
 	row: UserWithPrincipal,
-	origin: string,
+	davRoot: string,
 ): DavResponse => ({
-	href: `${origin}/dav/users/${row.principal.slug}/`,
+	href: `${davRoot}/users/${row.principal.slug}/`,
 	propstats: [
 		{
 			props: {
@@ -115,7 +115,7 @@ export const groupPropfindHandler = (
 		const requester = ctx.auth.principal;
 		const acl = yield* AclService;
 		const groupSvc = yield* GroupService;
-		const origin = ctx.url.origin;
+		const davRoot = ctx.davRoot;
 
 		if (path.kind === "groupCollection") {
 			yield* acl.check(
@@ -127,7 +127,7 @@ export const groupPropfindHandler = (
 
 			const depth = ctx.headers.get("Depth") ?? "0";
 			const collectionEntry: DavResponse = {
-				href: `${origin}/dav/groups/`,
+				href: `${davRoot}/groups/`,
 				propstats: [
 					{
 						props: {
@@ -150,9 +150,9 @@ export const groupPropfindHandler = (
 			for (const row of groups) {
 				const members = yield* groupSvc.listMembers(GroupId(row.group.id));
 				const memberHrefs = members.map(
-					(m) => `${origin}/dav/users/${m.principal.slug}/`,
+					(m) => `${davRoot}/users/${m.principal.slug}/`,
 				);
-				memberResponses.push(buildGroupProps(row, memberHrefs, origin));
+				memberResponses.push(buildGroupProps(row, memberHrefs, davRoot));
 			}
 			return yield* multistatusResponse([collectionEntry, ...memberResponses]);
 		}
@@ -172,7 +172,7 @@ export const groupPropfindHandler = (
 				);
 
 			const members = yield* groupSvc.listMembers(path.groupId);
-			const responses = members.map((m) => buildMemberProps(m, origin));
+			const responses = members.map((m) => buildMemberProps(m, davRoot));
 			return yield* multistatusResponse(responses);
 		}
 
@@ -193,9 +193,9 @@ export const groupPropfindHandler = (
 		const row = yield* groupSvc.findById(path.groupId);
 		const members = yield* groupSvc.listMembers(path.groupId);
 		const memberHrefs = members.map(
-			(m) => `${origin}/dav/users/${m.principal.slug}/`,
+			(m) => `${davRoot}/users/${m.principal.slug}/`,
 		);
 		return yield* multistatusResponse([
-			buildGroupProps(row, memberHrefs, origin),
+			buildGroupProps(row, memberHrefs, davRoot),
 		]);
 	});

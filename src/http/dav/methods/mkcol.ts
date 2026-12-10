@@ -270,7 +270,7 @@ export const mkcolHandler = (
 			});
 		}
 
-		const location = `${ctx.url.origin}/dav/principals/${path.principalSeg}/${path.namespace}/${path.slug}/`;
+		const location = `${ctx.davRoot}/principals/${path.principalSeg}/${path.namespace}/${path.slug}/`;
 
 		return new Response(null, {
 			status: HTTP_CREATED,

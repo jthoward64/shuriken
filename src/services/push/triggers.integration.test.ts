@@ -122,6 +122,7 @@ const contextWith = (
 	}),
 	clientIp: Option.none(),
 	caldavTimezones: null,
+	davRoot: "http://localhost/dav",
 });
 
 describe("push triggers", () => {

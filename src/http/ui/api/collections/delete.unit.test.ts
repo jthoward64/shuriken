@@ -38,6 +38,7 @@ const makeCtx = (principalId: PrincipalId): HttpRequestContext => ({
 	}),
 	clientIp: Option.none(),
 	caldavTimezones: null,
+	davRoot: "http://localhost/dav",
 });
 
 const configLayer = (retentionDays: number) =>

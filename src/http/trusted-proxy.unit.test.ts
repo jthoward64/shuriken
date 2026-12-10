@@ -11,6 +11,15 @@ import { isClientTrusted } from "./trusted-proxy.ts";
 // ---------------------------------------------------------------------------
 
 describe("isClientTrusted", () => {
+	it("matches an IPv4-mapped client against IPv4 entries", () => {
+		expect(isClientTrusted(Option.some("::ffff:192.0.0.5"), "192.0.0.5")).toBe(
+			true,
+		);
+		expect(isClientTrusted(Option.some("::ffff:10.1.2.3"), "10.0.0.0/8")).toBe(
+			true,
+		);
+	});
+
 	it("returns true when trustedProxies is '*'", () => {
 		expect(isClientTrusted(Option.none(), "*")).toBe(true);
 		expect(isClientTrusted(Option.some("1.2.3.4"), "*")).toBe(true);

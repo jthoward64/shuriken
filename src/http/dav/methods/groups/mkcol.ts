@@ -105,7 +105,7 @@ export const groupMkcolHandler = (
 			displayName,
 		});
 
-		const location = `${ctx.url.origin}/dav/groups/${path.slug}/`;
+		const location = `${ctx.davRoot}/groups/${path.slug}/`;
 		return new Response(null, {
 			status: HTTP_CREATED,
 			headers: { Location: location },

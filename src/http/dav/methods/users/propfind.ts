@@ -37,9 +37,9 @@ const DAV_NS = "DAV:";
 const buildUserProps = (
 	row: UserWithPrincipal,
 	groupHrefs: ReadonlyArray<string>,
-	origin: string,
+	davRoot: string,
 ): DavResponse => ({
-	href: `${origin}/dav/users/${row.principal.slug}/`,
+	href: `${davRoot}/users/${row.principal.slug}/`,
 	propstats: [
 		{
 			props: {
@@ -86,7 +86,7 @@ export const userPropfindHandler = (
 		const acl = yield* AclService;
 		const userSvc = yield* UserService;
 		const groupSvc = yield* GroupService;
-		const origin = ctx.url.origin;
+		const davRoot = ctx.davRoot;
 
 		if (path.kind === "userCollection") {
 			yield* acl.check(
@@ -98,7 +98,7 @@ export const userPropfindHandler = (
 
 			const depth = ctx.headers.get("Depth") ?? "0";
 			const collectionEntry: DavResponse = {
-				href: `${origin}/dav/users/`,
+				href: `${davRoot}/users/`,
 				propstats: [
 					{
 						props: {
@@ -121,9 +121,9 @@ export const userPropfindHandler = (
 			for (const row of users) {
 				const groups = yield* groupSvc.listByMember(row.user.id as UserId);
 				const groupHrefs = groups.map(
-					(g) => `${origin}/dav/groups/${g.principal.slug}/`,
+					(g) => `${davRoot}/groups/${g.principal.slug}/`,
 				);
-				memberResponses.push(buildUserProps(row, groupHrefs, origin));
+				memberResponses.push(buildUserProps(row, groupHrefs, davRoot));
 			}
 			return yield* multistatusResponse([collectionEntry, ...memberResponses]);
 		}
@@ -145,9 +145,9 @@ export const userPropfindHandler = (
 		const row = yield* userSvc.findById(path.userId);
 		const groups = yield* groupSvc.listByMember(path.userId);
 		const groupHrefs = groups.map(
-			(g) => `${origin}/dav/groups/${g.principal.slug}/`,
+			(g) => `${davRoot}/groups/${g.principal.slug}/`,
 		);
 		return yield* multistatusResponse([
-			buildUserProps(row, groupHrefs, origin),
+			buildUserProps(row, groupHrefs, davRoot),
 		]);
 	});

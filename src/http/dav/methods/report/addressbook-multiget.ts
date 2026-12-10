@@ -85,7 +85,7 @@ export const addressbookMultigetHandler = (
 			actingPrincipalId,
 			propNames,
 			entityType: "vcard",
-			origin: ctx.url.origin,
+			davRoot: ctx.davRoot,
 			dataClarkName: ADDRESS_DATA,
 			dataTree,
 			serializeData: (doc: IrDocument) =>

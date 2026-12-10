@@ -119,6 +119,31 @@ const AuthConfig = Config.all({
 	trustedProxies: Config.string("trustedProxies").pipe(Config.withDefault("*")),
 
 	/**
+	 * Header a trusted reverse proxy names the authenticated user in (e.g.
+	 * `X-Remote-User`, as OpenCloud's proxy sends to Radicale). Off when unset.
+	 * Honoured only from TRUSTED_PROXIES, and never while that is "*": anyone
+	 * could otherwise name any user.
+	 */
+	remoteUserHeader: Config.string("remoteUserHeader").pipe(
+		Config.option,
+		Config.map(
+			Option.flatMap((v) =>
+				v.trim() === "" ? Option.none() : Option.some(v.trim()),
+			),
+		),
+	),
+
+	/** Create a user the first time a trusted proxy names one that does not exist yet */
+	remoteUserAutoProvision: Config.boolean("remoteUserAutoProvision").pipe(
+		Config.withDefault(false),
+	),
+
+	/** Domain of the email address given to an auto-provisioned remote user, whose proxy supplies no email */
+	remoteUserEmailDomain: Config.string("remoteUserEmailDomain").pipe(
+		Config.withDefault("remote-user.invalid"),
+	),
+
+	/**
 	 * HTTP Basic Authentication toggle. Defaults to true; set BASIC_AUTH_ENABLED=false
 	 * to disable. When enabled, the server validates Authorization: Basic headers
 	 * against the auth_user table and emits WWW-Authenticate on 401.

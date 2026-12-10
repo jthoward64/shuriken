@@ -41,4 +41,6 @@ export interface HttpRequestContext {
 	 *   null — header absent; server uses default behavior (include all)
 	 */
 	readonly caldavTimezones: "T" | "F" | null;
+	/** The public DAV root hrefs are built from, absolute and without a trailing slash (see script-name.ts) */
+	readonly davRoot: string;
 }

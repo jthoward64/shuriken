@@ -62,13 +62,13 @@ type PrincipalPath = Extract<ResolvedDavPath, { kind: "principal" }>;
 const schedulingHref = (
 	collections: ReadonlyArray<CollectionRow>,
 	collectionType: "inbox" | "outbox",
-	origin: string,
+	davRoot: string,
 	principalSeg: string,
 ): string | undefined => {
 	const row = collections.find((c) => c.collectionType === collectionType);
 	return row === undefined
 		? undefined
-		: collectionHref(origin, principalSeg, collectionType, row.id);
+		: collectionHref(davRoot, principalSeg, collectionType, row.id);
 };
 
 /** The collections a depth:1 principal response enumerates, grouped by owner */
@@ -119,7 +119,7 @@ export const principalResponses = Effect.fn("dav.propfind.principal")(
 		const principalSvc = yield* PrincipalService;
 		const principalRow = yield* principalSvc.findById(path.principalId);
 		const displayName = principalRow.principal.displayName;
-		const principalHref = `${ctx.origin}/dav/principals/${path.principalSeg}/`;
+		const principalHref = `${ctx.davRoot}/principals/${path.principalSeg}/`;
 
 		// Resolved up front so the scheduling URLs are correct; reused at depth:1.
 		const collSvc = yield* CollectionService;
@@ -127,13 +127,13 @@ export const principalResponses = Effect.fn("dav.propfind.principal")(
 		const inboxHref = schedulingHref(
 			ownCollections,
 			"inbox",
-			ctx.origin,
+			ctx.davRoot,
 			path.principalSeg,
 		);
 		const outboxHref = schedulingHref(
 			ownCollections,
 			"outbox",
-			ctx.origin,
+			ctx.davRoot,
 			path.principalSeg,
 		);
 
@@ -183,13 +183,13 @@ export const principalResponses = Effect.fn("dav.propfind.principal")(
 			// consistency with other live properties. Clients that request it
 			// explicitly will always receive it.
 			[TIMEZONE_SERVICE_SET]: {
-				[cn(DAV_NS, "href")]: `${ctx.origin}/timezones`,
+				[cn(DAV_NS, "href")]: `${ctx.davRoot}/timezones`,
 			},
 			// RFC 3744 §4.4: groups this user belongs to. Single <D:group-membership>
 			// element with one <D:href> child per group (not one wrapper per href).
 			[DAV_GROUP_MEMBERSHIP]: {
 				[cn(DAV_NS, "href")]: memberOfGroups.map(
-					(g) => `${ctx.origin}/dav/groups/${g.principal.id}/`,
+					(g) => `${ctx.davRoot}/groups/${g.principal.id}/`,
 				),
 			},
 			// RFC 3744 §5.6: server operates grant-only, no-invert
@@ -216,7 +216,7 @@ export const principalResponses = Effect.fn("dav.propfind.principal")(
 			(principalPrivileges as ReadonlyArray<string>).includes("DAV:read-acl")
 		) {
 			const aces = yield* acl.getAces(path.principalId, "principal");
-			allProps[DAV_ACL] = buildAclValue(aces, ctx.origin);
+			allProps[DAV_ACL] = buildAclValue(aces, ctx.davRoot);
 		}
 		for (const [clark, xmlValue] of Object.entries(
 			readDeadProperties(principalRow.principal.clientProperties),

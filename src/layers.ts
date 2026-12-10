@@ -126,12 +126,20 @@ const AppPasswordServiceFull = AppPasswordServiceLive.pipe(
 const OidcServiceFull = OidcServiceLive.pipe(Layer.provide(InfraLayer));
 
 // ---------------------------------------------------------------------------
-// Auth layer — composite implementation; tries auto-login → session → basic on
-// every request and returns the first authenticated result.
+// Auth layer — composite implementation; tries auto-login → session → remote
+// user → basic on every request and returns the first authenticated result.
 // ---------------------------------------------------------------------------
 
+// The remote-user step finds and provisions users
+const AuthUsers = UserDomainLayer.pipe(Layer.provide(InfraLayer));
+const AuthProvisioning = ProvisioningDomainLayer.pipe(
+	Layer.provide(InfraLayer),
+);
+
 export const AuthLayer = CompositeAuthLayer.pipe(
-	Layer.provide(Layer.mergeAll(InfraLayer, SessionServiceFull)),
+	Layer.provide(
+		Layer.mergeAll(InfraLayer, SessionServiceFull, AuthUsers, AuthProvisioning),
+	),
 );
 
 // ---------------------------------------------------------------------------

@@ -19,11 +19,11 @@ import type { InstanceRow } from "#src/services/instance/repository.ts";
  * used (slug or UUID) so that response hrefs match the request URL.
  */
 export const collectionHref = (
-	origin: string,
+	davRoot: string,
 	principalSeg: string,
 	ns: string,
 	collectionSeg: string,
-): string => `${origin}/dav/principals/${principalSeg}/${ns}/${collectionSeg}/`;
+): string => `${davRoot}/principals/${principalSeg}/${ns}/${collectionSeg}/`;
 
 /** Human-readable DAV:displayname for each per-type home collection. */
 export const COLLECTION_HOME_DISPLAYNAME: Record<CollectionNamespace, string> =
@@ -37,7 +37,7 @@ export const COLLECTION_HOME_DISPLAYNAME: Record<CollectionNamespace, string> =
 
 /** The collection an href is built under, as the client addressed it. */
 export interface CollectionLocation {
-	readonly origin: string;
+	readonly davRoot: string;
 	readonly principalSeg: string;
 	readonly ns: string;
 	readonly collectionSeg: string;
@@ -53,8 +53,8 @@ export const instanceHref = (
 	at: CollectionLocation,
 	instanceSeg: string,
 ): string => {
-	const { origin, principalSeg, ns, collectionSeg } = at;
-	return `${origin}/dav/principals/${principalSeg}/${ns}/${collectionSeg}/${encodeSegment(instanceSeg)}`;
+	const { davRoot, principalSeg, ns, collectionSeg } = at;
+	return `${davRoot}/principals/${principalSeg}/${ns}/${collectionSeg}/${encodeSegment(instanceSeg)}`;
 };
 
 /**

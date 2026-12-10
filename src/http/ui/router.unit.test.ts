@@ -80,6 +80,7 @@ const makeCtx = (path: string, method = "GET"): HttpRequestContext => ({
 	auth: authenticated,
 	clientIp: Option.none(),
 	caldavTimezones: null,
+	davRoot: "http://localhost/dav",
 });
 
 const stubLayers = Layer.mergeAll(
@@ -91,6 +92,9 @@ const stubLayers = Layer.mergeAll(
 		auth: {
 			mode: "single-user" as const,
 			trustedProxies: "*",
+			remoteUserHeader: Option.none<string>(),
+			remoteUserAutoProvision: false,
+			remoteUserEmailDomain: "remote-user.invalid",
 			adminEmail: Option.none(),
 			adminPassword: Option.none(),
 			adminSlug: Option.none(),

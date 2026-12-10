@@ -153,7 +153,7 @@ export const pushRegisterHandler = (
 		return new Response(null, {
 			status: HTTP_NO_CONTENT,
 			headers: {
-				Location: `${ctx.url.origin}/dav/push-subscriptions/${registration.subscription.id}`,
+				Location: `${ctx.davRoot}/push-subscriptions/${registration.subscription.id}`,
 				Expires: toHttpDate(registration.expiresAt),
 			},
 		});

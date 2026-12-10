@@ -43,7 +43,7 @@ export interface MultigetParams {
 	/** Entity type to pass to ComponentRepository.loadTree. */
 	readonly entityType: EntityType;
 	/** Origin for ACL checks. */
-	readonly origin: string;
+	readonly davRoot: string;
 	/**
 	 * Apply subsetting and serialize the IrDocument to a string. `hasFullRead`
 	 * is false when the caller holds only CALDAV:read-free-busy (not

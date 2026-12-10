@@ -183,7 +183,7 @@ export const syncCollectionHandler = (
 			(COLLECTION_TYPE_TO_NAMESPACE as Record<string, string>)[
 				collRow.collectionType
 			] ?? "col";
-		const hrefBase = `${ctx.url.origin}/dav/principals/${path.principalSeg}/${ns}/${path.collectionSeg}`;
+		const hrefBase = `${ctx.davRoot}/principals/${path.principalSeg}/${ns}/${path.collectionSeg}`;
 
 		const responses: Array<DavResponse> = [];
 

@@ -50,7 +50,7 @@ export const rootResponses = (
 	ctx: PropfindContext,
 ): ReadonlyArray<DavResponse> => [
 	{
-		href: `${ctx.origin}/dav/`,
+		href: `${ctx.davRoot}/`,
 		propstats: splitPropstats(
 			{
 				[RESOURCETYPE]: { [cn(DAV_NS, "collection")]: "" },
@@ -74,7 +74,7 @@ export const principalCollectionResponses = Effect.fn(
 )(function* (ctx: PropfindContext) {
 	const responses: Array<DavResponse> = [
 		{
-			href: `${ctx.origin}/dav/principals/`,
+			href: `${ctx.davRoot}/principals/`,
 			propstats: splitPropstats(
 				{
 					[RESOURCETYPE]: { [cn(DAV_NS, "collection")]: "" },
@@ -92,7 +92,7 @@ export const principalCollectionResponses = Effect.fn(
 	}
 	const principalRepo = yield* PrincipalRepository;
 	for (const p of yield* principalRepo.listAll()) {
-		const pHref = `${ctx.origin}/dav/principals/${p.principal.id}/`;
+		const pHref = `${ctx.davRoot}/principals/${p.principal.id}/`;
 		responses.push({
 			href: pHref,
 			propstats: splitPropstats(
@@ -137,8 +137,7 @@ export const collectionHomeResponses = Effect.fn("dav.propfind.home")(
 			[RESOURCETYPE]: { [cn(DAV_NS, "collection")]: "" },
 			[DISPLAYNAME]: COLLECTION_HOME_DISPLAYNAME[path.namespace],
 			[DAV_OWNER]: {
-				[cn(DAV_NS, "href")]:
-					`${ctx.origin}/dav/principals/${path.principalId}/`,
+				[cn(DAV_NS, "href")]: `${ctx.davRoot}/principals/${path.principalId}/`,
 			},
 			[CURRENT_USER_PRINCIPAL]: {
 				[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
@@ -154,7 +153,7 @@ export const collectionHomeResponses = Effect.fn("dav.propfind.home")(
 		);
 		const responses: Array<DavResponse> = [
 			{
-				href: `${ctx.origin}/dav/principals/${path.principalSeg}/${path.namespace}/`,
+				href: `${ctx.davRoot}/principals/${path.principalSeg}/${path.namespace}/`,
 				propstats: splitPropstats(homeProps, ctx.request),
 			},
 		];
@@ -190,7 +189,7 @@ export const groupResponses = Effect.fn("dav.propfind.group")(function* (
 	const members = yield* groupSvc.listMembers(GroupId(path.groupId));
 	return [
 		{
-			href: `${ctx.origin}/dav/groups/${path.groupSeg}/`,
+			href: `${ctx.davRoot}/groups/${path.groupSeg}/`,
 			propstats: splitPropstats(
 				{
 					[RESOURCETYPE]: { [cn(DAV_NS, "principal")]: "" },
@@ -198,7 +197,7 @@ export const groupResponses = Effect.fn("dav.propfind.group")(function* (
 						groupRow.principal.displayName ?? groupRow.principal.slug,
 					[DAV_GROUP_MEMBER_SET]: members.map((m) => ({
 						[cn(DAV_NS, "href")]:
-							`${ctx.origin}/dav/principals/${m.principal.id}/`,
+							`${ctx.davRoot}/principals/${m.principal.id}/`,
 					})),
 					[CURRENT_USER_PRINCIPAL]: {
 						[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
@@ -245,7 +244,7 @@ export const instanceResponses = Effect.fn("dav.propfind.instance")(function* (
 		// RFC 3744 §5.1: owner inherited from the parent collection
 		[DAV_OWNER]: {
 			[cn(DAV_NS, "href")]:
-				`${ctx.origin}/dav/principals/${instCollRow.ownerPrincipalId}/`,
+				`${ctx.davRoot}/principals/${instCollRow.ownerPrincipalId}/`,
 		},
 	};
 
@@ -266,14 +265,14 @@ export const instanceResponses = Effect.fn("dav.propfind.instance")(function* (
 	// DAV:acl — RFC 3744 §5.5: only when the caller holds read-acl.
 	if ((instancePrivileges as ReadonlyArray<string>).includes("DAV:read-acl")) {
 		const aces = yield* acl.getAces(path.instanceId, "instance");
-		live[DAV_ACL] = buildAclValue(aces, ctx.origin);
+		live[DAV_ACL] = buildAclValue(aces, ctx.davRoot);
 	}
 
 	return [
 		{
 			href: instanceHref(
 				{
-					origin: ctx.origin,
+					davRoot: ctx.davRoot,
 					principalSeg: path.principalSeg,
 					ns: path.namespace,
 					collectionSeg: path.collectionSeg,

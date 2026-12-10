@@ -31,6 +31,7 @@ const fakeCtx: HttpRequestContext = {
 	auth: new Unauthenticated(),
 	clientIp: Option.none(),
 	caldavTimezones: null,
+	davRoot: "http://localhost/dav",
 };
 
 describe("optionsHandler", () => {

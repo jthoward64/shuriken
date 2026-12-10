@@ -107,7 +107,7 @@ export const ACL_RESTRICTIONS_VALUE: Readonly<Record<ClarkName, unknown>> = {
  */
 export const buildAclValue = (
 	aces: ReadonlyArray<AceRow>,
-	origin: string,
+	davRoot: string,
 ): Record<ClarkName, unknown> => ({
 	[cn(DAV_NS, "ace")]: aces.map((ace) => {
 		const principal: Record<ClarkName, unknown> =
@@ -121,7 +121,7 @@ export const buildAclValue = (
 							? { [cn(DAV_NS, "self")]: "" }
 							: ({
 									[cn(DAV_NS, "href")]:
-										`${origin}/dav/principals/${ace.principalId}/`,
+										`${davRoot}/principals/${ace.principalId}/`,
 								} as Record<ClarkName, unknown>);
 
 		const aceObj: Record<ClarkName, unknown> = {

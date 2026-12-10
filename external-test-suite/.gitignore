@@ -7,3 +7,9 @@ results/
 
 # litmus writes these debug artifacts into its suite dir at runtime
 litmus/*.log
+
+# The iMIP harness keeps its env file, logs and container ids here
+imip/.state/
+
+# The OpenCloud harness keeps its env file, logs and container ids here
+opencloud/.state/

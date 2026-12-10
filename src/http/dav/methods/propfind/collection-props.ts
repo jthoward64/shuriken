@@ -159,7 +159,7 @@ const addComponentSetProps = (
 const addSchedulingProps = (
 	props: Record<ClarkName, unknown>,
 	row: CollectionRow,
-	origin: string,
+	davRoot: string,
 ): void => {
 	if (
 		row.collectionType === "calendar" ||
@@ -171,20 +171,20 @@ const addSchedulingProps = (
 		};
 	}
 	if (
-		origin !== "" &&
+		davRoot !== "" &&
 		row.collectionType === "inbox" &&
 		row.scheduleDefaultCalendarId !== null
 	) {
 		props[SCHEDULE_DEFAULT_CAL_URL] = {
 			[cn(DAV_NS, "href")]:
-				`${origin}/dav/principals/${row.ownerPrincipalId}/cal/${row.scheduleDefaultCalendarId}/`,
+				`${davRoot}/principals/${row.ownerPrincipalId}/cal/${row.scheduleDefaultCalendarId}/`,
 		};
 	}
 };
 
 /** The per-caller live properties every collection response carries */
 export interface CollectionLiveProps {
-	readonly origin: string;
+	readonly davRoot: string;
 	// Member enumerations (depth:1) need the same live, per-caller properties a
 	// direct depth:0 request returns — most importantly current-user-privilege-set,
 	// which clients like iOS read on each calendar/addressbook to decide whether
@@ -203,7 +203,7 @@ export const buildCollectionProps = (
 	row: CollectionRow,
 	live: CollectionLiveProps,
 ): Record<ClarkName, unknown> => {
-	const { origin } = live;
+	const { davRoot } = live;
 	const props: Record<ClarkName, unknown> = {
 		[RESOURCETYPE]: resourcetypeFor(row.collectionType),
 		[GETLASTMODIFIED]: toRfc1123(row.updatedAt),
@@ -231,7 +231,7 @@ export const buildCollectionProps = (
 	addDescriptiveProps(props, row);
 	addComponentSetProps(props, row);
 	addCapacityProps(props, row);
-	addSchedulingProps(props, row, origin);
+	addSchedulingProps(props, row, davRoot);
 
 	// Default calendar-color (Apple ns) for calendar collections — picked
 	// deterministically from the row id so the same calendar always renders
@@ -251,10 +251,10 @@ export const buildCollectionProps = (
 		[cn(DAV_NS, "href")]: live.actingPrincipalHref,
 	};
 	props[CURRENT_USER_PRIVILEGE_SET] = buildPrivilegeSet(live.privileges);
-	if (origin !== "") {
+	if (davRoot !== "") {
 		// RFC 3744 §5.1: owner of this resource
 		props[DAV_OWNER] = {
-			[cn(DAV_NS, "href")]: `${origin}/dav/principals/${row.ownerPrincipalId}/`,
+			[cn(DAV_NS, "href")]: `${davRoot}/principals/${row.ownerPrincipalId}/`,
 		};
 	}
 

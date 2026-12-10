@@ -345,7 +345,7 @@ export const davRouter = (
 			});
 			return new Response(null, {
 				status: 301,
-				headers: { Location: "/dav/" },
+				headers: { Location: `${new URL(ctx.davRoot).pathname}/` },
 			});
 		}
 
