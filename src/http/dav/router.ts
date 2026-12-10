@@ -38,6 +38,7 @@ import type {
 	InstanceRepository,
 	InstanceService,
 } from "#src/services/instance/index.ts";
+import type { ObjectWriter } from "#src/services/object-writer/service.ts";
 import type { PrincipalRepository } from "#src/services/principal/index.ts";
 import type { PrincipalService } from "#src/services/principal/service.ts";
 import type { PushRepository } from "#src/services/push/repository.ts";
@@ -141,6 +142,7 @@ type DavServices =
 	| GroupService
 	| ExternalCalendarRepository
 	| SchedulingService
+	| ObjectWriter
 	| PushService
 	| PushRepository
 	| AppConfigService;

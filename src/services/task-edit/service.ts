@@ -8,16 +8,20 @@ import type {
 	DavError,
 	InternalError,
 } from "#src/domain/errors.ts";
-import type { CollectionId, EntityId, InstanceId } from "#src/domain/ids.ts";
+import type {
+	CollectionId,
+	EntityId,
+	InstanceId,
+	PrincipalId,
+} from "#src/domain/ids.ts";
 import type { TaskFormData } from "./types.ts";
 
 // ---------------------------------------------------------------------------
 // TaskEditService — UI-side wrapper around VTODO create/update/delete.
 //
-// Counterpart to CalEditService (events) and CardEditService (contacts) for
-// tasks. Owns UID generation, building the VTODO IR + wrapping it in a
-// single-component VCALENDAR, and persisting via Entity + Component +
-// InstanceService.
+// Counterpart to CalEditService for tasks. Owns UID generation and turning the
+// task form into a VCALENDAR; storing it, authorization and scheduling are
+// ObjectWriter's.
 // ---------------------------------------------------------------------------
 
 export interface TaskEditResult {
@@ -29,14 +33,17 @@ export interface TaskEditResult {
 
 export interface TaskEditServiceShape {
 	readonly create: (
+		actingPrincipalId: PrincipalId,
 		calendarId: CollectionId,
 		form: TaskFormData,
 	) => Effect.Effect<TaskEditResult, DatabaseError | DavError | InternalError>;
 	readonly update: (
+		actingPrincipalId: PrincipalId,
 		instanceId: InstanceId,
 		form: TaskFormData,
 	) => Effect.Effect<TaskEditResult, DatabaseError | DavError | InternalError>;
 	readonly delete: (
+		actingPrincipalId: PrincipalId,
 		instanceId: InstanceId,
 	) => Effect.Effect<void, DatabaseError | DavError | InternalError>;
 }

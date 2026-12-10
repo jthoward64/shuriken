@@ -16,6 +16,7 @@ import { GroupRepository } from "#src/services/group/repository.ts";
 import { GroupServiceLive } from "#src/services/group/service.live.ts";
 import { InstanceRepository } from "#src/services/instance/repository.ts";
 import { InstanceServiceLive } from "#src/services/instance/service.live.ts";
+import { ObjectWriterLive } from "#src/services/object-writer/service.live.ts";
 import { PrincipalRepository } from "#src/services/principal/repository.ts";
 import { PrincipalServiceLive } from "#src/services/principal/service.live.ts";
 import { SchedulingService } from "#src/services/scheduling/service.ts";
@@ -101,7 +102,7 @@ export function makeTestLayer(stores: TestStores) {
 		validateSchedulingChange: (_opts) => Effect.void,
 		processAfterDelete: (_opts) => Effect.void,
 		processOutboxPost: (_opts) => Effect.succeed([]),
-		deliverIncoming: (_opts) => Effect.succeed(false),
+		deliverIncoming: (_opts) => Effect.succeed("no-inbox" as const),
 		drainOutbox: () => Effect.succeed(0),
 	});
 	// The test environment doesn't model birthday generation; vCard write
@@ -147,7 +148,7 @@ export function makeTestLayer(stores: TestStores) {
 	);
 	const aclServiceLayer = AclServiceLive.pipe(Layer.provide(aclRepoLayer));
 
-	return Layer.mergeAll(
+	const base = Layer.mergeAll(
 		TestCryptoLayer,
 		userServiceLayer,
 		principalServiceLayer,
@@ -170,4 +171,5 @@ export function makeTestLayer(stores: TestStores) {
 		TestPushServiceLayer,
 		testDbClientLayer,
 	);
+	return Layer.merge(base, ObjectWriterLive.pipe(Layer.provide(base)));
 }

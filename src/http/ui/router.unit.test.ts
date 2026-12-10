@@ -34,7 +34,6 @@ import { EntityRepository } from "#src/services/entity/index.ts";
 import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import { SubscriptionService } from "#src/services/external-calendar/subscription.ts";
 import { GroupService } from "#src/services/group/index.ts";
-import { ImipDispatchService } from "#src/services/imip/dispatch.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import { InstanceRepository as InstanceRepoTag } from "#src/services/instance/repository.ts";
 import { OidcService } from "#src/services/oidc/service.ts";
@@ -318,15 +317,6 @@ const stubLayers = Layer.mergeAll(
 		findByUserId: () => Effect.succeed(Option.none()),
 		upsert: die,
 		delete: die,
-	}),
-	Layer.succeed(ImipDispatchService, {
-		dispatch: () =>
-			Effect.succeed({
-				sent: 0,
-				skippedLocal: 0,
-				skippedDisabled: 0,
-				failed: 0,
-			}),
 	}),
 	Layer.succeed(DatabaseClient, {} as unknown as DbClient),
 	Layer.succeed(ShareLinkService, {

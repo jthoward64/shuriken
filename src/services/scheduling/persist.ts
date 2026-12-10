@@ -28,28 +28,49 @@ const replaceTree = Effect.fn("SchedulingService.replaceTree")(function* (
 	yield* deps.componentRepo.insertTree(entityId, root);
 });
 
-/** Write updated SCHEDULE-STATUS params back to the stored tree */
-export const persistScheduleStatus = Effect.fn(
-	"SchedulingService.persistScheduleStatus",
+/** One SCHEDULE-STATUS to record on the ATTENDEE or ORGANIZER with this cal-address */
+export interface ScheduleStatusPatch {
+	readonly property: "ATTENDEE" | "ORGANIZER";
+	readonly calAddress: string;
+	readonly status: string;
+}
+
+/**
+ * Record SCHEDULE-STATUS values on a stored object in one locked write (RFC 6638
+ * §3.2.9, §7.3). Patches naming a property the object no longer has are
+ * skipped, as is the whole write when the object or its instance is gone. The
+ * Schedule-Tag stays (§3.2.10); the ETag follows the content.
+ */
+export const patchScheduleStatuses = Effect.fn(
+	"SchedulingService.patchScheduleStatuses",
 )(function* (
 	deps: SchedulingDeps,
 	entityId: EntityId,
-	calAddress: string,
-	status: string,
+	patches: ReadonlyArray<ScheduleStatusPatch>,
 ) {
-	const treeOpt = yield* deps.componentRepo.loadTree(entityId, "icalendar");
-	if (Option.isNone(treeOpt)) {
+	if (patches.length === 0) {
 		return;
 	}
 	yield* withTransaction(
-		replaceTree(
-			deps,
-			entityId,
-			Option.getOrElse(
-				applyScheduleStatus(treeOpt.value, "ATTENDEE", calAddress, status),
-				() => treeOpt.value,
-			),
-		),
+		Effect.gen(function* () {
+			yield* deps.repo.lockSchedulingObject(entityId);
+			const instanceOpt = yield* deps.repo.findLiveInstanceByEntity(entityId);
+			const treeOpt = yield* deps.componentRepo.loadTree(entityId, "icalendar");
+			if (Option.isNone(instanceOpt) || Option.isNone(treeOpt)) {
+				return;
+			}
+			const patched = patches.reduce(
+				(root, p) =>
+					Option.getOrElse(
+						applyScheduleStatus(root, p.property, p.calAddress, p.status),
+						() => root,
+					),
+				treeOpt.value,
+			);
+			if (patched !== treeOpt.value) {
+				yield* updateExistingSor(deps, instanceOpt.value, patched);
+			}
+		}),
 	).pipe(Effect.provideService(DatabaseClient, deps.db));
 });
 

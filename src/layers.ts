@@ -41,11 +41,11 @@ import { ExternalCalendarSchedulerLayer } from "#src/services/external-calendar/
 import { SubscriptionServiceLive } from "#src/services/external-calendar/subscription.live.ts";
 import { ExternalCalendarSyncLayer } from "#src/services/external-calendar/sync.live.ts";
 import { GroupDomainLayer } from "#src/services/group/index.ts";
-import { ImipDispatchServiceLive } from "#src/services/imip/dispatch.live.ts";
 import { ImipInboundServiceLive } from "#src/services/imip/inbound.live.ts";
 import { LmtpServerLayer } from "#src/services/imip/lmtp-server.ts";
 import { InstanceDomainLayer } from "#src/services/instance/index.ts";
 import { MailerServiceLive } from "#src/services/mailer/service.live.ts";
+import { ObjectWriterLive } from "#src/services/object-writer/service.live.ts";
 import { OidcServiceLive } from "#src/services/oidc/service.live.ts";
 import { PrincipalDomainLayer } from "#src/services/principal/index.ts";
 import { ProvisioningDomainLayer } from "#src/services/provisioning/index.ts";
@@ -211,14 +211,19 @@ const MailerFull = MailerServiceLive.pipe(
 	Layer.provide(Layer.mergeAll(BaseAppLayer, EmailCredentialFull)),
 );
 const TrashServiceFull = TrashServiceLive.pipe(Layer.provide(BaseAppLayer));
-const CalEditServiceFull = CalEditServiceLive.pipe(Layer.provide(BaseAppLayer));
 const SchedulingFull = SchedulingDomainLayer.pipe(
 	Layer.provide(Layer.mergeAll(BaseAppLayer, MailerFull)),
 );
-const ImipInboundFull = ImipInboundServiceLive.pipe(
+const ObjectWriterFull = ObjectWriterLive.pipe(
 	Layer.provide(
-		Layer.mergeAll(BaseAppLayer, CalEditServiceFull, SchedulingFull),
+		Layer.mergeAll(BaseAppLayer, BirthdayServiceFull, SchedulingFull),
 	),
+);
+const CalEditServiceFull = CalEditServiceLive.pipe(
+	Layer.provide(Layer.mergeAll(BaseAppLayer, ObjectWriterFull)),
+);
+const ImipInboundFull = ImipInboundServiceLive.pipe(
+	Layer.provide(Layer.mergeAll(BaseAppLayer, SchedulingFull)),
 );
 
 // The outbound half of push delivery: a guarded POST to a client-supplied URL,
@@ -235,6 +240,7 @@ export const AppLayer = Layer.mergeAll(
 	// are already immediate hard-deletes in that mode; see TrashPurgeLayer).
 	TrashPurgeLayer.pipe(Layer.provide(BaseAppLayer)),
 	SchedulingFull,
+	ObjectWriterFull,
 	ExternalCalendarSyncFull,
 	SubscriptionServiceLive.pipe(
 		Layer.provide(Layer.mergeAll(BaseAppLayer, NetworkGuardServiceLive)),
@@ -245,13 +251,12 @@ export const AppLayer = Layer.mergeAll(
 	ContactCleanupServiceLive.pipe(Layer.provide(BaseAppLayer)),
 	ContactMergeServiceLive.pipe(Layer.provide(BaseAppLayer)),
 	CalEditServiceFull,
-	TaskEditServiceLive.pipe(Layer.provide(BaseAppLayer)),
+	TaskEditServiceLive.pipe(
+		Layer.provide(Layer.mergeAll(BaseAppLayer, ObjectWriterFull)),
+	),
 	ShareLinkServiceLive.pipe(Layer.provide(BaseAppLayer)),
 	EmailCredentialFull,
 	MailerFull,
-	ImipDispatchServiceLive.pipe(
-		Layer.provide(Layer.mergeAll(BaseAppLayer, MailerFull)),
-	),
 	ImipInboundFull,
 	LmtpServerLayer.pipe(
 		Layer.provide(Layer.mergeAll(BaseAppLayer, ImipInboundFull)),
@@ -330,13 +335,13 @@ export {
 	GroupRepository,
 	GroupService,
 } from "#src/services/group/index.ts";
-export { ImipDispatchService } from "#src/services/imip/dispatch.ts";
 export { ImipInboundService } from "#src/services/imip/inbound.ts";
 export {
 	InstanceRepository,
 	InstanceService,
 } from "#src/services/instance/index.ts";
 export { MailerService } from "#src/services/mailer/service.ts";
+export { ObjectWriter } from "#src/services/object-writer/service.ts";
 export { OidcService } from "#src/services/oidc/service.ts";
 export {
 	PrincipalRepository,

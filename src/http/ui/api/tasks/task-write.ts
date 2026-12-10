@@ -8,7 +8,11 @@ import {
 	type DavError,
 	InternalError,
 } from "#src/domain/errors.ts";
-import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
+import {
+	type CollectionId,
+	EntityId,
+	type InstanceId,
+} from "#src/domain/ids.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
@@ -100,26 +104,20 @@ export const taskCreateHandler = (
 ): Effect.Effect<
 	Response,
 	DavError | DatabaseError | InternalError,
-	AclService | TaskEditService
+	TaskEditService
 > =>
 	Effect.gen(function* () {
 		const principal = yield* requireAuthenticated(ctx.auth);
-		const acl = yield* AclService;
-		const taskEdit = yield* TaskEditService;
-
-		yield* acl.check(
-			principal.principalId,
-			collectionId,
-			"collection",
-			"DAV:bind",
-		);
-
 		const form = yield* Effect.tryPromise({
 			try: () => req.formData(),
 			catch: (e) => new InternalError({ cause: e }),
 		});
-		yield* taskEdit.create(collectionId, parseTaskForm(form));
-
+		const taskEdit = yield* TaskEditService;
+		yield* taskEdit.create(
+			principal.principalId,
+			collectionId,
+			parseTaskForm(form),
+		);
 		return respondAfterWrite(ctx, collectionId);
 	});
 
@@ -134,29 +132,21 @@ export const taskUpdateHandler = (
 ): Effect.Effect<
 	Response,
 	DavError | DatabaseError | InternalError,
-	AclService | InstanceService | TaskEditService
+	InstanceService | TaskEditService
 > =>
 	Effect.gen(function* () {
 		const principal = yield* requireAuthenticated(ctx.auth);
-		const acl = yield* AclService;
-		const taskEdit = yield* TaskEditService;
-		const instanceSvc = yield* InstanceService;
-
-		const existing = yield* instanceSvc.findById(instanceId);
-		// Same check as a DAV PUT to an existing resource
-		yield* acl.check(
-			principal.principalId,
-			instanceId,
-			"instance",
-			"DAV:write-content",
-		);
-
+		const existing = yield* (yield* InstanceService).findById(instanceId);
 		const form = yield* Effect.tryPromise({
 			try: () => req.formData(),
 			catch: (e) => new InternalError({ cause: e }),
 		});
-		yield* taskEdit.update(instanceId, parseTaskForm(form));
-
+		const taskEdit = yield* TaskEditService;
+		yield* taskEdit.update(
+			principal.principalId,
+			instanceId,
+			parseTaskForm(form),
+		);
 		return respondAfterWrite(ctx, existing.collectionId);
 	});
 
@@ -171,22 +161,13 @@ export const taskDeleteHandler = (
 ): Effect.Effect<
 	Response,
 	DavError | DatabaseError | InternalError,
-	AclService | InstanceService | TaskEditService
+	InstanceService | TaskEditService
 > =>
 	Effect.gen(function* () {
 		const principal = yield* requireAuthenticated(ctx.auth);
-		const acl = yield* AclService;
+		const existing = yield* (yield* InstanceService).findById(instanceId);
 		const taskEdit = yield* TaskEditService;
-		const instanceSvc = yield* InstanceService;
-
-		const existing = yield* instanceSvc.findById(instanceId);
-		yield* acl.check(
-			principal.principalId,
-			CollectionId(existing.collectionId),
-			"collection",
-			"DAV:unbind",
-		);
-		yield* taskEdit.delete(instanceId);
+		yield* taskEdit.delete(principal.principalId, instanceId);
 		return respondAfterWrite(ctx, existing.collectionId);
 	});
 
@@ -233,7 +214,7 @@ export const taskToggleHandler = (
 		const form = vtodo ? parseVtodoToForm(vtodo) : emptyTaskForm;
 		const completed = form.status === "COMPLETED";
 
-		yield* taskEdit.update(instanceId, {
+		yield* taskEdit.update(principal.principalId, instanceId, {
 			...form,
 			status: completed ? "NEEDS-ACTION" : "COMPLETED",
 			percentComplete: completed ? "" : "100",

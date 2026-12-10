@@ -38,8 +38,8 @@ import { EntityRepository } from "#src/services/entity/index.ts";
 import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import { SubscriptionService } from "#src/services/external-calendar/subscription.ts";
 import { GroupRepository, GroupService } from "#src/services/group/index.ts";
-import { ImipDispatchService } from "#src/services/imip/dispatch.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
+import { ObjectWriter } from "#src/services/object-writer/service.ts";
 import { OidcService } from "#src/services/oidc/service.ts";
 import { PrincipalService } from "#src/services/principal/service.ts";
 import { ProvisioningService } from "#src/services/provisioning/service.ts";
@@ -292,6 +292,7 @@ const stubLayers = Layer.mergeAll(
 		deliverIncoming: die,
 		drainOutbox: die,
 	}),
+	Layer.succeed(ObjectWriter, { put: die, remove: die }),
 	IanaTimezoneServiceLive,
 	Layer.succeed(DatabaseClient, noOpRouterDb),
 	Layer.succeed(AppConfigService, {
@@ -467,15 +468,6 @@ const stubLayers = Layer.mergeAll(
 		findByUserId: () => Effect.succeed(Option.none()),
 		upsert: die,
 		delete: die,
-	}),
-	Layer.succeed(ImipDispatchService, {
-		dispatch: () =>
-			Effect.succeed({
-				sent: 0,
-				skippedLocal: 0,
-				skippedDisabled: 0,
-				failed: 0,
-			}),
 	}),
 	Layer.succeed(ShareLinkService, {
 		listForUser: () => Effect.succeed([]),

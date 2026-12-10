@@ -39,6 +39,7 @@ import type { ComponentRepository } from "#src/services/component/index.ts";
 import type { EntityRepository } from "#src/services/entity/index.ts";
 import type { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import type { InstanceService } from "#src/services/instance/index.ts";
+import type { ObjectWriter } from "#src/services/object-writer/service.ts";
 import type { SchedulingService } from "#src/services/scheduling/service.ts";
 import type { CalTimezoneRepository } from "#src/services/timezone/index.ts";
 import { runFailure, runSuccess } from "#src/testing/effect.ts";
@@ -200,6 +201,7 @@ const run = <A>(
 		| CollectionService
 		| ExternalCalendarRepository
 		| SchedulingService
+		| ObjectWriter
 		| DatabaseClient
 	>,
 ) => runSuccess(effect.pipe(Effect.orDie), env.toLayer());
@@ -220,6 +222,7 @@ const runErr = (
 		| CollectionService
 		| ExternalCalendarRepository
 		| SchedulingService
+		| ObjectWriter
 		| DatabaseClient
 	>,
 ) => runFailure(effect, env.toLayer());

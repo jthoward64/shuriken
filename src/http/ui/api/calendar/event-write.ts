@@ -1,14 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Option } from "effect";
-import { editTargetOf } from "#src/data/icalendar/series.ts";
+import { Effect } from "effect";
 import {
 	type DatabaseError,
 	type DavError,
 	InternalError,
 } from "#src/domain/errors.ts";
-import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
+import type { CollectionId, InstanceId } from "#src/domain/ids.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
@@ -16,18 +15,10 @@ import {
 	eventWhenFromInputs,
 	recurrenceBoundsFromInputs,
 } from "#src/http/ui/helpers/when-inputs.ts";
-import { AclService } from "#src/services/acl/service.ts";
 import { CalEditService } from "#src/services/cal-edit/service.ts";
 import type { EventFormData } from "#src/services/cal-edit/types.ts";
 import { emptyEventForm } from "#src/services/cal-edit/types.ts";
-import type { CollectionRepository } from "#src/services/collection/index.ts";
-import { ComponentRepository } from "#src/services/component/index.ts";
-import { extractAttendeeAddresses } from "#src/services/imip/build-message.ts";
-import type { ImipDispatchService } from "#src/services/imip/dispatch.ts";
-import { fireAndForgetDispatch } from "#src/services/imip/event-hook.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
-import type { IanaTimezoneService } from "#src/services/timezone/iana.ts";
-import type { UserService } from "#src/services/user/index.ts";
 
 const LIST_SEPARATOR = /[\n,]/u;
 
@@ -112,38 +103,20 @@ export const eventCreateHandler = (
 ): Effect.Effect<
 	Response,
 	DavError | DatabaseError | InternalError,
-	| AclService
-	| CalEditService
-	| ComponentRepository
-	| ImipDispatchService
-	| InstanceService
-	| UserService
-	| CollectionRepository
-	| IanaTimezoneService
+	CalEditService
 > =>
 	Effect.gen(function* () {
 		const principal = yield* requireAuthenticated(ctx.auth);
-		const acl = yield* AclService;
-		const calEdit = yield* CalEditService;
-
-		yield* acl.check(
-			principal.principalId,
-			collectionId,
-			"collection",
-			"DAV:bind",
-		);
-
 		const form = yield* Effect.tryPromise({
 			try: () => req.formData(),
 			catch: (e) => new InternalError({ cause: e }),
 		});
-		const created = yield* calEdit.create(collectionId, parseEventForm(form));
-		yield* fireAndForgetDispatch(
-			"REQUEST",
-			created.instanceId,
-			principal.userId,
+		const calEdit = yield* CalEditService;
+		yield* calEdit.create(
+			principal.principalId,
+			collectionId,
+			parseEventForm(form),
 		);
-
 		return respondAfterWrite(ctx, collectionId);
 	});
 
@@ -158,72 +131,21 @@ export const eventUpdateHandler = (
 ): Effect.Effect<
 	Response,
 	DavError | DatabaseError | InternalError,
-	| AclService
-	| CalEditService
-	| ComponentRepository
-	| ImipDispatchService
-	| InstanceService
-	| UserService
-	| CollectionRepository
-	| IanaTimezoneService
+	CalEditService | InstanceService
 > =>
 	Effect.gen(function* () {
 		const principal = yield* requireAuthenticated(ctx.auth);
-		const acl = yield* AclService;
-		const calEdit = yield* CalEditService;
-		const instanceSvc = yield* InstanceService;
-
-		const existing = yield* instanceSvc.findById(instanceId);
-		// Same check as a DAV PUT to an existing resource
-		yield* acl.check(
-			principal.principalId,
-			instanceId,
-			"instance",
-			"DAV:write-content",
-		);
-
+		const existing = yield* (yield* InstanceService).findById(instanceId);
 		const form = yield* Effect.tryPromise({
 			try: () => req.formData(),
 			catch: (e) => new InternalError({ cause: e }),
 		});
-
-		// Capture the pre-edit attendee set so we can fire CANCEL to any
-		// addresses dropped by the new form. Without this, removed
-		// attendees would keep the meeting on their calendar.
-		const componentRepo = yield* ComponentRepository;
-		const preTree = yield* componentRepo.loadTree(
-			EntityId(existing.entityId),
-			"icalendar",
+		const calEdit = yield* CalEditService;
+		yield* calEdit.update(
+			principal.principalId,
+			instanceId,
+			parseEventForm(form),
 		);
-		const preAttendees: ReadonlyArray<string> =
-			preTree._tag === "Some"
-				? extractAttendeeAddresses(
-						Option.getOrUndefined(editTargetOf(preTree.value, "VEVENT")) ?? {
-							name: "VEVENT",
-							properties: [],
-							components: [],
-						},
-					)
-				: [];
-
-		const parsed = parseEventForm(form);
-		yield* calEdit.update(instanceId, parsed);
-
-		const lowerSet = new Set(
-			parsed.attendees.map((a) => a.toLowerCase().trim()),
-		);
-		const removed = preAttendees.filter((a) => !lowerSet.has(a.toLowerCase()));
-
-		yield* fireAndForgetDispatch("REQUEST", instanceId, principal.userId);
-		if (removed.length > 0) {
-			yield* fireAndForgetDispatch(
-				"CANCEL",
-				instanceId,
-				principal.userId,
-				removed,
-			);
-		}
-
 		return respondAfterWrite(ctx, existing.collectionId);
 	});
 
@@ -238,31 +160,12 @@ export const eventDeleteHandler = (
 ): Effect.Effect<
 	Response,
 	DavError | DatabaseError | InternalError,
-	| AclService
-	| CalEditService
-	| ComponentRepository
-	| ImipDispatchService
-	| InstanceService
-	| UserService
-	| CollectionRepository
-	| IanaTimezoneService
+	CalEditService | InstanceService
 > =>
 	Effect.gen(function* () {
 		const principal = yield* requireAuthenticated(ctx.auth);
-		const acl = yield* AclService;
+		const existing = yield* (yield* InstanceService).findById(instanceId);
 		const calEdit = yield* CalEditService;
-		const instanceSvc = yield* InstanceService;
-
-		const existing = yield* instanceSvc.findById(instanceId);
-		yield* acl.check(
-			principal.principalId,
-			CollectionId(existing.collectionId),
-			"collection",
-			"DAV:unbind",
-		);
-		// Fire CANCEL *before* the delete so the IR tree is still readable
-		// when the dispatcher loads it on its forked fiber.
-		yield* fireAndForgetDispatch("CANCEL", instanceId, principal.userId);
-		yield* calEdit.delete(instanceId);
+		yield* calEdit.delete(principal.principalId, instanceId);
 		return respondAfterWrite(ctx, existing.collectionId);
 	});

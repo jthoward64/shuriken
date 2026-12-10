@@ -13,21 +13,8 @@ import {
 	type DavError,
 	InternalError,
 } from "#src/domain/errors.ts";
-import {
-	CollectionId,
-	type EntityId,
-	type InstanceId,
-	PrincipalId,
-	type UserId,
-} from "#src/domain/ids.ts";
+import { PrincipalId } from "#src/domain/ids.ts";
 import { parseEmail } from "#src/domain/types/strings.ts";
-import { parseVeventToForm } from "#src/services/cal-edit/parse-vevent.ts";
-import { CalEditService } from "#src/services/cal-edit/service.ts";
-import { CollectionRepository } from "#src/services/collection/repository.ts";
-import { ComponentRepository } from "#src/services/component/index.ts";
-import { EntityRepository } from "#src/services/entity/index.ts";
-import { InstanceService } from "#src/services/instance/index.ts";
-import { InstanceRepository } from "#src/services/instance/repository.ts";
 import { SchedulingService } from "#src/services/scheduling/service.ts";
 import { UserRepository } from "#src/services/user/repository.ts";
 import { originatorsAuthenticated } from "./authentication-results.ts";
@@ -43,18 +30,10 @@ const VCALENDAR_MARKER = /BEGIN:VCALENDAR/iu;
 // ---------------------------------------------------------------------------
 // Live ImipInboundService — see inbound.ts for the contract.
 //
-// Routing rules:
-//   * REPLY → delivered through SchedulingService, as an on-server reply is,
-//     when it is addressed to the event's organizer.
-//   * REQUEST/CANCEL for an existing UID in the recipient's primary
-//     calendar → apply via CalEditService.update (or .delete for CANCEL).
-//   * REQUEST for a new UID → CalEditService.create on the primary calendar.
-//   * Anything else → MalformedIcs.
-//
-// "Primary calendar" is the one with `slug = "primary"` and
-// `collection_type = "calendar"`. Future enhancement: route to a dedicated
-// scheduling inbox collection (RFC 6638) but for v1 dropping into primary
-// is the simplest useful behaviour.
+// Every iTIP method is delivered through SchedulingService, as an on-server
+// message is: into the recipient's scheduling Inbox and applied to their
+// calendars (RFC 6638 §4). A REPLY must be addressed to the event's
+// organizer.
 // ---------------------------------------------------------------------------
 
 /** The text/calendar body of an inbound message, if it carries one */
@@ -94,56 +73,6 @@ const uidOf = (vevent: IrComponent): Option.Option<string> => {
 	}
 	return Option.none();
 };
-
-/**
- * Whether an inbound message claiming to be from `incomingOrganizer` about
- * `recipientEmail` is authorized to modify/cancel `existingVevent`. Checks
- * only run against fields the stored event actually records — an event with
- * no ORGANIZER/ATTENDEE on file (e.g. created locally, never scheduled)
- * can't be authenticated this way and is left unauthenticated as before.
- */
-const isAuthorizedSender = (
-	existingVevent: IrComponent,
-	incomingOrganizer: Option.Option<string>,
-	recipientEmail: string,
-): boolean => {
-	const existingOrganizer = extractOrganizerAddress(existingVevent);
-	if (
-		Option.isSome(existingOrganizer) &&
-		existingOrganizer.value !==
-			Option.getOrUndefined(incomingOrganizer)?.toLowerCase()
-	) {
-		return false;
-	}
-	const existingAttendees = extractAttendeeAddresses(existingVevent).map((a) =>
-		a.toLowerCase(),
-	);
-	return (
-		existingAttendees.length === 0 ||
-		existingAttendees.includes(recipientEmail.toLowerCase())
-	);
-};
-
-/** An existing calendar object resource matched by UID */
-interface ExistingEvent {
-	readonly entityId: EntityId;
-	readonly instanceId: InstanceId;
-}
-
-/** Locate the recipient's stored copy of a UID, if they already have one */
-const findExistingByUid = Effect.fn("imip.inbound.findExistingByUid")(
-	function* (collectionId: CollectionId, uid: string) {
-		const entityRepo = yield* EntityRepository;
-		const rows = yield* entityRepo.listActiveInstancesWithUid(collectionId);
-		return Option.map(
-			Option.fromNullishOr(rows.find((r) => r.logicalUid === uid)),
-			(match): ExistingEvent => ({
-				entityId: match.entityId,
-				instanceId: match.instanceId,
-			}),
-		);
-	},
-);
 
 // The raw header lines of a mailparser result; the package ships no types
 const decodeHeaderLines = Schema.decodeUnknownOption(
@@ -226,54 +155,43 @@ const decodeImipMessage = Effect.fn("imip.inbound.decodeMessage")(function* (
 	return payload;
 });
 
-/** Reject an update unless the stored copy authenticates the claimed sender */
-const isSenderAuthorized = Effect.fn("imip.inbound.isSenderAuthorized")(
-	function* (
-		existing: ExistingEvent,
-		payload: ImipPayload,
-		recipientEmail: string,
-	) {
-		const componentRepo = yield* ComponentRepository;
-		const existingTreeOpt = yield* componentRepo.loadTree(
-			existing.entityId,
-			"icalendar",
-		);
-		return Option.match(Option.flatMap(existingTreeOpt, veventOf), {
-			onNone: () => true,
-			onSome: (existingVevent) =>
-				isAuthorizedSender(
-					existingVevent,
-					extractOrganizerAddress(payload.vevent),
-					recipientEmail,
-				),
-		});
-	},
-);
+/** Whether a REPLY is addressed to the organizer of the event it answers */
+const isReplyToOrganizer = (
+	payload: ImipPayload,
+	recipientEmail: string,
+): boolean =>
+	payload.method !== "REPLY" ||
+	Option.contains(
+		extractOrganizerAddress(payload.vevent),
+		recipientEmail.toLowerCase(),
+	);
 
-/** An attendee's REPLY, applied to the organizer's copy through scheduling; refused unless the recipient is the event's organizer */
-const deliverReply = Effect.fn("imip.inbound.deliverReply")(function* (
+/** Hand the message to scheduling as an on-server one would be; REQUEST and CANCEL are refused there unless they come from the organizer of the recipient's copy */
+const deliver = Effect.fn("imip.inbound.deliver")(function* (
 	recipientPrincipalId: PrincipalId,
 	recipientEmail: string,
 	payload: ImipPayload,
 ) {
-	if (
-		!Option.contains(
-			extractOrganizerAddress(payload.vevent),
-			recipientEmail.toLowerCase(),
-		)
-	) {
-		return {
-			_tag: "SenderNotAuthorized" as const,
-			recipientEmail,
-			uid: payload.uid,
-		};
+	const refused = {
+		_tag: "SenderNotAuthorized" as const,
+		recipientEmail,
+		uid: payload.uid,
+	};
+	if (!isReplyToOrganizer(payload, recipientEmail)) {
+		return refused;
 	}
 	const scheduling = yield* SchedulingService;
-	yield* scheduling.deliverIncoming({
+	const delivery = yield* scheduling.deliverIncoming({
 		recipientPrincipalId,
 		doc: payload.doc,
 		uid: payload.uid,
 	});
+	if (delivery === "refused") {
+		return refused;
+	}
+	if (delivery === "no-inbox") {
+		return { _tag: "MissingCalendar" as const, recipientEmail };
+	}
 	return {
 		_tag: "Applied" as const,
 		method: payload.method,
@@ -282,84 +200,13 @@ const deliverReply = Effect.fn("imip.inbound.deliverReply")(function* (
 	};
 });
 
-/** Apply a decoded payload to the recipient's primary calendar */
-const applyPayload = Effect.fn("imip.inbound.applyPayload")(function* (
-	target: {
-		readonly calendarId: CollectionId;
-		readonly recipientEmail: string;
-	},
-	payload: ImipPayload,
-) {
-	const calEdit = yield* CalEditService;
-	const existing = yield* findExistingByUid(target.calendarId, payload.uid);
-
-	if (
-		Option.isSome(existing) &&
-		!(yield* isSenderAuthorized(existing.value, payload, target.recipientEmail))
-	) {
-		return {
-			_tag: "SenderNotAuthorized" as const,
-			recipientEmail: target.recipientEmail,
-			uid: payload.uid,
-		};
-	}
-
-	if (payload.method === "CANCEL") {
-		if (Option.isSome(existing)) {
-			yield* calEdit.delete(existing.value.instanceId);
-		}
-	} else if (Option.isSome(existing)) {
-		// REQUEST applies the organizer's new state
-		yield* calEdit.update(
-			existing.value.instanceId,
-			parseVeventToForm(payload.vevent),
-		);
-	} else {
-		yield* calEdit.create(
-			target.calendarId,
-			parseVeventToForm(payload.vevent),
-			payload.uid,
-		);
-	}
-	return {
-		_tag: "Applied" as const,
-		method: payload.method,
-		recipientEmail: target.recipientEmail,
-		uid: payload.uid,
-	};
-});
-
-/** The recipient's primary calendar - slug "primary", not deleted */
-const findPrimaryCalendar = Effect.fn("imip.inbound.findPrimaryCalendar")(
-	function* (principalId: PrincipalId) {
-		const collRepo = yield* CollectionRepository;
-		const collections = yield* collRepo.listByOwner(principalId);
-		return Option.fromNullishOr(
-			collections.find(
-				(c) =>
-					c.collectionType === "calendar" &&
-					c.deletedAt === null &&
-					c.slug === "primary",
-			),
-		);
-	},
-);
-
 const process_ = (input: {
 	readonly recipientEmail: string;
 	readonly rawMessage: string;
 }): Effect.Effect<
 	ImipInboundOutcome,
 	DatabaseError | DavError | InternalError,
-	| AppConfigService
-	| CalEditService
-	| CollectionRepository
-	| ComponentRepository
-	| EntityRepository
-	| InstanceRepository
-	| InstanceService
-	| SchedulingService
-	| UserRepository
+	AppConfigService | SchedulingService | UserRepository
 > =>
 	Effect.gen(function* () {
 		const userRepo = yield* UserRepository;
@@ -403,31 +250,9 @@ const process_ = (input: {
 				uid: decoded.uid,
 			};
 		}
-		if (decoded.method === "REPLY") {
-			return yield* deliverReply(
-				PrincipalId(recipient.principal.id),
-				input.recipientEmail,
-				decoded,
-			);
-		}
-
-		// 3. Locate primary calendar.
-		const primary = yield* findPrimaryCalendar(
+		return yield* deliver(
 			PrincipalId(recipient.principal.id),
-		);
-		if (Option.isNone(primary)) {
-			return {
-				_tag: "MissingCalendar" as const,
-				recipientEmail: input.recipientEmail,
-			};
-		}
-
-		// 4. Apply by method.
-		return yield* applyPayload(
-			{
-				calendarId: CollectionId(primary.value.id),
-				recipientEmail: input.recipientEmail,
-			},
+			input.recipientEmail,
 			decoded,
 		);
 	});
@@ -435,32 +260,11 @@ const process_ = (input: {
 export const ImipInboundServiceLive = Layer.effect(
 	ImipInboundService,
 	Effect.gen(function* () {
-		const config = yield* AppConfigService;
-		const calEdit = yield* CalEditService;
-		const collRepo = yield* CollectionRepository;
-		const componentRepo = yield* ComponentRepository;
-		const entityRepo = yield* EntityRepository;
-		const instRepo = yield* InstanceRepository;
-		const instSvc = yield* InstanceService;
-		const scheduling = yield* SchedulingService;
-		const userRepo = yield* UserRepository;
+		const context = yield* Effect.context<
+			AppConfigService | SchedulingService | UserRepository
+		>();
 		return {
-			process: (input) =>
-				process_(input).pipe(
-					Effect.provideService(AppConfigService, config),
-					Effect.provideService(CalEditService, calEdit),
-					Effect.provideService(CollectionRepository, collRepo),
-					Effect.provideService(ComponentRepository, componentRepo),
-					Effect.provideService(EntityRepository, entityRepo),
-					Effect.provideService(InstanceRepository, instRepo),
-					Effect.provideService(InstanceService, instSvc),
-					Effect.provideService(SchedulingService, scheduling),
-					Effect.provideService(UserRepository, userRepo),
-				),
+			process: (input) => process_(input).pipe(Effect.provideContext(context)),
 		};
 	}),
 );
-
-// Sentinel — keeps unused-import lint quiet on imports that future revisions
-// will need (UserId for telemetry tagging).
-export type _UserIdSentinel = UserId;

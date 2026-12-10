@@ -3,8 +3,6 @@
 
 import { Duration, Effect, Option } from "effect";
 import { Temporal } from "temporal-polyfill";
-import { DatabaseClient } from "#src/db/client.ts";
-import { withTransaction } from "#src/db/transaction.ts";
 import type { EntityId } from "#src/domain/ids.ts";
 import type { PrincipalWithUser } from "#src/services/principal/repository.ts";
 import {
@@ -13,8 +11,7 @@ import {
 	type SendResult,
 } from "./delivery-outcome.ts";
 import type { SchedulingDeps } from "./deps.ts";
-import { updateExistingSor } from "./persist.ts";
-import { applyScheduleStatus } from "./sor-patch.ts";
+import { patchScheduleStatuses } from "./persist.ts";
 import type { ClaimedScheduleMessage } from "./types.ts";
 
 /** Messages claimed per pass */
@@ -26,43 +23,20 @@ const CLAIM_LEASE = Duration.minutes(CLAIM_LEASE_MINUTES);
 
 const MAILTO = /^mailto:/iu;
 
-/**
- * Record a delivery status on the stored object (RFC 6638 §3.2.9, §7.3): on
- * the recipient's ATTENDEE for a REQUEST or CANCEL, on the ORGANIZER for a
- * REPLY. Skipped when the object, its instance or that property is gone. The
- * Schedule-Tag stays (§3.2.10); the ETag follows the content.
- */
-const patchDeliveryStatus = Effect.fn("SchedulingService.patchDeliveryStatus")(
-	function* (
-		deps: SchedulingDeps,
-		entityId: EntityId,
-		msg: ClaimedScheduleMessage,
-		status: string,
-	) {
-		yield* withTransaction(
-			Effect.gen(function* () {
-				yield* deps.repo.lockSchedulingObject(entityId);
-				const instanceOpt = yield* deps.repo.findLiveInstanceByEntity(entityId);
-				const treeOpt = yield* deps.componentRepo.loadTree(
-					entityId,
-					"icalendar",
-				);
-				if (Option.isNone(instanceOpt) || Option.isNone(treeOpt)) {
-					return;
-				}
-				const patched = applyScheduleStatus(
-					treeOpt.value,
-					msg.method === "REPLY" ? "ORGANIZER" : "ATTENDEE",
-					msg.recipient,
-					status,
-				);
-				if (Option.isSome(patched)) {
-					yield* updateExistingSor(deps, instanceOpt.value, patched.value);
-				}
-			}),
-		).pipe(Effect.provideService(DatabaseClient, deps.db));
-	},
-);
+/** Record a delivery status on the recipient's ATTENDEE for a REQUEST or CANCEL, on the ORGANIZER for a REPLY */
+const patchDeliveryStatus = (
+	deps: SchedulingDeps,
+	entityId: EntityId,
+	msg: ClaimedScheduleMessage,
+	status: string,
+) =>
+	patchScheduleStatuses(deps, entityId, [
+		{
+			property: msg.method === "REPLY" ? "ORGANIZER" : "ATTENDEE",
+			calAddress: msg.recipient,
+			status,
+		},
+	]);
 
 /** A message whose sender's account is gone cannot be sent */
 const missingSender = Effect.fn("SchedulingService.missingSender")(function* (

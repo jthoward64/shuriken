@@ -8,15 +8,19 @@ import type {
 	DavError,
 	InternalError,
 } from "#src/domain/errors.ts";
-import type { CollectionId, EntityId, InstanceId } from "#src/domain/ids.ts";
+import type {
+	CollectionId,
+	EntityId,
+	InstanceId,
+	PrincipalId,
+} from "#src/domain/ids.ts";
 import type { EventFormData } from "./types.ts";
 
 // ---------------------------------------------------------------------------
-// CalEditService — UI-side wrapper around event create/update/delete.
+// CalEditService — UI-side event create/update/delete.
 //
-// Counterpart to CardEditService for calendar events. Owns UID generation,
-// building the VEVENT IR + wrapping it in a single-event VCALENDAR, and
-// persisting via Entity + Component + InstanceService.
+// Owns UID generation and turning the event form into a VCALENDAR; storing it,
+// authorization and scheduling are ObjectWriter's.
 // ---------------------------------------------------------------------------
 
 export interface CalEditResult {
@@ -28,21 +32,23 @@ export interface CalEditResult {
 
 export interface CalEditServiceShape {
 	readonly create: (
+		actingPrincipalId: PrincipalId,
 		calendarId: CollectionId,
 		form: EventFormData,
 		/**
 		 * Optional pre-supplied UID — when set, that value is used as the
-		 * VEVENT UID + entity logical_uid so the caller can correlate later
-		 * (inbound iMIP REQUEST passes the sender's UID through). Defaults
-		 * to a freshly minted UID.
+		 * VEVENT UID + entity logical_uid so the caller can correlate later.
+		 * Defaults to a freshly minted UID.
 		 */
 		uid?: string,
 	) => Effect.Effect<CalEditResult, DatabaseError | DavError | InternalError>;
 	readonly update: (
+		actingPrincipalId: PrincipalId,
 		instanceId: InstanceId,
 		form: EventFormData,
 	) => Effect.Effect<CalEditResult, DatabaseError | DavError | InternalError>;
 	readonly delete: (
+		actingPrincipalId: PrincipalId,
 		instanceId: InstanceId,
 	) => Effect.Effect<void, DatabaseError | DavError | InternalError>;
 }

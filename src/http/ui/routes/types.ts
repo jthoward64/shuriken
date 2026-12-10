@@ -34,7 +34,6 @@ import type { EntityRepository } from "#src/services/entity/index.ts";
 import type { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import type { SubscriptionService } from "#src/services/external-calendar/subscription.ts";
 import type { GroupService } from "#src/services/group/index.ts";
-import type { ImipDispatchService } from "#src/services/imip/dispatch.ts";
 import type { InstanceService } from "#src/services/instance/index.ts";
 import type { InstanceRepository } from "#src/services/instance/repository.ts";
 import type { OidcService } from "#src/services/oidc/service.ts";
@@ -76,7 +75,6 @@ export type UiServices =
 	| DatabaseClient
 	| EmailCredentialService
 	| EntityRepository
-	| ImipDispatchService
 	| PageCacheService
 	| UserEmailCredentialRepository
 	| CardIndexRepository

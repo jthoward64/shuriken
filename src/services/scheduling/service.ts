@@ -85,14 +85,17 @@ export interface SchedulingServiceShape {
 	/**
 	 * Deliver an iTIP message that arrived from off-server (iMIP) to the
 	 * recipient's scheduling Inbox and apply it to their calendars (RFC 6638
-	 * §4), as on-server delivery does. Returns false when the recipient has no
-	 * Inbox.
+	 * §4), as on-server delivery does. "refused" when a REQUEST or CANCEL does
+	 * not come from the organizer of the recipient's existing copy.
 	 */
 	readonly deliverIncoming: (opts: {
 		recipientPrincipalId: PrincipalId;
 		doc: IrDocument;
 		uid: string;
-	}) => Effect.Effect<boolean, DavError | DatabaseError>;
+	}) => Effect.Effect<
+		"delivered" | "no-inbox" | "refused",
+		DavError | DatabaseError
+	>;
 }
 
 /**

@@ -99,7 +99,7 @@ describe("Calendar CRUD + events feed (integration)", () => {
 	it("create → JSON feed → update → delete", async () => {
 		const runtime = ManagedRuntime.make(makeScriptRunnerLayer());
 		try {
-			const { calendarId } = await runtime.runPromise(
+			const { aliceId, calendarId } = await runtime.runPromise(
 				Effect.gen(function* () {
 					const prov = yield* ProvisioningService;
 					const userSvc = yield* UserService;
@@ -127,7 +127,7 @@ describe("Calendar CRUD + events feed (integration)", () => {
 			// Create a timed event.
 			const timed = await runtime.runPromise(
 				Effect.flatMap(CalEditService, (s) =>
-					s.create(calendarId, {
+					s.create(aliceId, calendarId, {
 						...emptyEventForm,
 						summary: "Lunch",
 						start: "2026-06-01T12:00",
@@ -140,7 +140,7 @@ describe("Calendar CRUD + events feed (integration)", () => {
 			// Create a recurring all-day event.
 			const recurring = await runtime.runPromise(
 				Effect.flatMap(CalEditService, (s) =>
-					s.create(calendarId, {
+					s.create(aliceId, calendarId, {
 						...emptyEventForm,
 						summary: "Anniversary",
 						allDay: true,
@@ -186,7 +186,7 @@ describe("Calendar CRUD + events feed (integration)", () => {
 			// Update the timed event.
 			const updated = await runtime.runPromise(
 				Effect.flatMap(CalEditService, (s) =>
-					s.update(timed.instanceId, {
+					s.update(aliceId, timed.instanceId, {
 						...emptyEventForm,
 						summary: "Long lunch",
 						start: "2026-06-01T12:00",
@@ -214,7 +214,9 @@ describe("Calendar CRUD + events feed (integration)", () => {
 
 			// Delete the recurring event; feed should drop to 1.
 			await runtime.runPromise(
-				Effect.flatMap(CalEditService, (s) => s.delete(recurring.instanceId)),
+				Effect.flatMap(CalEditService, (s) =>
+					s.delete(aliceId, recurring.instanceId),
+				),
 			);
 			const feedAfter = await runtime.runPromise(
 				handleRequest(
@@ -237,7 +239,7 @@ describe("Calendar CRUD + events feed (integration)", () => {
 	it("an edit keeps another client's overrides, VTIMEZONE and TZID", async () => {
 		const runtime = ManagedRuntime.make(makeScriptRunnerLayer());
 		try {
-			const calendarId = await runtime.runPromise(
+			const { aliceId, calendarId } = await runtime.runPromise(
 				Effect.gen(function* () {
 					const prov = yield* ProvisioningService;
 					const userSvc = yield* UserService;
@@ -255,7 +257,10 @@ describe("Calendar CRUD + events feed (integration)", () => {
 							password: Redacted.make("alice"),
 						})
 						.pipe(Effect.orDie);
-					return alice.calendar.id as CollectionId;
+					return {
+						aliceId: alice.user.principal.id as PrincipalId,
+						calendarId: alice.calendar.id as CollectionId,
+					};
 				}),
 			);
 			const put = await runtime.runPromise(
@@ -299,7 +304,7 @@ describe("Calendar CRUD + events feed (integration)", () => {
 					);
 					const calEdit = yield* CalEditService;
 					const form = parseVeventToForm(master);
-					yield* calEdit.update(InstanceId(instance.id), {
+					yield* calEdit.update(aliceId, InstanceId(instance.id), {
 						...form,
 						summary: "Team standup",
 					});

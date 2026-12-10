@@ -27,7 +27,7 @@ import {
 	isSor,
 } from "./itip-extract.ts";
 import { queueImip } from "./outbox.ts";
-import { persistScheduleStatus } from "./persist.ts";
+import { patchScheduleStatuses, type ScheduleStatusPatch } from "./persist.ts";
 import { actingCalAddress, determineRole } from "./principal-role.ts";
 import {
 	SCHED_STATUS_DELIVERED,
@@ -59,7 +59,7 @@ const logDeliveryFailure = Effect.fn("SchedulingService.logDeliveryFailure")(
 			attendee: calAddress,
 			cause,
 		});
-		return false;
+		return "no-inbox" as const;
 	},
 );
 
@@ -68,7 +68,7 @@ interface OrganizerContext extends PutContext {
 	readonly requestDoc: IrDocument;
 }
 
-/** Deliver the REQUEST to an on-server attendee and record the delivery outcome */
+/** Deliver the REQUEST to an on-server attendee; the SCHEDULE-STATUS its outcome earns */
 const notifyServerAttendee = Effect.fn(
 	"SchedulingService.notifyServerAttendee",
 )(function* (
@@ -77,7 +77,7 @@ const notifyServerAttendee = Effect.fn(
 	recipientPrincipalId: PrincipalId,
 	attendee: AttendeeInfo,
 ) {
-	const delivered = yield* deliverToInbox(
+	const delivery = yield* deliverToInbox(
 		deps,
 		recipientPrincipalId,
 		ctx.requestDoc,
@@ -85,17 +85,12 @@ const notifyServerAttendee = Effect.fn(
 	).pipe(
 		Effect.catch((cause) => logDeliveryFailure(attendee.calAddress, cause)),
 	);
-	yield* Effect.ignore(
-		persistScheduleStatus(
-			deps,
-			ctx.entityId,
-			attendee.calAddress,
-			delivered ? SCHED_STATUS_DELIVERED : SCHED_STATUS_FAILED,
-		),
-	);
+	return delivery === "delivered"
+		? SCHED_STATUS_DELIVERED
+		: SCHED_STATUS_FAILED;
 });
 
-/** Queue the REQUEST for an off-server attendee over iMIP and record it pending, or undeliverable when it could not be queued */
+/** Queue the REQUEST for an off-server attendee over iMIP; pending when queued, undeliverable when it could not be */
 const queueExternalAttendee = Effect.fn(
 	"SchedulingService.queueExternalAttendee",
 )(function* (
@@ -112,14 +107,7 @@ const queueExternalAttendee = Effect.fn(
 		sender: ctx.organizerCalAddress,
 		recipient: attendee.calAddress,
 	}).pipe(Effect.orElseSucceed(() => false));
-	yield* Effect.ignore(
-		persistScheduleStatus(
-			deps,
-			ctx.entityId,
-			attendee.calAddress,
-			queued ? SCHED_STATUS_PENDING : SCHED_STATUS_NO_ROUTE,
-		),
-	);
+	return queued ? SCHED_STATUS_PENDING : SCHED_STATUS_NO_ROUTE;
 });
 
 /** Send a CANCEL to every attendee dropped from the event by this update */
@@ -170,6 +158,7 @@ const processOrganizerPut = Effect.fn("SchedulingService.processOrganizerPut")(
 			requestDoc: buildItipRequest(base.doc),
 		};
 		const serverAttendees = serverAttendeesOf(ctx.doc);
+		const statuses: Array<ScheduleStatusPatch> = [];
 
 		for (const attendee of serverAttendees) {
 			// The Organizer holds the master copy and is not sent an iTIP REQUEST
@@ -185,17 +174,21 @@ const processOrganizerPut = Effect.fn("SchedulingService.processOrganizerPut")(
 			const recipientOpt = yield* deps.repo.findPrincipalByCalAddress(
 				attendee.calAddress,
 			);
-			if (Option.isSome(recipientOpt)) {
-				yield* notifyServerAttendee(
-					deps,
-					ctx,
-					PrincipalId(recipientOpt.value.principal.id),
-					attendee,
-				);
-			} else {
-				yield* queueExternalAttendee(deps, ctx, attendee);
-			}
+			const status = Option.isSome(recipientOpt)
+				? yield* notifyServerAttendee(
+						deps,
+						ctx,
+						PrincipalId(recipientOpt.value.principal.id),
+						attendee,
+					)
+				: yield* queueExternalAttendee(deps, ctx, attendee);
+			statuses.push({
+				property: "ATTENDEE",
+				calAddress: attendee.calAddress,
+				status,
+			});
 		}
+		yield* Effect.ignore(patchScheduleStatuses(deps, ctx.entityId, statuses));
 
 		const currAddresses = new Set(
 			serverAttendees.map((a) => a.calAddress.toLowerCase()),

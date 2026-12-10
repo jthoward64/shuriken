@@ -28,6 +28,7 @@ import type { ExternalCalendarRepository } from "#src/services/external-calendar
 import type { GroupService } from "#src/services/group/service.ts";
 import type { InstanceRepository } from "#src/services/instance/repository.ts";
 import type { InstanceService } from "#src/services/instance/service.ts";
+import type { ObjectWriter } from "#src/services/object-writer/service.ts";
 import type { PrincipalRepository } from "#src/services/principal/repository.ts";
 import type { PrincipalService } from "#src/services/principal/service.ts";
 import type { PushService } from "#src/services/push/service.ts";
@@ -92,6 +93,7 @@ export interface TestEnvBuilder {
 		| CalIndexRepository
 		| IanaTimezoneService
 		| SchedulingService
+		| ObjectWriter
 		| PushService
 		| DatabaseClient
 	>;

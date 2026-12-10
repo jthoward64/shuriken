@@ -16,7 +16,11 @@ import { withTransaction } from "#src/db/transaction.ts";
 import { CollectionId, EntityId, type PrincipalId } from "#src/domain/ids.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { patchPartstat, stripMethod } from "./itip-build.ts";
-import { getMethod, replyComponents } from "./itip-extract.ts";
+import {
+	extractOrganizerCalAddress,
+	getMethod,
+	replyComponents,
+} from "./itip-extract.ts";
 import { persistItipToCollection, updateExistingSor } from "./persist.ts";
 import { applyReply } from "./reply-apply.ts";
 import { isNewerReply } from "./reply-order.ts";
@@ -220,6 +224,47 @@ const autoApply = Effect.fn("SchedulingService.autoApply")(function* (
 	}
 });
 
+/** What became of a message handed to a recipient's Inbox */
+export type InboxDelivery = "delivered" | "no-inbox" | "refused";
+
+/**
+ * Whether a REQUEST or CANCEL comes from the organizer of the recipient's
+ * existing copy of that UID. A message from anyone else would let them
+ * rewrite or cancel an event they do not organize, so it is refused; a UID
+ * the recipient has no copy of, and every other method, passes.
+ */
+const fromCurrentOrganizer = Effect.fn(
+	"SchedulingService.fromCurrentOrganizer",
+)(function* (
+	deps: SchedulingDeps,
+	recipientPrincipalId: PrincipalId,
+	itipDoc: IrDocument,
+	uid: string,
+) {
+	const method = getMethod(itipDoc);
+	if (method !== "REQUEST" && method !== "CANCEL") {
+		return true;
+	}
+	const sorOpt = yield* deps.repo.findSorByUid(recipientPrincipalId, uid);
+	if (Option.isNone(sorOpt)) {
+		return true;
+	}
+	const stored = yield* deps.componentRepo.loadTree(
+		EntityId(sorOpt.value.instance.entityId),
+		"icalendar",
+	);
+	const storedOrganizer = Option.flatMap(stored, (root) =>
+		Option.fromNullishOr(
+			extractOrganizerCalAddress({ kind: "icalendar", root }),
+		),
+	);
+	const incoming = extractOrganizerCalAddress(itipDoc);
+	return Option.match(storedOrganizer, {
+		onNone: () => true,
+		onSome: (o) => o.toLowerCase() === incoming?.toLowerCase(),
+	});
+});
+
 /** Deliver an iTIP doc to a principal's inbox, then auto-process it */
 export const deliverToInbox = Effect.fn("SchedulingService.deliverToInbox")(
 	function* (
@@ -233,7 +278,16 @@ export const deliverToInbox = Effect.fn("SchedulingService.deliverToInbox")(
 			yield* Effect.logWarning("scheduling.deliverToInbox: no inbox found", {
 				recipientPrincipalId,
 			});
-			return false;
+			return "no-inbox" satisfies InboxDelivery;
+		}
+		if (
+			!(yield* fromCurrentOrganizer(deps, recipientPrincipalId, itipDoc, uid))
+		) {
+			yield* Effect.logWarning(
+				"scheduling.deliverToInbox: not from the event's organizer",
+				{ recipientPrincipalId, uid },
+			);
+			return "refused" satisfies InboxDelivery;
 		}
 		const inboxId = CollectionId(inboxOpt.value.id);
 
@@ -255,6 +309,6 @@ export const deliverToInbox = Effect.fn("SchedulingService.deliverToInbox")(
 			uid,
 		});
 		yield* autoApply(deps, recipientPrincipalId, itipDoc, uid);
-		return true;
+		return "delivered" satisfies InboxDelivery;
 	},
 );

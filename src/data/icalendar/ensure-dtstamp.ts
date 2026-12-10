@@ -30,6 +30,7 @@ export const makeDtstamp = (): IrProperty => ({
  * value — so filling a missing one with the store time is conformant. A
  * client-supplied DTSTAMP is preserved unchanged. Non-iCalendar documents and
  * components that don't require DTSTAMP (VTIMEZONE, VALARM, …) are untouched.
+ * Returns `doc` itself when nothing was missing.
  */
 export const ensureDtstamp = (doc: IrDocument): IrDocument => {
 	if (doc.kind !== "icalendar") {
@@ -40,11 +41,18 @@ export const ensureDtstamp = (doc: IrDocument): IrDocument => {
 		const needsStamp =
 			DTSTAMP_REQUIRED.has(comp.name) &&
 			!comp.properties.some((p) => p.name === "DTSTAMP");
-		return {
-			...comp,
-			properties: needsStamp ? [...comp.properties, stamp] : comp.properties,
-			components: comp.components.map(fix),
-		};
+		const components = comp.components.map(fix);
+		const childChanged = components.some((c, i) => c !== comp.components[i]);
+		return needsStamp || childChanged
+			? {
+					...comp,
+					properties: needsStamp
+						? [...comp.properties, stamp]
+						: comp.properties,
+					components,
+				}
+			: comp;
 	};
-	return { ...doc, root: fix(doc.root) };
+	const root = fix(doc.root);
+	return root === doc.root ? doc : { ...doc, root };
 };

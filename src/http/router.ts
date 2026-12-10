@@ -32,6 +32,7 @@ import type {
 	CollectionRepository,
 	IanaTimezoneService,
 	InstanceRepository,
+	ObjectWriter,
 	PrincipalRepository,
 	PushRepository,
 	PushService,
@@ -65,7 +66,6 @@ import type {
 	GroupRepository,
 	GroupService,
 } from "#src/services/group/index.ts";
-import type { ImipDispatchService } from "#src/services/imip/dispatch.ts";
 import type { InstanceService } from "#src/services/instance/index.ts";
 import type { OidcService } from "#src/services/oidc/service.ts";
 import type { PrincipalService } from "#src/services/principal/service.ts";
@@ -119,6 +119,7 @@ type AppServices =
 	| UserService
 	| GroupService
 	| SchedulingService
+	| ObjectWriter
 	| FileService
 	| CssService
 	| ClientJsService
@@ -131,7 +132,6 @@ type AppServices =
 	| ContactCleanupService
 	| ContactMergeService
 	| EmailCredentialService
-	| ImipDispatchService
 	| UserEmailCredentialRepository
 	| SubscriptionService
 	| ShareLinkService

@@ -77,6 +77,7 @@ const setup = Effect.fn("test.setup")(function* (ics: string) {
 		})
 		.pipe(Effect.orDie);
 	const calendarId = CollectionId(alice.calendar.id);
+	const aliceId = PrincipalId(alice.user.principal.id);
 	const doc = yield* decodeICalendar(ics).pipe(Effect.orDie);
 	const vevent = doc.root.components[0];
 	if (vevent === undefined) {
@@ -84,7 +85,7 @@ const setup = Effect.fn("test.setup")(function* (ics: string) {
 	}
 	const calEdit = yield* CalEditService;
 	yield* calEdit
-		.create(calendarId, parseVeventToForm(vevent), UID)
+		.create(aliceId, calendarId, parseVeventToForm(vevent), UID)
 		.pipe(Effect.orDie);
 	const instances = yield* Effect.flatMap(InstanceRepository, (r) =>
 		r.listByCollection(calendarId),
@@ -94,7 +95,7 @@ const setup = Effect.fn("test.setup")(function* (ics: string) {
 		return yield* Effect.die("object was not created");
 	}
 	return {
-		aliceId: PrincipalId(alice.user.principal.id),
+		aliceId,
 		calendarId,
 		entityId: EntityId(instance.entityId),
 		instanceId: InstanceId(instance.id),
@@ -189,6 +190,25 @@ const run = async <A>(
 };
 
 describe("scheduling over iMIP (integration)", () => {
+	it("queues a REQUEST for an event created through the web UI", async () => {
+		const queued = await run(() => pending(), organized("carol@external.test"));
+		expect(queued.map((m) => m.method)).toEqual(["REQUEST"]);
+		expect(queued[0]?.recipient).toBe("mailto:carol@external.test");
+	});
+
+	it("queues a CANCEL when the web UI deletes the event", async () => {
+		const queued = await run(
+			(ctx) =>
+				Effect.gen(function* () {
+					const calEdit = yield* CalEditService;
+					yield* calEdit.delete(ctx.aliceId, ctx.instanceId);
+					return yield* pending();
+				}),
+			organized("carol@external.test"),
+		);
+		expect(queued.map((m) => m.method)).toEqual(["CANCEL"]);
+	});
+
 	it("queues a rendered REQUEST for an off-server attendee", async () => {
 		const queued = await run(
 			(ctx) =>
@@ -308,8 +328,14 @@ const tags = Effect.fn("test.tags")(function* (ctx: Setup) {
 	return { etag: row.etag, scheduleTag: row.scheduleTag };
 });
 
+// Statuses of the messages not superseded
 const statuses = Effect.fn("test.statuses")(function* () {
-	const rows = yield* runDbQuery((db) => db.select().from(davScheduleMessage));
+	const rows = yield* runDbQuery((db) =>
+		db
+			.select()
+			.from(davScheduleMessage)
+			.where(isNull(davScheduleMessage.deletedAt)),
+	);
 	return rows.map((r) => r.status);
 });
 

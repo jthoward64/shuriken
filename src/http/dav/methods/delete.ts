@@ -12,13 +12,11 @@ import {
 	preconditionFailed,
 	unauthorized,
 } from "#src/domain/errors.ts";
-import { CollectionId, EntityId, type PrincipalId } from "#src/domain/ids.ts";
+import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_NO_CONTENT } from "#src/http/status.ts";
 import { AclService } from "#src/services/acl/index.ts";
-import { fireAndForgetBirthdayRegenerate } from "#src/services/birthday/event-hook.ts";
-import type { BirthdayService } from "#src/services/birthday/service.ts";
 import {
 	type CollectionRepository,
 	CollectionService,
@@ -27,17 +25,16 @@ import {
 	isAutoManagedCollection,
 	isReadOnlyCollection,
 } from "#src/services/collection/read-only-guard.ts";
-import { ComponentRepository } from "#src/services/component/index.ts";
+import type { ComponentRepository } from "#src/services/component/index.ts";
 import type { EntityRepository } from "#src/services/entity/index.ts";
 import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import {
 	type InstanceRepository,
 	InstanceService,
 } from "#src/services/instance/index.ts";
-import type { InstanceRow } from "#src/services/instance/repository.ts";
+import { ObjectWriter } from "#src/services/object-writer/service.ts";
 import { PushService } from "#src/services/push/service.ts";
-import { SchedulingService } from "#src/services/scheduling/index.ts";
-import { deleteCollection, deleteInstance } from "./copy-move.ts";
+import { deleteCollection } from "./copy-move.ts";
 
 // ---------------------------------------------------------------------------
 // DELETE handler — RFC 4918 §9.6
@@ -79,9 +76,8 @@ export const deleteHandler = (
 	| EntityRepository
 	| ComponentRepository
 	| AclService
-	| BirthdayService
 	| ExternalCalendarRepository
-	| SchedulingService
+	| ObjectWriter
 	| PushService
 	| DatabaseClient
 > =>
@@ -133,68 +129,24 @@ export const deleteHandler = (
 // Instance DELETE
 // ---------------------------------------------------------------------------
 
-/**
- * RFC 6638: process scheduling before deletion, which sends a CANCEL to the
- * attendees of an organised event or a REPLY DECLINED to its organiser.
- */
-const scheduleBeforeDelete = Effect.fn("dav.delete.schedule")(function* (
-	instance: InstanceRow,
-	actingPrincipalId: PrincipalId,
-	suppressReply: boolean,
-) {
-	const componentRepo = yield* ComponentRepository;
-	const treeOpt = yield* componentRepo.loadTree(
-		EntityId(instance.entityId),
-		"icalendar",
-	);
-	if (Option.isNone(treeOpt)) {
-		return;
-	}
-	const schedulingSvc = yield* SchedulingService;
-	yield* Effect.ignore(
-		schedulingSvc.processAfterDelete({
-			actingPrincipalId,
-			entityId: EntityId(instance.entityId),
-			collectionId: CollectionId(instance.collectionId),
-			doc: { kind: "icalendar", root: treeOpt.value },
-			suppressReply,
-		}),
-	);
-});
-
 const deleteInstanceResource = Effect.fn("dav.delete.instance")(function* (
 	path: Extract<ResolvedDavPath, { kind: "instance" }>,
 	ctx: HttpRequestContext,
 	principalId: PrincipalId,
 ) {
-	// ACL: unbind from the parent collection.
-	const acl = yield* AclService;
-	yield* acl.check(principalId, path.collectionId, "collection", "DAV:unbind");
+	const instance = yield* (yield* InstanceService).findById(path.instanceId);
 
-	// Fetch instance to get entityId (findById returns 404 if not found).
-	const instanceSvc = yield* InstanceService;
-	const instance = yield* instanceSvc.findById(path.instanceId);
-
-	// RFC 7232 §3.1: If-Match must match the current ETag.
+	// RFC 7232 §3.1: If-Match must match the current ETag
 	const ifMatch = ctx.headers.get("If-Match");
 	if (ifMatch !== null && ifMatch !== "*" && ifMatch !== instance.etag) {
 		return yield* preconditionFailed();
 	}
 
-	if (instance.contentType === "text/calendar") {
-		yield* scheduleBeforeDelete(
-			instance,
-			principalId,
-			ctx.headers.get("Schedule-Reply") === "no",
-		);
-	}
-
-	yield* deleteInstance(instance);
-
-	if (instance.contentType === "text/vcard") {
-		yield* fireAndForgetBirthdayRegenerate(path.collectionId);
-	}
-
+	yield* (yield* ObjectWriter).remove({
+		actingPrincipalId: principalId,
+		instance,
+		suppressReply: ctx.headers.get("Schedule-Reply") === "no",
+	});
 	return new Response(null, { status: HTTP_NO_CONTENT });
 });
 
