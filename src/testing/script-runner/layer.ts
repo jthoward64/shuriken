@@ -143,10 +143,12 @@ export const makeScriptRunnerLayer = (overrides?: Partial<AppConfigType>) => {
 		Layer.provide(layer, testBaseLayer);
 	const birthdayServiceLayer = withTestBase(BirthdayServiceLive);
 	const calEditServiceLayer = withTestBase(CalEditServiceLive);
-	const schedulingLayer = withTestBase(SchedulingDomainLayer);
 	const emailCredentialServiceLayer = withTestBase(EmailCredentialServiceLive);
 	const mailerServiceLayer = MailerServiceLive.pipe(
 		Layer.provide(Layer.mergeAll(testBaseLayer, emailCredentialServiceLayer)),
+	);
+	const schedulingLayer = SchedulingDomainLayer.pipe(
+		Layer.provide(Layer.mergeAll(testBaseLayer, mailerServiceLayer)),
 	);
 
 	const testStubsLayer = Layer.mergeAll(

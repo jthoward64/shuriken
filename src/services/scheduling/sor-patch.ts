@@ -13,6 +13,7 @@ import type { AttendeeReply } from "./types.ts";
 
 /** SCHEDULE-STATUS delivery codes per RFC 6638 §3.2.9 */
 export const SCHED_STATUS_PENDING = "1.0";
+export const SCHED_STATUS_SENT = "1.1";
 export const SCHED_STATUS_DELIVERED = "1.2";
 export const SCHED_STATUS_FAILED = "5.1";
 // No way to send the message, such as a sender without an Inbox
@@ -93,24 +94,31 @@ export const setStatusCancelled = (root: IrComponent): IrComponent =>
 		],
 	}));
 
-/** Set SCHEDULE-STATUS on the ATTENDEE matching a given cal-address */
+/** Set SCHEDULE-STATUS on the ATTENDEE or ORGANIZER with this cal-address; absent when the object names no such property */
 export const applyScheduleStatus = (
 	root: IrComponent,
+	property: "ATTENDEE" | "ORGANIZER",
 	calAddress: string,
 	status: string,
-): IrComponent =>
-	mapSchedulable(root, (comp) => ({
-		...comp,
-		properties: comp.properties.map((p) => {
-			if (p.name !== "ATTENDEE" || p.value.type !== "CAL_ADDRESS") {
-				return p;
-			}
-			if (p.value.value.toLowerCase() !== calAddress.toLowerCase()) {
-				return p;
-			}
-			return withParameter(p, "SCHEDULE-STATUS", status);
-		}),
-	}));
+): Option.Option<IrComponent> => {
+	const matches = (p: IrProperty): boolean =>
+		p.name === property &&
+		p.value.type === "CAL_ADDRESS" &&
+		p.value.value.toLowerCase() === calAddress.toLowerCase();
+	const present = root.components.some(
+		(c) => isSchedulable(c) && c.properties.some(matches),
+	);
+	return present
+		? Option.some(
+				mapSchedulable(root, (comp) => ({
+					...comp,
+					properties: comp.properties.map((p) =>
+						matches(p) ? withParameter(p, "SCHEDULE-STATUS", status) : p,
+					),
+				})),
+			)
+		: Option.none();
+};
 
 /**
  * Canonicalize an iCalendar tree for Schedule-Tag change detection: drop the

@@ -189,6 +189,28 @@ describe("SchedulingRepository outbox (integration)", () => {
 		}
 	});
 
+	it("reports a claimed message withdrawn by a newer one as no longer current", async () => {
+		const runtime = makeRuntime();
+		try {
+			const current = await runtime.runPromise(
+				Effect.gen(function* () {
+					const ctx = yield* setup();
+					const repo = yield* SchedulingRepository;
+					yield* repo.queueMessage(message(ctx, "older"));
+					const [claimed] = yield* repo.claimDue(10, LEASE);
+					yield* repo.queueMessage(message(ctx, "newer"));
+					if (claimed === undefined) {
+						return yield* Effect.die("nothing was claimed");
+					}
+					return yield* repo.recordAttempt(claimed.id, attemptDelivered());
+				}),
+			);
+			expect(current).toBe(false);
+		} finally {
+			await runtime.dispose();
+		}
+	});
+
 	it("fails a message whose payload is not a mail message instead of handing it out", async () => {
 		const runtime = makeRuntime();
 		try {

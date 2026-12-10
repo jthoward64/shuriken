@@ -84,6 +84,30 @@ const findPrincipalByCalAddress = Effect.fn(
 	),
 );
 
+const findSender = Effect.fn("SchedulingRepository.findSender")(
+	function* (userId: UserId) {
+		yield* Effect.annotateCurrentSpan({ "user.id": userId });
+		const rows = yield* runDbQuery((db) =>
+			db
+				.select()
+				.from(user)
+				.innerJoin(principal, eq(user.principalId, principal.id))
+				.where(eq(user.id, userId))
+				.limit(1),
+		);
+		return Option.map(
+			Option.fromNullishOr(rows[0]),
+			(row): PrincipalWithUser => ({
+				principal: row.principal,
+				user: row.user,
+			}),
+		);
+	},
+	Effect.tapError((e: DatabaseError) =>
+		Effect.logWarning("repo.scheduling.findSender failed", e.cause),
+	),
+);
+
 const findInbox = Effect.fn("SchedulingRepository.findInbox")(
 	function* (principalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
@@ -362,7 +386,7 @@ const claimDue = Effect.fn("SchedulingRepository.claimDue")(
 const recordAttempt = Effect.fn("SchedulingRepository.recordAttempt")(
 	function* (id: ScheduleMessageId, outcome: AttemptOutcome) {
 		yield* Effect.annotateCurrentSpan({ "scheduling.message_id": id });
-		yield* runDbQuery((db) =>
+		const rows = yield* runDbQuery((db) =>
 			db
 				.update(davScheduleMessage)
 				.set(
@@ -387,11 +411,40 @@ const recordAttempt = Effect.fn("SchedulingRepository.recordAttempt")(
 						}),
 					),
 				)
-				.where(eq(davScheduleMessage.id, id)),
+				.where(eq(davScheduleMessage.id, id))
+				.returning({ deletedAt: davScheduleMessage.deletedAt }),
 		);
+		return rows[0]?.deletedAt === null;
 	},
 	Effect.tapError((e: DatabaseError) =>
 		Effect.logWarning("repo.scheduling.recordAttempt failed", e.cause),
+	),
+);
+
+const findLiveInstanceByEntity = Effect.fn(
+	"SchedulingRepository.findLiveInstanceByEntity",
+)(
+	function* (entityId: EntityId) {
+		yield* Effect.annotateCurrentSpan({ "entity.id": entityId });
+		const rows = yield* runDbQuery((db) =>
+			db
+				.select()
+				.from(davInstance)
+				.where(
+					and(
+						eq(davInstance.entityId, entityId),
+						isNull(davInstance.deletedAt),
+					),
+				)
+				.limit(1),
+		);
+		return Option.fromNullishOr(rows[0]);
+	},
+	Effect.tapError((e: DatabaseError) =>
+		Effect.logWarning(
+			"repo.scheduling.findLiveInstanceByEntity failed",
+			e.cause,
+		),
 	),
 );
 
@@ -443,15 +496,15 @@ const updateScheduleTag = Effect.fn("SchedulingRepository.updateScheduleTag")(
 	),
 );
 
-const lockForReplies = Effect.fn("SchedulingRepository.lockForReplies")(
-	function* (entityId: EntityId) {
-		yield* runDbRaw("lock_for_replies", (db) =>
-			db.execute(
-				sql`select pg_advisory_xact_lock(hashtextextended(${`reply:${entityId}`}, 0))`,
-			),
-		);
-	},
-);
+const lockSchedulingObject = Effect.fn(
+	"SchedulingRepository.lockSchedulingObject",
+)(function* (entityId: EntityId) {
+	yield* runDbRaw("lock_scheduling_object", (db) =>
+		db.execute(
+			sql`select pg_advisory_xact_lock(hashtextextended(${`scheduling:${entityId}`}, 0))`,
+		),
+	);
+});
 
 // The stored form of an instance key: "" for the master
 const storedRecurrenceKey = (key: ReplyStateKey): string =>
@@ -535,6 +588,8 @@ export const SchedulingRepositoryLive = Layer.effect(
 			findPrincipalByCalAddress: (
 				...args: Parameters<typeof findPrincipalByCalAddress>
 			) => run(findPrincipalByCalAddress(...args)),
+			findSender: (...args: Parameters<typeof findSender>) =>
+				run(findSender(...args)),
 			findInbox: (...args: Parameters<typeof findInbox>) =>
 				run(findInbox(...args)),
 			findDefaultCalendar: (...args: Parameters<typeof findDefaultCalendar>) =>
@@ -549,10 +604,14 @@ export const SchedulingRepositoryLive = Layer.effect(
 				run(claimDue(...args)),
 			recordAttempt: (...args: Parameters<typeof recordAttempt>) =>
 				run(recordAttempt(...args)),
+			findLiveInstanceByEntity: (
+				...args: Parameters<typeof findLiveInstanceByEntity>
+			) => run(findLiveInstanceByEntity(...args)),
 			updateScheduleTag: (...args: Parameters<typeof updateScheduleTag>) =>
 				run(updateScheduleTag(...args)),
-			lockForReplies: (...args: Parameters<typeof lockForReplies>) =>
-				run(lockForReplies(...args)),
+			lockSchedulingObject: (
+				...args: Parameters<typeof lockSchedulingObject>
+			) => run(lockSchedulingObject(...args)),
 			findReplyState: (...args: Parameters<typeof findReplyState>) =>
 				run(findReplyState(...args)),
 			saveReplyState: (...args: Parameters<typeof saveReplyState>) =>

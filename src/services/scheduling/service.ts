@@ -79,6 +79,9 @@ export interface SchedulingServiceShape {
 		DavError | DatabaseError
 	>;
 
+	/** Deliver one batch of due iMIP outbox messages, returning how many were claimed */
+	readonly drainOutbox: () => Effect.Effect<number, DatabaseError>;
+
 	/**
 	 * Deliver an iTIP message that arrived from off-server (iMIP) to the
 	 * recipient's scheduling Inbox and apply it to their calendars (RFC 6638

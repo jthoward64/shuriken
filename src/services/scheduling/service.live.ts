@@ -13,6 +13,7 @@
 //   - CANCEL / REPLY DECLINED on DELETE                         process-delete.ts
 //   - Outbox POST free-busy aggregation (RFC 6638 §5)           outbox-freebusy.ts
 //   - Off-server (iMIP) messages delivered like on-server ones  auto-apply.ts
+//   - Sending queued iMIP and recording its delivery status     outbox-delivery.ts
 // ---------------------------------------------------------------------------
 
 import { Effect, Layer } from "effect";
@@ -22,10 +23,12 @@ import { CollectionRepository } from "#src/services/collection/index.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { EntityRepository } from "#src/services/entity/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
+import { MailerService } from "#src/services/mailer/service.ts";
 import { PrincipalRepository } from "#src/services/principal/index.ts";
 import { IanaTimezoneService } from "#src/services/timezone/iana.ts";
 import { deliverToInbox } from "./auto-apply.ts";
 import type { SchedulingDeps } from "./deps.ts";
+import { drainOutbox } from "./outbox-delivery.ts";
 import { processOutboxPost } from "./outbox-freebusy.ts";
 import { processAfterDelete } from "./process-delete.ts";
 import { processAfterPut } from "./process-put.ts";
@@ -45,6 +48,7 @@ export const SchedulingServiceLive = Layer.effect(
 			aclSvc: yield* AclService,
 			collectionRepo: yield* CollectionRepository,
 			iana: yield* IanaTimezoneService,
+			mailer: yield* MailerService,
 			db: yield* DatabaseClient,
 		};
 
@@ -53,6 +57,7 @@ export const SchedulingServiceLive = Layer.effect(
 			validateSchedulingChange: (opts) => validateSchedulingChange(deps, opts),
 			processAfterDelete: (opts) => processAfterDelete(deps, opts),
 			processOutboxPost: (opts) => processOutboxPost(deps, opts),
+			drainOutbox: () => drainOutbox(deps),
 			deliverIncoming: (opts) =>
 				deliverToInbox(deps, opts.recipientPrincipalId, opts.doc, opts.uid),
 		};

@@ -139,7 +139,7 @@ const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
 	};
 	yield* withTransaction(
 		Effect.gen(function* () {
-			yield* deps.repo.lockForReplies(target.entityId);
+			yield* deps.repo.lockSchedulingObject(target.entityId);
 			const treeOpt = yield* deps.componentRepo.loadTree(
 				target.entityId,
 				"icalendar",

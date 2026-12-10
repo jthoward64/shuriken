@@ -53,6 +53,7 @@ import { PushTransportLive } from "#src/services/push/delivery.ts";
 import { PushDomainLayer } from "#src/services/push/index.ts";
 import { PushWorkerLayer } from "#src/services/push/worker.live.ts";
 import { SchedulingDomainLayer } from "#src/services/scheduling/index.ts";
+import { ImipOutboxWorkerLayer } from "#src/services/scheduling/outbox-worker.live.ts";
 import { SessionCleanupLayer } from "#src/services/session/cleanup.live.ts";
 import { OidcLoginRepositoryLive } from "#src/services/session/oidc-login-repository.live.ts";
 import { SessionRepositoryLive } from "#src/services/session/repository.live.ts";
@@ -211,7 +212,9 @@ const MailerFull = MailerServiceLive.pipe(
 );
 const TrashServiceFull = TrashServiceLive.pipe(Layer.provide(BaseAppLayer));
 const CalEditServiceFull = CalEditServiceLive.pipe(Layer.provide(BaseAppLayer));
-const SchedulingFull = SchedulingDomainLayer.pipe(Layer.provide(BaseAppLayer));
+const SchedulingFull = SchedulingDomainLayer.pipe(
+	Layer.provide(Layer.mergeAll(BaseAppLayer, MailerFull)),
+);
 const ImipInboundFull = ImipInboundServiceLive.pipe(
 	Layer.provide(
 		Layer.mergeAll(BaseAppLayer, CalEditServiceFull, SchedulingFull),
@@ -270,6 +273,11 @@ export const AppLayer = Layer.mergeAll(
 	// it) and the network guard for the outbound POST to the push service.
 	PushWorkerLayer.pipe(
 		Layer.provide(Layer.mergeAll(BaseAppLayer, PushTransportFull)),
+	),
+	// iMIP outbox delivery fibers - a LISTEN on the channel the outbox trigger
+	// notifies, plus a sweep. Needs PgClient for LISTEN.
+	ImipOutboxWorkerLayer.pipe(
+		Layer.provide(Layer.mergeAll(BaseAppLayer, SchedulingFull)),
 	),
 );
 

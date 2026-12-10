@@ -290,6 +290,7 @@ const stubLayers = Layer.mergeAll(
 		processAfterDelete: die,
 		processOutboxPost: die,
 		deliverIncoming: die,
+		drainOutbox: die,
 	}),
 	IanaTimezoneServiceLive,
 	Layer.succeed(DatabaseClient, noOpRouterDb),

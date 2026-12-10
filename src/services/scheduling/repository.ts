@@ -15,6 +15,7 @@ import type {
 	InstanceId,
 	PrincipalId,
 	ScheduleMessageId,
+	UserId,
 } from "#src/domain/ids.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
@@ -38,6 +39,11 @@ export interface SchedulingRepositoryShape {
 	 */
 	readonly findPrincipalByCalAddress: (
 		calAddress: string,
+	) => Effect.Effect<Option.Option<PrincipalWithUser>, DatabaseError>;
+
+	/** The user a queued message is sent as, with their principal */
+	readonly findSender: (
+		userId: UserId,
 	) => Effect.Effect<Option.Option<PrincipalWithUser>, DatabaseError>;
 
 	/** Find a principal's scheduling inbox collection. */
@@ -92,11 +98,16 @@ export interface SchedulingRepositoryShape {
 		lease: Duration.Duration,
 	) => Effect.Effect<ReadonlyArray<ClaimedScheduleMessage>, DatabaseError>;
 
-	/** Record what a claimed message's send attempt came to */
+	/** Record what a claimed message's send attempt came to; true while the message is still current, false once a newer one withdrew it */
 	readonly recordAttempt: (
 		id: ScheduleMessageId,
 		outcome: AttemptOutcome,
-	) => Effect.Effect<void, DatabaseError>;
+	) => Effect.Effect<boolean, DatabaseError>;
+
+	/** The live instance holding an object, absent when it has none */
+	readonly findLiveInstanceByEntity: (
+		entityId: EntityId,
+	) => Effect.Effect<Option.Option<InstanceRow>, DatabaseError>;
 
 	/** Update the schedule_tag on an instance row. */
 	readonly updateScheduleTag: (
@@ -112,8 +123,8 @@ export interface SchedulingRepositoryShape {
 		principalId: PrincipalId,
 	) => Effect.Effect<ReadonlyArray<CollectionRow>, DatabaseError>;
 
-	/** Serialize REPLY processing for one organizer object until the enclosing transaction ends */
-	readonly lockForReplies: (
+	/** Serialize the rewrites of one scheduling object (applied REPLYs, delivery status) until the enclosing transaction ends */
+	readonly lockSchedulingObject: (
 		entityId: EntityId,
 	) => Effect.Effect<void, DatabaseError>;
 

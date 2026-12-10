@@ -45,7 +45,10 @@ export const persistScheduleStatus = Effect.fn(
 		replaceTree(
 			deps,
 			entityId,
-			applyScheduleStatus(treeOpt.value, calAddress, status),
+			Option.getOrElse(
+				applyScheduleStatus(treeOpt.value, "ATTENDEE", calAddress, status),
+				() => treeOpt.value,
+			),
 		),
 	).pipe(Effect.provideService(DatabaseClient, deps.db));
 });

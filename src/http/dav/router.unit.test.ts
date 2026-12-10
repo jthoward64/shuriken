@@ -445,6 +445,7 @@ const makeRouterLayer = (
 			processAfterDelete: (_opts) => Effect.void,
 			processOutboxPost: (_opts) => Effect.succeed([]),
 			deliverIncoming: (_opts) => Effect.succeed(false),
+			drainOutbox: () => Effect.succeed(0),
 		}),
 		IanaTimezoneServiceLive,
 		Layer.succeed(DatabaseClient, noOpDb),
