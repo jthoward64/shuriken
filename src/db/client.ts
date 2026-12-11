@@ -3,10 +3,12 @@
 
 import { PgClient } from "@effect/sql-pg";
 import { makeWithDefaults } from "drizzle-orm/effect-postgres";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Redacted, type Scope } from "effect";
+import { ConnectionError, SqlError } from "effect/unstable/sql/SqlError";
 import pg, { type CustomTypesConfig } from "pg";
 import { AppConfigService } from "#src/config.ts";
 import { relations } from "./drizzle/relations.ts";
+import { nameStatements } from "./named-statements.ts";
 
 // ---------------------------------------------------------------------------
 // DatabaseClient — Drizzle ORM client as an Effect service, backed by drizzle's
@@ -46,12 +48,44 @@ export const pgTypeParsers: CustomTypesConfig = {
 				)) as CustomTypesConfig["getTypeParser"],
 };
 
+// The pool PgClient.make would build, plus named statements (see named-statements.ts)
+const acquirePool = (
+	url: Redacted.Redacted<string>,
+): Effect.Effect<pg.Pool, SqlError, Scope.Scope> =>
+	Effect.tryPromise({
+		try: async () => {
+			const pool = new pg.Pool({
+				connectionString: Redacted.value(url),
+				application_name: "@effect/sql-pg",
+				types: pgTypeParsers,
+			});
+			pool.on("error", () => {});
+			nameStatements(pool);
+			await pool.query("SELECT 1");
+			return pool;
+		},
+		catch: (cause) =>
+			new SqlError({
+				reason: new ConnectionError({
+					cause,
+					message: "PgClient: Failed to connect",
+					operation: "connect",
+				}),
+			}),
+	}).pipe(
+		Effect.tap((pool) =>
+			Effect.addFinalizer(() => Effect.promise(() => pool.end())),
+		),
+	);
+
 export const PgClientLive = Layer.unwrap(
 	Effect.gen(function* () {
 		const {
 			database: { url },
 		} = yield* AppConfigService;
-		return PgClient.layer({ url, types: pgTypeParsers });
+		return PgClient.layerFrom(
+			PgClient.fromPool({ acquire: acquirePool(url), types: pgTypeParsers }),
+		);
 	}),
 );
 
