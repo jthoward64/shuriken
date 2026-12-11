@@ -49,7 +49,7 @@ describe("nameStatements", () => {
 
 	it("leaves unparameterised queries, cursors and named queries alone", () => {
 		const { query, seen } = connectRecordingClient();
-		const cursor = { submit: () => {}, text: "select $1", values: [1] };
+		const cursor = { submit: () => undefined, text: "select $1", values: [1] };
 		const named = { text: "select $1", values: [1], name: "mine" };
 		query("BEGIN");
 		query("select 1", []);

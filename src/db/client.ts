@@ -59,7 +59,7 @@ const acquirePool = (
 				application_name: "@effect/sql-pg",
 				types: pgTypeParsers,
 			});
-			pool.on("error", () => {});
+			pool.on("error", () => undefined); // an unhandled idle-client error would crash the process
 			nameStatements(pool);
 			await pool.query("SELECT 1");
 			return pool;
