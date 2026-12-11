@@ -6,6 +6,7 @@ import {
 	type ContentLine,
 	ContentLineSchema,
 	ContentLinesCodec,
+	serializeContentLines,
 } from "./content-line.ts";
 
 // ---------------------------------------------------------------------------
@@ -118,6 +119,10 @@ const flattenTree = (component: RawComponent): Array<ContentLine> => [
 	...component.children.flatMap(flattenTree),
 	{ name: "END", params: [], rawValue: component.name },
 ];
+
+/** Serialises a component tree as content-line text, without schema validation */
+export const serializeRawComponent = (component: RawComponent): string =>
+	serializeContentLines(flattenTree(component));
 
 // ---------------------------------------------------------------------------
 // RawComponentCodec

@@ -13,6 +13,7 @@ import { type DavError, validCalendarData } from "../../domain/errors.ts";
 import {
 	type RawComponent,
 	RawComponentSchema,
+	serializeRawComponent,
 	TextToRawComponentCodec,
 } from "../component-tree.ts";
 import type { ContentLine } from "../content-line.ts";
@@ -328,7 +329,9 @@ const componentToDocument = (component: IrComponent) => {
 };
 
 // The shared IrDocument also covers vCard, so reject the wrong kind here
-const documentToComponent = (doc: IrDocument) => {
+const documentToComponent = (
+	doc: IrDocument,
+): Effect.Effect<IrComponent, SchemaIssue.InvalidValue> => {
 	if (doc.kind !== "icalendar") {
 		return Effect.fail(
 			new SchemaIssue.InvalidValue(Option.some(doc), {
@@ -382,20 +385,16 @@ export const decodeICalendar = (
 export const encodeICalendar = (
 	doc: IrDocument,
 ): Effect.Effect<string, never> =>
-	Schema.encodeEffect(ICalendarCodec)(doc).pipe(Effect.orDie);
+	documentToComponent(doc).pipe(
+		Effect.map((root) => serializeRawComponent(convertIrToRawComponent(root))),
+		Effect.orDie,
+	);
 
 /**
  * Serialize a single IrComponent (e.g. VTIMEZONE) to iCalendar content-line text,
  * including BEGIN: and END: lines. Cannot fail on a structurally valid component.
- *
- * Pipeline (encode direction):
- *   IrComponent →[ICalPropertyInferrer.encode] RawComponent
- *               →[TextToRawComponentCodec.encode] string
  */
 export const encodeICalComponent = (
 	component: IrComponent,
 ): Effect.Effect<string, never> =>
-	Schema.encodeEffect(ICalPropertyInferrer)(component).pipe(
-		Effect.flatMap((raw) => Schema.encodeEffect(TextToRawComponentCodec)(raw)),
-		Effect.orDie,
-	);
+	Effect.sync(() => serializeRawComponent(convertIrToRawComponent(component)));

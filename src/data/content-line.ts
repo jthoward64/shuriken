@@ -273,6 +273,15 @@ const parseLogicalLine = (line: string): ContentLine => {
 	return { name, params, rawValue };
 };
 
+/** Serialises content lines as folded, CRLF-terminated text */
+export const serializeContentLines = (
+	lines: ReadonlyArray<ContentLine>,
+): string =>
+	lines
+		.map((l) => foldLogicalLine(serializeLogicalLine(l)))
+		.join("\r\n")
+		.concat("\r\n");
+
 // ---------------------------------------------------------------------------
 // ContentLinesCodec
 //
@@ -297,11 +306,7 @@ export const ContentLinesCodec: Schema.Codec<
 		),
 		encode: SchemaGetter.transformOrFail((lines: ReadonlyArray<ContentLine>) =>
 			Effect.try({
-				try: () =>
-					lines
-						.map((l) => foldLogicalLine(serializeLogicalLine(l)))
-						.join("\r\n")
-						.concat("\r\n"),
+				try: () => serializeContentLines(lines),
 				catch: (e) =>
 					new SchemaIssue.InvalidValue(Option.some(lines), {
 						message: String(e),

@@ -13,6 +13,7 @@ import { type DavError, validAddressData } from "../../domain/errors.ts";
 import {
 	type RawComponent,
 	RawComponentSchema,
+	serializeRawComponent,
 	TextToRawComponentCodec,
 } from "../component-tree.ts";
 import type { ContentLine } from "../content-line.ts";
@@ -302,7 +303,9 @@ const componentToDocument = (component: IrComponent) => {
 };
 
 // The shared IrDocument also covers iCalendar, so reject the wrong kind here
-const documentToComponent = (doc: IrDocument) => {
+const documentToComponent = (
+	doc: IrDocument,
+): Effect.Effect<IrComponent, SchemaIssue.InvalidValue> => {
 	if (doc.kind !== "vcard") {
 		return Effect.fail(
 			new SchemaIssue.InvalidValue(Option.some(doc), {
@@ -359,4 +362,7 @@ export const decodeVCard = (
  * Encoding a structurally valid IrDocument cannot fail; panics on internal error.
  */
 export const encodeVCard = (doc: IrDocument): Effect.Effect<string, never> =>
-	Schema.encodeEffect(VCardCodec)(doc).pipe(Effect.orDie);
+	documentToComponent(doc).pipe(
+		Effect.map((root) => serializeRawComponent(convertIrToRawComponent(root))),
+		Effect.orDie,
+	);
