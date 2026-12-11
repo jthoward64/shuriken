@@ -244,6 +244,7 @@ const stubLayers = Layer.mergeAll(
 		findById: die,
 		findDeletedById: die,
 		findBySlug: die,
+		findMembers: die,
 		listByCollection: die,
 		listDeletedByCollection: die,
 		listDeletedOlderThan: die,
@@ -261,6 +262,7 @@ const stubLayers = Layer.mergeAll(
 	Layer.succeed(InstanceService, {
 		findById: die,
 		findBySlug: die,
+		findMembers: die,
 		listByCollection: die,
 		put: die,
 		delete: die,

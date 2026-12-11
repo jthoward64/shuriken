@@ -34,6 +34,12 @@ export interface NewInstance {
 	readonly contentLength?: number;
 }
 
+/** Instance references to resolve within one collection, as request hrefs name them */
+export interface MemberRefs {
+	readonly ids: ReadonlyArray<InstanceId>;
+	readonly slugs: ReadonlyArray<Slug>;
+}
+
 export interface InstanceRepositoryShape {
 	readonly findById: (
 		id: InstanceId,
@@ -70,6 +76,11 @@ export interface InstanceRepositoryShape {
 	) => Effect.Effect<ReadonlyArray<InstanceRow>, DatabaseError>;
 	readonly findByIds: (
 		ids: ReadonlyArray<InstanceId>,
+	) => Effect.Effect<ReadonlyArray<InstanceRow>, DatabaseError>;
+	/** Live members of the collection whose id or slug is listed, in one query */
+	readonly findMembers: (
+		collectionId: CollectionId,
+		refs: MemberRefs,
 	) => Effect.Effect<ReadonlyArray<InstanceRow>, DatabaseError>;
 	readonly insert: (
 		input: NewInstance,

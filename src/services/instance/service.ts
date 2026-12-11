@@ -7,7 +7,7 @@ import type { IrDeadProperties } from "#src/data/ir.ts";
 import type { DatabaseError, DavError } from "#src/domain/errors.ts";
 import type { CollectionId, InstanceId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
-import type { InstanceRow, NewInstance } from "./repository.ts";
+import type { InstanceRow, MemberRefs, NewInstance } from "./repository.ts";
 
 // ---------------------------------------------------------------------------
 // InstanceService — business logic for DAV object instance management
@@ -21,6 +21,11 @@ export interface InstanceServiceShape {
 		collectionId: CollectionId,
 		slug: Slug,
 	) => Effect.Effect<InstanceRow, DavError | DatabaseError>;
+	/** Live members of the collection whose id or slug is listed, in one query */
+	readonly findMembers: (
+		collectionId: CollectionId,
+		refs: MemberRefs,
+	) => Effect.Effect<ReadonlyArray<InstanceRow>, DatabaseError>;
 	readonly listByCollection: (
 		collectionId: CollectionId,
 	) => Effect.Effect<ReadonlyArray<InstanceRow>, DatabaseError>;

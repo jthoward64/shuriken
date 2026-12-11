@@ -10,6 +10,7 @@ import {
 	isNull,
 	lt,
 	notInArray,
+	or,
 	sql,
 } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
@@ -26,7 +27,11 @@ import type {
 } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import type { ETag } from "#src/domain/types/strings.ts";
-import { InstanceRepository, type NewInstance } from "./repository.ts";
+import {
+	InstanceRepository,
+	type MemberRefs,
+	type NewInstance,
+} from "./repository.ts";
 
 // ---------------------------------------------------------------------------
 // InstanceRepository — Drizzle implementation
@@ -259,6 +264,38 @@ const findByIds = Effect.fn("InstanceRepository.findByIds")(
 	),
 );
 
+// Each list is bound as one array parameter, so the statement text is the same for any number of refs
+const findMembers = Effect.fn("InstanceRepository.findMembers")(
+	function* (collectionId: CollectionId, refs: MemberRefs) {
+		yield* Effect.logTrace("repo.instance.findMembers", {
+			collectionId,
+			ids: refs.ids.length,
+			slugs: refs.slugs.length,
+		});
+		if (refs.ids.length === 0 && refs.slugs.length === 0) {
+			return [];
+		}
+		return yield* runDbQuery((db) =>
+			db
+				.select()
+				.from(davInstance)
+				.where(
+					and(
+						eq(davInstance.collectionId, collectionId),
+						isNull(davInstance.deletedAt),
+						or(
+							sql`${davInstance.id} = ANY(${sql.param(refs.ids)}::uuid[])`,
+							sql`${davInstance.slug} = ANY(${sql.param(refs.slugs)}::text[])`,
+						),
+					),
+				),
+		);
+	},
+	Effect.tapError((e) =>
+		Effect.logWarning("repo.instance.findMembers failed", e.cause),
+	),
+);
+
 const insertInstance = Effect.fn("InstanceRepository.insert")(
 	function* (input: NewInstance) {
 		yield* Effect.annotateCurrentSpan({
@@ -487,6 +524,8 @@ export const InstanceRepositoryLive = Layer.effect(
 				run(findChangedSince(...args)),
 			findByIds: (...args: Parameters<typeof findByIds>) =>
 				run(findByIds(...args)),
+			findMembers: (...args: Parameters<typeof findMembers>) =>
+				run(findMembers(...args)),
 			insert: (...args: Parameters<typeof insertInstance>) =>
 				run(insertInstance(...args)),
 			updateEtag: (...args: Parameters<typeof updateEtag>) =>

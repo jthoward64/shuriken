@@ -81,6 +81,7 @@ const stubInstanceRepo = (
 	listDeletedOlderThan: () => Effect.succeed([]),
 	findChangedSince: () => Effect.succeed([]),
 	findByIds: () => Effect.succeed([]),
+	findMembers: () => Effect.succeed([]),
 	insert: () => Effect.die("unused"),
 	updateEtag: () => Effect.void,
 	softDelete: () => Effect.void,

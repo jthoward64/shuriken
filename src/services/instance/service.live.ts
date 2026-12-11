@@ -52,6 +52,8 @@ export const InstanceServiceLive = Layer.effect(
 				return result;
 			}),
 
+			findMembers: (collectionId, refs) => repo.findMembers(collectionId, refs),
+
 			listByCollection: Effect.fn("InstanceService.listByCollection")(
 				function* (collectionId: CollectionId) {
 					yield* Effect.annotateCurrentSpan({

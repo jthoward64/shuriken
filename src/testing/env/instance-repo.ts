@@ -124,6 +124,17 @@ export const makeInstanceRepo = (
 				),
 		),
 
+	findMembers: (collectionId, { ids, slugs }) =>
+		Effect.succeed(
+			allInstances(stores).filter(
+				(i) =>
+					i.collectionId === collectionId &&
+					i.deletedAt === null &&
+					((ids as ReadonlyArray<string>).includes(i.id) ||
+						(slugs as ReadonlyArray<string>).includes(i.slug)),
+			),
+		),
+
 	insert: (input: NewInstance) =>
 		Effect.sync(() => {
 			const now = Temporal.Now.instant();

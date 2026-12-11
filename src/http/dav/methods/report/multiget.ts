@@ -9,7 +9,7 @@
 // and builds a 207 Multi-Status response.
 // ---------------------------------------------------------------------------
 
-import { Effect, Option } from "effect";
+import { Effect } from "effect";
 import type { ClarkName, IrDocument } from "#src/data/ir.ts";
 import type { EntityType } from "#src/db/drizzle/schema/index.ts";
 import type { DatabaseError, DavError } from "#src/domain/errors.ts";
@@ -91,35 +91,24 @@ export const multigetHandler = (
 				? { type: "prop", names: params.propNames }
 				: { type: "allprop" };
 
-		// Pass 1 — resolve every href to an instance (or mark it 404). Resolution
-		// is a point lookup per href; we collect the found instances so their
-		// component trees can be batch-loaded in 3 queries instead of 3 per href.
-		const resolved = yield* Effect.forEach(params.hrefs, (href) => {
-			// Extract the last path segment (slug or UUID)
+		// Pass 1 — resolve every href to a member of this collection (or mark it
+		// 404) in one query; an href's last segment is its UUID or its slug.
+		const refs = params.hrefs.map((href) => {
 			const seg = href.split("/").filter(Boolean).at(-1) ?? "";
-			return (
-				isUuid(seg)
-					? instSvc.findById(InstanceId(seg)).pipe(
-							Effect.map(Option.some),
-							Effect.orElseSucceed(() => Option.none()),
-						)
-					: instSvc.findBySlug(params.collectionId, seg as Slug).pipe(
-							Effect.map(Option.some),
-							Effect.orElseSucceed(() => Option.none()),
-						)
-			).pipe(
-				Effect.map((instOpt) => {
-					// Treat instances outside this collection as not found.
-					const inCollection = Option.filter(
-						instOpt,
-						(inst) => inst.collectionId === params.collectionId,
-					);
-					return { href, inst: Option.getOrNull(inCollection) };
-				}),
-			);
+			return { href, seg, id: isUuid(seg) ? InstanceId(seg) : undefined };
 		});
+		const members = yield* instSvc.findMembers(params.collectionId, {
+			ids: refs.flatMap((r) => (r.id === undefined ? [] : [r.id])),
+			slugs: refs.flatMap((r) => (r.id === undefined ? [r.seg as Slug] : [])),
+		});
+		const byId = new Map(members.map((m) => [m.id as string, m]));
+		const bySlug = new Map(members.map((m) => [m.slug, m]));
+		const resolved = refs.map(({ href, seg, id }) => ({
+			href,
+			inst: (id === undefined ? bySlug.get(seg) : byId.get(id)) ?? null,
+		}));
 
-		// Batch-load trees for every resolved instance (3 queries total).
+		// Batch-load trees for every resolved instance.
 		const trees = yield* compRepo.loadTreesByIds(
 			resolved.flatMap((r) =>
 				r.inst === null ? [] : [r.inst.entityId as unknown as EntityId],

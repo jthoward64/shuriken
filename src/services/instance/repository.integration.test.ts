@@ -466,3 +466,82 @@ describe("InstanceRepository.softDelete (integration)", () => {
 		expect(Option.isNone(result)).toBe(true);
 	});
 });
+
+// ---------------------------------------------------------------------------
+// findMembers
+// ---------------------------------------------------------------------------
+
+describe("InstanceRepository.findMembers (integration)", () => {
+	let layer: TestLayer;
+
+	beforeAll(() => {
+		layer = makeTestLayer();
+	});
+
+	it("returns only live members of the collection named by id or slug", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const userRepo = yield* UserRepository;
+				const colRepo = yield* CollectionRepository;
+				const instanceRepo = yield* InstanceRepository;
+
+				const { principal } = yield* userRepo.create({
+					slug: Slug("members-owner"),
+					email: Email("members@example.com"),
+					credentials: [],
+				});
+				const insertCollection = (slug: string) =>
+					colRepo.insert({
+						ownerPrincipalId: PrincipalId(principal.id),
+						collectionType: "calendar",
+						slug: Slug(slug),
+					});
+				const home = CollectionId((yield* insertCollection("members-a")).id);
+				const elsewhere = CollectionId(
+					(yield* insertCollection("members-b")).id,
+				);
+				const insertInstance = (collectionId: CollectionId, slug: string) =>
+					insertEntity().pipe(
+						Effect.flatMap((entityId) =>
+							instanceRepo.insert({
+								collectionId,
+								entityId,
+								contentType: "text/calendar",
+								etag: ETag(`"${slug}"`),
+								slug: Slug(slug),
+							}),
+						),
+					);
+				const a = yield* insertInstance(home, "a.ics");
+				const b = yield* insertInstance(home, "b.ics");
+				const c = yield* insertInstance(home, "c.ics");
+				const x = yield* insertInstance(elsewhere, "x.ics");
+				yield* instanceRepo.softDelete(InstanceId(c.id));
+
+				const found = yield* instanceRepo.findMembers(home, {
+					ids: [
+						InstanceId(b.id),
+						InstanceId(x.id),
+						InstanceId(crypto.randomUUID()),
+					],
+					slugs: [
+						Slug("a.ics"),
+						Slug("c.ics"),
+						Slug("missing.ics"),
+						Slug("x.ics"),
+					],
+				});
+				const none = yield* instanceRepo.findMembers(home, {
+					ids: [],
+					slugs: [],
+				});
+				return { found, none, expected: [a.id, b.id] };
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result.found.map((i) => i.id).sort()).toEqual(
+			[...result.expected].sort(),
+		);
+		expect(result.none).toEqual([]);
+	});
+});
