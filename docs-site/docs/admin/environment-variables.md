@@ -54,4 +54,5 @@ Summary by category:
 **Runtime**: `DENO_V8_FLAGS` (read by Deno, not by shuriken). V8 sizes its
 heap from the host's memory, not a container's limit, so under a memory
 limit set `--max-old-space-size` to about half of it, e.g.
-`DENO_V8_FLAGS=--max-old-space-size=384` for 768 MiB.
+`DENO_V8_FLAGS=--max-old-space-size=384` for 768 MiB. The Helm chart derives
+it from `resources.limits.memory` (`v8MaxOldSpaceMiB` overrides it).

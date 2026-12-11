@@ -597,6 +597,12 @@
 		"resources": {
 			"$ref": "#/$defs/resources"
 		},
+		"v8MaxOldSpaceMiB": {
+			"oneOf": [
+				{ "type": "integer", "minimum": 0 },
+				{ "type": "string", "pattern": "^[0-9]*$" }
+			]
+		},
 		"autoscaling": {
 			"type": "object",
 			"additionalProperties": false,

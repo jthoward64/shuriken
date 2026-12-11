@@ -359,6 +359,12 @@ resources:
     cpu: 1000m
     memory: 1Gi
 
+# V8 old-space limit in MiB, passed as DENO_V8_FLAGS. V8 otherwise sizes its
+# heap from the node's memory, not the container limit, and the pod is
+# OOM-killed before it collects. Empty derives half of resources.limits.memory;
+# 0 leaves V8's default.
+v8MaxOldSpaceMiB: ""
+
 autoscaling:
   enabled: false
   minReplicas: 1
