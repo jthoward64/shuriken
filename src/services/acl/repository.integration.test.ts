@@ -4,13 +4,27 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Effect, Layer, Option } from "effect";
-import { CollectionId, EntityId, PrincipalId } from "#src/domain/ids.ts";
+import type {
+	PrincipalType,
+	ResourceType,
+} from "#src/db/drizzle/schema/index.ts";
+import {
+	CollectionId,
+	EntityId,
+	GroupId,
+	PrincipalId,
+	UserId,
+	type UuidString,
+} from "#src/domain/ids.ts";
+import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { Email, type ETag } from "#src/domain/types/strings.ts";
 import { CollectionRepositoryLive } from "#src/services/collection/repository.live.ts";
 import { CollectionRepository } from "#src/services/collection/repository.ts";
 import { EntityRepositoryLive } from "#src/services/entity/repository.live.ts";
 import { EntityRepository } from "#src/services/entity/repository.ts";
+import { GroupRepositoryLive } from "#src/services/group/repository.live.ts";
+import { GroupRepository } from "#src/services/group/repository.ts";
 import { InstanceRepositoryLive } from "#src/services/instance/repository.live.ts";
 import { InstanceRepository } from "#src/services/instance/repository.ts";
 import { UserRepositoryLive } from "#src/services/user/repository.live.ts";
@@ -18,7 +32,7 @@ import { UserRepository } from "#src/services/user/repository.ts";
 import { runSuccess } from "#src/testing/effect.ts";
 import { makePgliteDatabaseLayer } from "#src/testing/pglite.ts";
 import { AclRepositoryLive } from "./repository.live.ts";
-import { AclRepository } from "./repository.ts";
+import { AclRepository, type NewAce } from "./repository.ts";
 
 // ---------------------------------------------------------------------------
 // Integration tests for AclRepositoryLive
@@ -576,5 +590,180 @@ describe("AclRepository.getResourceParent (integration)", () => {
 		if (Option.isSome(result)) {
 			expect(result.value.type).toBe("collection");
 		}
+	});
+});
+
+// ---------------------------------------------------------------------------
+// getEffectivePrivileges
+// ---------------------------------------------------------------------------
+
+describe("AclRepository.getEffectivePrivileges (integration)", () => {
+	type FullLayer = Layer.Layer<
+		| AclRepository
+		| UserRepository
+		| GroupRepository
+		| CollectionRepository
+		| EntityRepository
+		| InstanceRepository,
+		Error
+	>;
+	let layer: FullLayer;
+
+	beforeAll(() => {
+		const db = makePgliteDatabaseLayer();
+		layer = Layer.mergeAll(
+			AclRepositoryLive.pipe(Layer.provide(db)),
+			UserRepositoryLive.pipe(Layer.provide(db)),
+			GroupRepositoryLive.pipe(Layer.provide(db)),
+			CollectionRepositoryLive.pipe(Layer.provide(db)),
+			EntityRepositoryLive.pipe(Layer.provide(db)),
+			InstanceRepositoryLive.pipe(Layer.provide(db)),
+		);
+	});
+
+	const grant = (
+		resourceType: ResourceType,
+		resourceId: UuidString,
+		privilege: DavPrivilege,
+		principal: { readonly type: PrincipalType; readonly id?: UuidString },
+	): NewAce => ({
+		resourceType,
+		resourceId,
+		principalType: principal.type,
+		...(principal.id !== undefined ? { principalId: principal.id } : {}),
+		privilege,
+		grantDeny: "grant",
+		protected: false,
+		ordinal: 0,
+	});
+
+	it("collects grants from the instance up through nested collections to the owner principal", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const userRepo = yield* UserRepository;
+				const collectionRepo = yield* CollectionRepository;
+				const entityRepo = yield* EntityRepository;
+				const instanceRepo = yield* InstanceRepository;
+				const aclRepo = yield* AclRepository;
+
+				const { principal: owner } = yield* userRepo.create({
+					slug: Slug("ep-owner"),
+					email: Email("ep-owner@example.com"),
+					credentials: [],
+				});
+				const { principal: other } = yield* userRepo.create({
+					slug: Slug("ep-other"),
+					email: Email("ep-other@example.com"),
+					credentials: [],
+				});
+				const parent = yield* collectionRepo.insert({
+					ownerPrincipalId: PrincipalId(owner.id),
+					collectionType: "collection",
+					slug: Slug("ep-parent"),
+				});
+				const child = yield* collectionRepo.insert({
+					ownerPrincipalId: PrincipalId(owner.id),
+					collectionType: "calendar",
+					slug: Slug("ep-child"),
+					parentCollectionId: CollectionId(parent.id),
+				});
+				const entity = yield* entityRepo.insert({
+					entityType: "icalendar",
+					logicalUid: null,
+				});
+				const instance = yield* instanceRepo.insert({
+					collectionId: CollectionId(child.id),
+					entityId: EntityId(entity.id),
+					contentType: "text/calendar",
+					etag: `"ep-etag"` as ETag,
+					slug: Slug("ep-event.ics"),
+				});
+
+				const self = { type: "principal" as const, id: owner.id };
+				yield* aclRepo.grantAce(grant("principal", owner.id, "DAV:all", self));
+				yield* aclRepo.grantAce(
+					grant("collection", parent.id, "DAV:read-acl", {
+						type: "authenticated",
+					}),
+				);
+				yield* aclRepo.grantAce(
+					grant("collection", child.id, "DAV:bind", self),
+				);
+				yield* aclRepo.grantAce(
+					grant("instance", instance.id, "DAV:read", { type: "all" }),
+				);
+				// Not for this caller
+				yield* aclRepo.grantAce(
+					grant("instance", instance.id, "DAV:write", {
+						type: "principal",
+						id: other.id,
+					}),
+				);
+				yield* aclRepo.grantAce(
+					grant("collection", child.id, "DAV:unbind", {
+						type: "unauthenticated",
+					}),
+				);
+
+				return yield* aclRepo.getEffectivePrivileges(
+					PrincipalId(owner.id),
+					{ resourceId: instance.id, resourceType: "instance" },
+					true,
+				);
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect([...result].sort()).toEqual([
+			"DAV:all",
+			"DAV:bind",
+			"DAV:read",
+			"DAV:read-acl",
+		]);
+	});
+
+	it("includes grants made to a group the principal belongs to", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const userRepo = yield* UserRepository;
+				const groupRepo = yield* GroupRepository;
+				const collectionRepo = yield* CollectionRepository;
+				const aclRepo = yield* AclRepository;
+
+				const { principal: owner } = yield* userRepo.create({
+					slug: Slug("ep-group-owner"),
+					email: Email("ep-group-owner@example.com"),
+					credentials: [],
+				});
+				const { principal: member, user: memberUser } = yield* userRepo.create({
+					slug: Slug("ep-member"),
+					email: Email("ep-member@example.com"),
+					credentials: [],
+				});
+				const team = yield* groupRepo.create({ slug: Slug("ep-team") });
+				yield* groupRepo.addMember(
+					GroupId(team.group.id),
+					UserId(memberUser.id),
+				);
+				const calendar = yield* collectionRepo.insert({
+					ownerPrincipalId: PrincipalId(owner.id),
+					collectionType: "calendar",
+					slug: Slug("ep-shared"),
+				});
+				yield* aclRepo.grantAce(
+					grant("collection", calendar.id, "DAV:read", {
+						type: "principal",
+						id: team.principal.id,
+					}),
+				);
+
+				return yield* aclRepo.getEffectivePrivileges(
+					PrincipalId(member.id),
+					{ resourceId: calendar.id, resourceType: "collection" },
+					true,
+				);
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result).toEqual(["DAV:read"]);
 	});
 });

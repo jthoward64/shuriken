@@ -1,18 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Array as Arr, Effect, Layer, Metric, Option } from "effect";
-import type { ResourceType } from "#src/db/drizzle/schema/index.ts";
-import { type DatabaseError, needPrivileges } from "#src/domain/errors.ts";
+import { Array as Arr, Effect, Layer, Metric } from "effect";
+import { needPrivileges } from "#src/domain/errors.ts";
 import type { PrincipalId, UuidString } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import { aclChecksTotal } from "#src/observability/metrics.ts";
 import { bypassesAclCheck } from "#src/services/role/policy.ts";
-import {
-	AclRepository,
-	type AclRepositoryShape,
-	type AclResourceRef,
-} from "./repository.ts";
+import { AclRepository, type AclRepositoryShape } from "./repository.ts";
 import {
 	type AclMemberBatch,
 	type AclResourceId,
@@ -138,63 +133,6 @@ const resolvePrincipalIds = Effect.fn("AclService.resolvePrincipalIds")(
 	},
 );
 
-/** Walks up the resource hierarchy looking for an inherited grant. */
-const checkAncestors = Effect.fn("AclService.checkAncestors")(function* (
-	repo: AclRepositoryShape,
-	principalIds: ReadonlyArray<PrincipalId>,
-	privileges: ReadonlyArray<DavPrivilege>,
-	resource: AclResourceRef,
-): Generator<Effect.Effect<unknown, DatabaseError>, boolean> {
-	const parent = yield* repo.getResourceParent(
-		resource.resourceId,
-		resource.resourceType,
-	);
-	if (Option.isNone(parent)) {
-		return false;
-	}
-	const parentRef: AclResourceRef = {
-		resourceId: parent.value.id,
-		resourceType: parent.value.type,
-	};
-	const allowed = yield* repo.hasPrivilege(
-		principalIds,
-		parentRef,
-		privileges,
-		true,
-	);
-	return (
-		allowed ||
-		(yield* checkAncestors(repo, principalIds, privileges, parentRef))
-	);
-});
-
-/** Collects every privilege granted anywhere above the resource in the hierarchy. */
-const collectAncestorPrivileges = Effect.fn(
-	"AclService.collectAncestorPrivileges",
-)(function* (
-	repo: AclRepositoryShape,
-	principalIds: ReadonlyArray<PrincipalId>,
-	resourceId: UuidString,
-	resourceType: ResourceType,
-): Generator<
-	Effect.Effect<unknown, DatabaseError>,
-	ReadonlyArray<DavPrivilege>
-> {
-	const parent = yield* repo.getResourceParent(resourceId, resourceType);
-	if (Option.isNone(parent)) {
-		return [];
-	}
-	const { id, type } = parent.value;
-	const direct = yield* repo.getGrantedPrivileges(principalIds, id, type, true);
-	const inherited = yield* collectAncestorPrivileges(
-		repo,
-		principalIds,
-		id,
-		type,
-	);
-	return [...direct, ...inherited];
-});
-
 // Effective privileges for sibling members sharing one parent, computed
 // with a single parent resolution + one batched direct-ACE query. A
 // member's effective set = its direct ACEs ∪ the parent's effective set
@@ -214,22 +152,13 @@ const computeMemberPrivileges = Effect.fn("AclService.computeMemberPrivileges")(
 		}
 		const principalIds = yield* resolvePrincipalIds(repo, principalId);
 
-		const parentDirect = yield* repo.getGrantedPrivileges(
-			principalIds,
-			parentId,
-			parentType,
-			true,
+		const inheritedExpanded = expandAllContained(
+			yield* repo.getEffectivePrivileges(
+				principalId,
+				{ resourceId: parentId as UuidString, resourceType: parentType },
+				true,
+			),
 		);
-		const parentInherited = yield* collectAncestorPrivileges(
-			repo,
-			principalIds,
-			parentId,
-			parentType,
-		);
-		const inheritedExpanded = expandAllContained([
-			...parentDirect,
-			...parentInherited,
-		]);
 
 		const directRaw = yield* repo.batchGetGrantedPrivileges(
 			principalIds,
@@ -315,31 +244,13 @@ export const AclServiceLive = Layer.effect(
 						);
 						return;
 					}
-					const principalIds = yield* resolvePrincipalIds(repo, principalId);
-					const privileges = expandContainers(privilege);
-					const allowed = yield* repo.hasPrivilege(
-						principalIds,
+					const containers = expandContainers(privilege);
+					const granted = yield* repo.getEffectivePrivileges(
+						principalId,
 						{ resourceId, resourceType },
-						privileges,
 						true,
 					);
-					if (allowed) {
-						yield* Metric.update(
-							Metric.withAttributes(aclChecksTotal, {
-								"acl.outcome": "allowed",
-							}),
-							1,
-						);
-						return;
-					}
-					// Walk ancestor chain before giving up
-					const inheritedAllowed = yield* checkAncestors(
-						repo,
-						principalIds,
-						privileges,
-						{ resourceId, resourceType },
-					);
-					if (!inheritedAllowed) {
+					if (!granted.some((p) => containers.includes(p))) {
 						yield* Effect.logDebug("acl.check: denied", {
 							principalId,
 							resourceId,
@@ -372,23 +283,13 @@ export const AclServiceLive = Layer.effect(
 						resourceId,
 						resourceType,
 					});
-					const principalIds = yield* resolvePrincipalIds(repo, principalId);
-					const direct = yield* repo.getGrantedPrivileges(
-						principalIds,
-						resourceId,
-						resourceType,
+					const granted = yield* repo.getEffectivePrivileges(
+						principalId,
+						{ resourceId, resourceType },
 						true,
 					);
-					const inherited = yield* collectAncestorPrivileges(
-						repo,
-						principalIds,
-						resourceId,
-						resourceType,
-					);
 					// Expand each granted privilege to all privileges it implies
-					const result = Arr.fromIterable(
-						expandAllContained([...direct, ...inherited]),
-					);
+					const result = Arr.fromIterable(expandAllContained(granted));
 					yield* Effect.logTrace("acl.currentUserPrivileges result", {
 						count: result.length,
 					});

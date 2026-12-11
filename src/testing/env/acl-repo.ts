@@ -197,6 +197,33 @@ export const makeAclRepo = (stores: TestStores): AclRepositoryShape => ({
 			),
 		),
 
+	getEffectivePrivileges: (principalId, resource, isAuthenticated) =>
+		Effect.sync(() => {
+			const principalIds = [
+				principalId,
+				...groupPrincipalIdsOf(stores, principalId),
+			];
+			const granted = new Set<DavPrivilege>();
+			let current: Option.Option<ParentRef> = Option.some({
+				id: resource.resourceId,
+				type: resource.resourceType,
+			});
+			while (Option.isSome(current)) {
+				const { id, type } = current.value;
+				for (const ace of stores.acl.get(id) ?? []) {
+					if (
+						ace.resourceType === type &&
+						ace.grantDeny === "grant" &&
+						matchesPrincipal(ace, principalIds, isAuthenticated)
+					) {
+						granted.add(ace.privilege as DavPrivilege);
+					}
+				}
+				current = resourceParent(stores, id, type);
+			}
+			return [...granted];
+		}),
+
 	getGroupPrincipalIds: (userPrincipalId) =>
 		Effect.sync(() => groupPrincipalIdsOf(stores, userPrincipalId)),
 
