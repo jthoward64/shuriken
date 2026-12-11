@@ -44,20 +44,9 @@ const ACL_RESTRICTIONS = cn(DAV_NS, "acl-restrictions");
 const CREATIONDATE = cn(DAV_NS, "creationdate");
 const SCHEDULE_TAG = cn(CALDAV_NS, "schedule-tag");
 
-// ---------------------------------------------------------------------------
-// ISO 8601 formatter for DAV:creationdate (RFC 4918 §15.1)
-// ---------------------------------------------------------------------------
-
-const ISO_YEAR_DIGITS = 4;
-const ISO_FIELD_DIGITS = 2;
-
-/** Format an Instant as the ISO 8601 datetime DAV:creationdate requires. */
-const toIso8601Utc = (instant: Temporal.Instant): string => {
-	const zdt = instant.toZonedDateTimeISO("UTC");
-	const p2 = (n: number): string => String(n).padStart(ISO_FIELD_DIGITS, "0");
-	const p4 = (n: number): string => String(n).padStart(ISO_YEAR_DIGITS, "0");
-	return `${p4(zdt.year)}-${p2(zdt.month)}-${p2(zdt.day)}T${p2(zdt.hour)}:${p2(zdt.minute)}:${p2(zdt.second)}Z`;
-};
+/** Format an Instant as the ISO 8601 datetime DAV:creationdate requires */
+const toIso8601Utc = (instant: Temporal.Instant): string =>
+	instant.toString({ smallestUnit: "second" });
 
 /**
  * Derive DAV:creationdate from a UUIDv7 row id. UUIDv7's leading 48 bits

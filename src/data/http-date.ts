@@ -32,19 +32,24 @@ const MONTHS = [
 ] as const;
 
 const DAYS_IN_WEEK = 7;
-const PAD_WIDTH = 2;
+const MS_PER_DAY = 86_400_000;
+const EPOCH_DAY_OF_WEEK = 4; // 1970-01-01 was a Thursday
+
+const ISO_SECONDS = /^([+-]?\d+)-(\d{2})-(\d{2})T(\d{2}:\d{2}:\d{2})Z$/u;
 
 const IMF_FIXDATE =
 	/^[A-Za-z]{3}, (\d{2}) ([A-Za-z]{3}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/u;
 
-const pad = (value: number): string => String(value).padStart(PAD_WIDTH, "0");
-
 /** Formats an instant as IMF-fixdate */
 export const toHttpDate = (instant: Temporal.Instant): string => {
-	const zdt = instant.toZonedDateTimeISO("UTC");
-	const day = DAYS[zdt.dayOfWeek % DAYS_IN_WEEK];
-	const month = MONTHS[zdt.month - 1];
-	return `${day}, ${pad(zdt.day)} ${month} ${zdt.year} ${pad(zdt.hour)}:${pad(zdt.minute)}:${pad(zdt.second)} GMT`;
+	// Instant#toString avoids resolving a UTC ZonedDateTime, several times the cost
+	const [, year, month, day, time] =
+		ISO_SECONDS.exec(instant.toString({ smallestUnit: "second" })) ?? [];
+	const epochDay = Math.floor(instant.epochMilliseconds / MS_PER_DAY);
+	const weekday =
+		(((epochDay + EPOCH_DAY_OF_WEEK) % DAYS_IN_WEEK) + DAYS_IN_WEEK) %
+		DAYS_IN_WEEK;
+	return `${DAYS[weekday]}, ${day} ${MONTHS[Number(month) - 1]} ${year} ${time} GMT`;
 };
 
 /**

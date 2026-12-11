@@ -20,6 +20,22 @@ describe("toHttpDate", () => {
 			"Fri, 02 Jan 2026 03:04:05 GMT",
 		);
 	});
+
+	it("truncates sub-second precision before the epoch", () => {
+		expect(toHttpDate(Temporal.Instant.from("1969-12-31T23:59:59.5Z"))).toBe(
+			"Wed, 31 Dec 1969 23:59:59 GMT",
+		);
+	});
+
+	it("names the weekday Temporal does across a span of days", () => {
+		const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+		const start = Temporal.Instant.from("1965-03-01T12:00:00Z");
+		for (let day = 0; day < 40_000; day += 37) {
+			const instant = start.add({ hours: day * 24 });
+			const expected = names[instant.toZonedDateTimeISO("UTC").dayOfWeek - 1];
+			expect(toHttpDate(instant).slice(0, 3)).toBe(expected);
+		}
+	});
 });
 
 describe("parseHttpDate", () => {

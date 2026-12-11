@@ -166,13 +166,17 @@ const computeMemberPrivileges = Effect.fn("AclService.computeMemberPrivileges")(
 			memberType,
 		);
 
+		// Members without direct grants share one array
+		const inherited = Arr.fromIterable(new Set(inheritedExpanded));
 		for (const memberId of memberIds) {
-			const direct = directRaw.get(memberId as UuidString) ?? [];
+			const direct = directRaw.get(memberId as UuidString);
 			result.set(
 				memberId,
-				Arr.fromIterable(
-					new Set([...inheritedExpanded, ...expandAllContained(direct)]),
-				),
+				direct === undefined || direct.length === 0
+					? inherited
+					: Arr.fromIterable(
+							new Set([...inheritedExpanded, ...expandAllContained(direct)]),
+						),
 			);
 		}
 		return result as ReadonlyMap<AclResourceId, ReadonlyArray<DavPrivilege>>;

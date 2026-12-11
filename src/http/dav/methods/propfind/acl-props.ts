@@ -35,6 +35,21 @@ const privilegeToClark = (p: DavPrivilege): ClarkName => {
 	return cn(DAV_NS, p);
 };
 
+const PRIVILEGE = cn(DAV_NS, "privilege");
+
+// Shared and never mutated; DavPrivilege is a closed union, so this stays small
+const privilegeElements = new Map<DavPrivilege, Record<ClarkName, unknown>>();
+
+const privilegeElement = (p: DavPrivilege): Record<ClarkName, unknown> => {
+	const cached = privilegeElements.get(p);
+	if (cached !== undefined) {
+		return cached;
+	}
+	const element = { [privilegeToClark(p)]: "" };
+	privilegeElements.set(p, element);
+	return element;
+};
+
 /**
  * Build the DAV:current-user-privilege-set value from a privilege list.
  * RFC 3744 §5.4: a single property with one <D:privilege> child per privilege.
@@ -46,9 +61,7 @@ const privilegeToClark = (p: DavPrivilege): ClarkName => {
 export const buildPrivilegeSet = (
 	privileges: ReadonlyArray<DavPrivilege>,
 ): Record<ClarkName, unknown> => ({
-	[cn(DAV_NS, "privilege")]: privileges.map((p) => ({
-		[privilegeToClark(p)]: "",
-	})),
+	[PRIVILEGE]: privileges.map(privilegeElement),
 });
 
 /**
