@@ -228,8 +228,11 @@ type RruleSample = ReturnType<RRuleTemporal["all"]>;
  * sample is absent, the hints stay NULL, and the week-bucket pre-filter passes
  * the row conservatively (correct, just less selective).
  */
-const sampleOccurrences = Effect.fn("repo.cal-index.sampleOccurrences")(
-	function* (rruleText: string, dtstart: Temporal.ZonedDateTime) {
+const sampleOccurrences = (
+	rruleText: string,
+	dtstart: Temporal.ZonedDateTime,
+): Effect.Effect<Option.Option<RruleSample>> =>
+	Effect.gen(function* () {
 		return yield* Effect.try(() =>
 			new RRuleTemporal({
 				rruleString: normalizeRruleUntil(rruleText, UTC, dtstart),
@@ -242,8 +245,7 @@ const sampleOccurrences = Effect.fn("repo.cal-index.sampleOccurrences")(
 			Effect.map(Option.some<RruleSample>),
 			Effect.catchCause((cause) => logMalformedRrule(rruleText, cause)),
 		);
-	},
-);
+	});
 
 /** Records a skipped occurrence-hint pass so the drop is never silent. */
 const logMalformedRrule = Effect.fn("repo.cal-index.logMalformedRrule")(

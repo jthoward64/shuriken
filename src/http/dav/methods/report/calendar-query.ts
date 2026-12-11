@@ -165,32 +165,35 @@ interface QueryResponseContext {
  * Multistatus entry for one candidate instance, or none when its tree is
  * missing or the filter rejects it.
  */
-const buildQueryResponse = Effect.fn("calendar-query.buildResponse")(function* (
+const buildQueryResponse = (
 	inst: InstanceRow,
 	root: IrComponent | undefined,
 	ctx: QueryResponseContext,
-) {
-	if (root === undefined) {
-		return Option.none<DavResponse>();
-	}
-	const irDoc: IrDocument = { kind: "icalendar", root };
-	if (!evaluateCalFilter(irDoc, ctx.filter, ctx.zone, ctx.limits)) {
-		return Option.none<DavResponse>();
-	}
-	const redactedDoc = ctx.hasFullRead ? irDoc : redactDocumentToBusyOnly(irDoc);
-	const dataStr = yield* encodeICalendar(
-		ctx.stripTimezones(subsetIrDocument(redactedDoc, ctx.spec, ctx.zone)),
-	);
-	const instanceProps = buildInstanceProps(inst);
-	const allProps: Record<ClarkName, unknown> = {
-		...instanceProps,
-		[CALENDAR_DATA]: dataStr,
-	};
-	return Option.some<DavResponse>({
-		href: `${ctx.hrefBase}/${encodeSegment(inst.slug || inst.id)}`,
-		propstats: splitPropstats(allProps, ctx.propfind),
+): Effect.Effect<Option.Option<DavResponse>> =>
+	Effect.gen(function* () {
+		if (root === undefined) {
+			return Option.none<DavResponse>();
+		}
+		const irDoc: IrDocument = { kind: "icalendar", root };
+		if (!evaluateCalFilter(irDoc, ctx.filter, ctx.zone, ctx.limits)) {
+			return Option.none<DavResponse>();
+		}
+		const redactedDoc = ctx.hasFullRead
+			? irDoc
+			: redactDocumentToBusyOnly(irDoc);
+		const dataStr = yield* encodeICalendar(
+			ctx.stripTimezones(subsetIrDocument(redactedDoc, ctx.spec, ctx.zone)),
+		);
+		const instanceProps = buildInstanceProps(inst);
+		const allProps: Record<ClarkName, unknown> = {
+			...instanceProps,
+			[CALENDAR_DATA]: dataStr,
+		};
+		return Option.some<DavResponse>({
+			href: `${ctx.hrefBase}/${encodeSegment(inst.slug || inst.id)}`,
+			propstats: splitPropstats(allProps, ctx.propfind),
+		});
 	});
-});
 
 // ---------------------------------------------------------------------------
 // Handler

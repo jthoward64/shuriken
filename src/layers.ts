@@ -11,6 +11,7 @@ import {
 	DatabaseClientLive,
 	PgClientLive,
 } from "#src/db/client.ts";
+import { QueryTracerLive } from "#src/db/query-tracer.ts";
 import { ClientJsServiceLive } from "#src/http/ui/client/index.ts";
 import { CssServiceLive } from "#src/http/ui/css/index.ts";
 import { PageCacheServiceLive } from "#src/http/ui/page-cache/index.ts";
@@ -87,6 +88,7 @@ export const InfraLayer = Layer.mergeAll(
 	AppConfigLive,
 	PgClientFull,
 	DatabaseClientLive.pipe(Layer.provide(PgClientFull)),
+	QueryTracerLive.pipe(Layer.provide(AppConfigLive)),
 	CryptoServiceLive,
 );
 

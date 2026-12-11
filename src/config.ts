@@ -63,6 +63,10 @@ const MetricsConfig = Config.all({
 
 const DatabaseConfig = Config.all({
 	url: Config.redacted("databaseUrl"),
+	/** Gives every query a `db.*` span with its SQL and logs it at debug level */
+	queryTracing: Config.boolean("dbQueryTracing").pipe(
+		Config.withDefault(false),
+	),
 });
 
 const DEFAULT_SESSION_TTL_DAYS = 7;

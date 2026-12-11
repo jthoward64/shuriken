@@ -221,13 +221,16 @@ const dbColumnsToIrValue = (
 // ---------------------------------------------------------------------------
 // insertComponentEffect — recursive tree walk, one runDbQuery per insert.
 //
-// Each insert gets its own db.insert span. getActiveDb is cheap (a FiberRef
-// read) so calling it per-insert via runDbQuery is fine.
+// getActiveDb is cheap (a FiberRef read) so calling it per-insert via runDbQuery is fine.
 // ---------------------------------------------------------------------------
 
 /** Inserts one property plus its parameters under a component. */
-const insertPropertyEffect = Effect.fn("ComponentRepository.insertProperty")(
-	function* (componentId: UuidString, prop: IrProperty, ordinal: number) {
+const insertPropertyEffect = (
+	componentId: UuidString,
+	prop: IrProperty,
+	ordinal: number,
+): Effect.Effect<void, DatabaseError, DatabaseClient> =>
+	Effect.gen(function* () {
 		const valueColumns = irValueToDbColumns(prop.value);
 		const propRows = yield* runDbQuery((db) =>
 			db
@@ -262,8 +265,7 @@ const insertPropertyEffect = Effect.fn("ComponentRepository.insertProperty")(
 				).pipe(Effect.asVoid);
 			}
 		}
-	},
-);
+	});
 
 const insertComponentEffect = (
 	entityId: EntityId,

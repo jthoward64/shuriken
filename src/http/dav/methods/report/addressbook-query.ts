@@ -130,12 +130,12 @@ interface QueryResponseContext {
  * Multistatus entry for one candidate instance, or none when its tree is
  * missing or the filter rejects it.
  */
-const buildQueryResponse = Effect.fn("addressbook-query.buildResponse")(
-	function* (
-		inst: InstanceRow,
-		root: IrComponent | undefined,
-		ctx: QueryResponseContext,
-	) {
+const buildQueryResponse = (
+	inst: InstanceRow,
+	root: IrComponent | undefined,
+	ctx: QueryResponseContext,
+): Effect.Effect<Option.Option<DavResponse>> =>
+	Effect.gen(function* () {
 		if (root === undefined) {
 			return Option.none<DavResponse>();
 		}
@@ -155,8 +155,7 @@ const buildQueryResponse = Effect.fn("addressbook-query.buildResponse")(
 			href: `${ctx.hrefBase}/${encodeSegment(inst.slug || inst.id)}`,
 			propstats: splitPropstats(allProps, ctx.propfind),
 		});
-	},
-);
+	});
 
 // ---------------------------------------------------------------------------
 // Handler

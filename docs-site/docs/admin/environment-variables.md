@@ -14,7 +14,7 @@ Summary by category:
 
 **Metrics**: `METRICS_ENABLED` (true), `METRICS_PORT` (9464)
 
-**Database**: `DATABASE_URL` (required, no default)
+**Database**: `DATABASE_URL` (required, no default), `DB_QUERY_TRACING` (false; a span and debug log with the SQL of every query, at a CPU cost per query)
 
 **Auth**: `AUTO_LOGIN`, `TRUSTED_PROXIES` (`*`), `BASIC_AUTH_ENABLED`
 (true), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_SLUG`,

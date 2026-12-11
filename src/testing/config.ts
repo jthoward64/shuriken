@@ -16,7 +16,7 @@ export const testAppConfig: AppConfigType = {
 	server: { port: 3000, host: "localhost" },
 	ui: { assetRoot: Option.none<string>() },
 	metrics: { enabled: false, port: 9464 },
-	database: { url: Redacted.make("postgres://unused") },
+	database: { url: Redacted.make("postgres://unused"), queryTracing: false },
 	auth: {
 		autoLogin: Option.none<string>(),
 		trustedProxies: "*",

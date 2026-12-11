@@ -10,6 +10,7 @@ import { encodeICalendar } from "#src/data/icalendar/codec.ts";
 import { redactDocumentToBusyOnly } from "#src/data/icalendar/visibility.ts";
 import { type ClarkName, cn, type IrDocument } from "#src/data/ir.ts";
 import { encodeVCard } from "#src/data/vcard/codec.ts";
+import type { DatabaseError } from "#src/domain/errors.ts";
 import type { EntityId } from "#src/domain/ids.ts";
 import { InstanceId } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
@@ -141,34 +142,35 @@ const prepareMemberBatch = Effect.fn("dav.propfind.memberBatch")(function* (
 });
 
 /** Serialises a member's body-data, redacting it for a free-busy-only caller */
-const encodeMemberData = Effect.fn("dav.propfind.memberData")(function* (
+const encodeMemberData = (
 	inst: InstanceRow,
 	batch: MemberBatch,
 	hasFullRead: boolean,
-) {
-	// Free-busy-only access has no meaning for CardDAV contacts — omit
-	// address-data entirely rather than leak the full vCard.
-	if (
-		batch.data === undefined ||
-		(!hasFullRead && batch.data.entityType !== "icalendar")
-	) {
-		return Option.none<string>();
-	}
-	const tree = batch.data.trees.get(inst.entityId as unknown as EntityId);
-	if (tree === undefined) {
-		return Option.none<string>();
-	}
-	const loaded = documentFor(batch.data.entityType, tree);
-	const doc = hasFullRead ? loaded : redactDocumentToBusyOnly(loaded);
-	return Option.some(
-		yield* batch.data.entityType === "icalendar"
-			? encodeICalendar(doc)
-			: encodeVCard(doc),
-	);
-});
+): Effect.Effect<Option.Option<string>> =>
+	Effect.gen(function* () {
+		// Free-busy-only access has no meaning for CardDAV contacts — omit
+		// address-data entirely rather than leak the full vCard.
+		if (
+			batch.data === undefined ||
+			(!hasFullRead && batch.data.entityType !== "icalendar")
+		) {
+			return Option.none<string>();
+		}
+		const tree = batch.data.trees.get(inst.entityId as unknown as EntityId);
+		if (tree === undefined) {
+			return Option.none<string>();
+		}
+		const loaded = documentFor(batch.data.entityType, tree);
+		const doc = hasFullRead ? loaded : redactDocumentToBusyOnly(loaded);
+		return Option.some(
+			yield* batch.data.entityType === "icalendar"
+				? encodeICalendar(doc)
+				: encodeVCard(doc),
+		);
+	});
 
 /** Builds the depth:1 response for one member instance of the collection */
-const memberResponse = Effect.fn("dav.propfind.collectionMember")(function* (
+const memberResponse = (
 	inst: InstanceRow,
 	path: CollectionPath,
 	ctx: PropfindContext,
@@ -177,51 +179,54 @@ const memberResponse = Effect.fn("dav.propfind.collectionMember")(function* (
 		readonly ownerHref: string;
 		readonly readOnly: boolean;
 	},
-) {
-	const { batch, ownerHref, readOnly } = state;
-	const instPrivileges = batch.privMap.get(InstanceId(inst.id)) ?? [];
-	const hasFullRead = (instPrivileges as ReadonlyArray<string>).includes(
-		"DAV:read",
-	);
-	const live: Record<ClarkName, unknown> = {
-		[CURRENT_USER_PRINCIPAL]: { [cn(DAV_NS, "href")]: ctx.actingPrincipalHref },
-		[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(
-			applyReadOnlyPrivileges(instPrivileges, readOnly),
-		),
-		// RFC 3744 §5.1: owner inherited from the parent collection
-		[DAV_OWNER]: { [cn(DAV_NS, "href")]: ownerHref },
-	};
-
-	const data = yield* encodeMemberData(inst, batch, hasFullRead);
-	if (batch.data !== undefined) {
-		const clark = batch.data.clark;
-		Option.map(data, (body) => {
-			live[clark] = body;
-		});
-	}
-	// DAV:acl — RFC 3744 §5.5: only when the caller holds read-acl.
-	if (
-		batch.aclMightBeNeeded &&
-		(instPrivileges as ReadonlyArray<string>).includes("DAV:read-acl")
-	) {
-		const acl = yield* AclService;
-		const instAces = yield* acl.getAces(InstanceId(inst.id), "instance");
-		live[DAV_ACL] = buildAclValue(instAces, ctx.davRoot);
-	}
-
-	return {
-		href: memberInstanceHref(
-			{
-				davRoot: ctx.davRoot,
-				principalSeg: path.principalSeg,
-				ns: path.namespace,
-				collectionSeg: path.collectionSeg,
+): Effect.Effect<DavResponse, DatabaseError, AclService> =>
+	Effect.gen(function* () {
+		const { batch, ownerHref, readOnly } = state;
+		const instPrivileges = batch.privMap.get(InstanceId(inst.id)) ?? [];
+		const hasFullRead = (instPrivileges as ReadonlyArray<string>).includes(
+			"DAV:read",
+		);
+		const live: Record<ClarkName, unknown> = {
+			[CURRENT_USER_PRINCIPAL]: {
+				[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
 			},
-			inst,
-		),
-		propstats: splitPropstats(buildInstanceProps(inst, live), ctx.request),
-	} satisfies DavResponse;
-});
+			[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(
+				applyReadOnlyPrivileges(instPrivileges, readOnly),
+			),
+			// RFC 3744 §5.1: owner inherited from the parent collection
+			[DAV_OWNER]: { [cn(DAV_NS, "href")]: ownerHref },
+		};
+
+		const data = yield* encodeMemberData(inst, batch, hasFullRead);
+		if (batch.data !== undefined) {
+			const clark = batch.data.clark;
+			Option.map(data, (body) => {
+				live[clark] = body;
+			});
+		}
+		// DAV:acl — RFC 3744 §5.5: only when the caller holds read-acl.
+		if (
+			batch.aclMightBeNeeded &&
+			(instPrivileges as ReadonlyArray<string>).includes("DAV:read-acl")
+		) {
+			const acl = yield* AclService;
+			const instAces = yield* acl.getAces(InstanceId(inst.id), "instance");
+			live[DAV_ACL] = buildAclValue(instAces, ctx.davRoot);
+		}
+
+		return {
+			href: memberInstanceHref(
+				{
+					davRoot: ctx.davRoot,
+					principalSeg: path.principalSeg,
+					ns: path.namespace,
+					collectionSeg: path.collectionSeg,
+				},
+				inst,
+			),
+			propstats: splitPropstats(buildInstanceProps(inst, live), ctx.request),
+		} satisfies DavResponse;
+	});
 
 export const collectionResponses = Effect.fn("dav.propfind.collection")(
 	function* (path: CollectionPath, ctx: PropfindContext) {
