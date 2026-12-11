@@ -17,6 +17,7 @@ import type { IrComponent, IrValue } from "#src/data/ir.ts";
 import type { ResolutionZone } from "../resolve-floating.ts";
 
 const BOUNDED_RRULE = /(?:^|;)(?:COUNT|UNTIL)=/u;
+const COUNTED_RRULE = /(?:^|;)COUNT=/u;
 const RRULE_FREQ = /(?:^|;)FREQ=([A-Z]+)/u;
 
 // An all-day occurrence starts when the day starts in the resolution zone
@@ -116,9 +117,9 @@ export const normalizeRruleUntil = (
 // Bounded expansion — RRULE occurrence generation is otherwise unbounded: a
 // rule like `FREQ=SECONDLY` with no COUNT/UNTIL, queried over a wide/open
 // time-range, would enumerate tens of millions of occurrences synchronously.
-// `rule.all(iterator)` supports early exit via its iterator callback (unlike
-// `.between()`, which calls `.all()` internally with no way to interrupt it),
-// so occurrence generation is capped here by both a hard iteration count and
+// Stepping with `rule.next()` (or `rule.all(iterator)`) allows an early exit
+// that `.between()`, which builds its whole array, does not, so occurrence
+// generation is capped here by both a hard iteration count and
 // a wall-clock budget, independent of how wide the caller's range is. Either
 // cap tripping just truncates the occurrence list rather than failing the
 // request — callers see "no more occurrences found," not an error.
@@ -168,11 +169,33 @@ export interface OccurrenceQuery {
 	readonly stopAtFirst?: boolean;
 }
 
+/**
+ * Visits occurrences in order until `visit` returns false, starting at the
+ * window for an uncounted rule. A COUNT rule's set is numbered from DTSTART, so
+ * `next` would rescan from there on every step; it is walked once instead.
+ */
+const visitOccurrences = (
+	rule: RRuleTemporal,
+	counted: boolean,
+	queryStart: Temporal.Instant,
+	visit: (occ: Temporal.ZonedDateTime) => boolean,
+): void => {
+	if (counted) {
+		rule.all(visit);
+		return;
+	}
+	let occ = rule.next(queryStart.toZonedDateTimeISO("UTC"), true);
+	while (occ !== null && visit(occ)) {
+		occ = rule.next(occ, false);
+	}
+};
+
 const boundedOccurrencesInRange = (
 	rule: RRuleTemporal,
 	queryStart: Temporal.Instant,
 	queryEnd: Temporal.Instant,
 	bounds: {
+		readonly counted: boolean;
 		readonly limits: RruleExpansionLimits;
 		readonly stopAtFirst: boolean;
 		/** Epoch milliseconds of EXDATE and overridden slots */
@@ -184,7 +207,7 @@ const boundedOccurrencesInRange = (
 	const results: Array<Temporal.Instant> = [];
 	const startedAt = Temporal.Now.instant();
 	let checked = 0;
-	rule.all((occZdt) => {
+	visitOccurrences(rule, bounds.counted, queryStart, (occZdt) => {
 		checked += 1;
 		const epochMs = occZdt.epochMilliseconds;
 		const inst = Temporal.Instant.fromEpochMilliseconds(epochMs);
@@ -321,6 +344,7 @@ export const getOccurrenceInstantsInRange = (
 
 	// Excluded after generation rather than handed to rrule-temporal, which would let COUNT skip past them (RFC 5545 section 3.8.5.1 counts the rule's own instances)
 	return boundedOccurrencesInRange(rule, queryStart, queryEnd, {
+		counted: COUNTED_RRULE.test(rruleString),
 		limits,
 		stopAtFirst,
 		excluded: new Set(exDate.map((z) => z.epochMilliseconds)),

@@ -512,6 +512,25 @@ describe("getOccurrenceInstantsInRange", () => {
 		expect(starts(occ)).toEqual(["2024-04-11T12:30:00Z"]);
 	});
 
+	it("expands a long-running uncounted series inside a late window", () => {
+		// Walking from DTSTART would pass rrule-temporal's iteration cap first
+		const vevent = makeVevent(
+			"hourly@test",
+			zdtProp("DTSTART", "2022-01-01T00:30:00Z[UTC]"),
+			"FREQ=HOURLY",
+			[zdtListProp("EXDATE", ["2026-06-01T01:30:00Z[UTC]"])],
+		);
+		const occ = getOccurrenceInstantsInRange(vcal(vevent), vevent, {
+			queryStart: inst("2026-06-01T00:00:00Z"),
+			queryEnd: inst("2026-06-01T03:00:00Z"),
+			zone: UTC,
+		});
+		expect(starts(occ)).toEqual([
+			"2026-06-01T00:30:00Z",
+			"2026-06-01T02:30:00Z",
+		]);
+	});
+
 	it("counts EXDATE slots toward COUNT (RFC 5545 section 3.8.5.1)", () => {
 		const vevent = makeVevent(
 			"count-exdate@test",
