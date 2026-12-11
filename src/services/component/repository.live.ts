@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { InferSelectModel } from "drizzle-orm";
+import type { InferSelectModel, SQL } from "drizzle-orm";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Effect, Layer, Match, Metric, Option, Schema } from "effect";
 import { isKnownIcalProperty } from "#src/data/icalendar/known.ts";
@@ -376,28 +376,55 @@ const indexProperties = (
 	return propertiesByCompId;
 };
 
-// Load the active parameter rows for a set of property rows (one query, or
-// none at all when there are no properties). Shared by loadTree/loadTreesByIds.
-const loadParameters = (
-	properties: Array<PropertyRow>,
-): Effect.Effect<Array<ParameterRow>, DatabaseError, DatabaseClient> =>
-	properties.length === 0
-		? Effect.succeed<Array<ParameterRow>>([])
-		: runDbQuery((db) =>
-				db
-					.select()
-					.from(davParameter)
-					.where(
-						and(
-							inArray(
-								davParameter.propertyId,
-								properties.map((p) => p.id),
-							),
-							isNull(davParameter.deletedAt),
-						),
-					)
-					.orderBy(davParameter.ordinal),
-			);
+interface PropertyRows {
+	readonly properties: Array<PropertyRow>;
+	readonly parameters: Array<ParameterRow>;
+}
+
+// Active properties of the active components matching `entityFilter`, with
+// their active parameters, in one query. Shared by loadTree/loadTreesByIds.
+const loadPropertyRows = (
+	entityFilter: SQL,
+): Effect.Effect<PropertyRows, DatabaseError, DatabaseClient> =>
+	runDbQuery((db) =>
+		db
+			.select({ property: davProperty, parameter: davParameter })
+			.from(davProperty)
+			.leftJoin(
+				davParameter,
+				and(
+					eq(davParameter.propertyId, davProperty.id),
+					isNull(davParameter.deletedAt),
+				),
+			)
+			.where(
+				and(
+					inArray(
+						davProperty.componentId,
+						db
+							.select({ id: davComponent.id })
+							.from(davComponent)
+							.where(and(entityFilter, isNull(davComponent.deletedAt))),
+					),
+					isNull(davProperty.deletedAt),
+				),
+			)
+			.orderBy(davProperty.ordinal, davProperty.id, davParameter.ordinal),
+	).pipe(
+		Effect.map((rows) => {
+			const properties: Array<PropertyRow> = [];
+			const parameters: Array<ParameterRow> = [];
+			for (const { property, parameter } of rows) {
+				if (properties.at(-1)?.id !== property.id) {
+					properties.push(property);
+				}
+				if (parameter !== null) {
+					parameters.push(parameter);
+				}
+			}
+			return { properties, parameters };
+		}),
+	);
 
 // Reconstruct one entity's tree from its component rows plus the shared
 // property index. Returns none if the entity has no root component.
@@ -434,45 +461,29 @@ const loadTree = Effect.fn("ComponentRepository.loadTree")(
 		const isKnown =
 			entityType === "icalendar" ? isKnownIcalProperty : isKnownVcardProperty;
 
-		// 1. Load all active component rows for the entity
-		const components = yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(davComponent)
-				.where(
-					and(
-						eq(davComponent.entityId, entityId),
-						isNull(davComponent.deletedAt),
-					),
-				)
-				.orderBy(davComponent.ordinal),
+		const entityFilter = eq(davComponent.entityId, entityId);
+		const { components, rows } = yield* Effect.all(
+			{
+				components: runDbQuery((db) =>
+					db
+						.select()
+						.from(davComponent)
+						.where(and(entityFilter, isNull(davComponent.deletedAt)))
+						.orderBy(davComponent.ordinal),
+				),
+				rows: loadPropertyRows(entityFilter),
+			},
+			{ concurrency: "unbounded" },
 		);
-
 		if (components.length === 0) {
 			return Option.none<IrComponent>();
 		}
 
-		const componentIds = components.map((c) => c.id);
-
-		// 2. Load all active property rows for those components
-		const properties = yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(davProperty)
-				.where(
-					and(
-						inArray(davProperty.componentId, componentIds),
-						isNull(davProperty.deletedAt),
-					),
-				)
-				.orderBy(davProperty.ordinal),
+		const propertiesByCompId = indexProperties(
+			rows.properties,
+			rows.parameters,
+			isKnown,
 		);
-
-		// 3. Load all active parameter rows for those properties
-		const parameters = yield* loadParameters(properties);
-
-		// 4. Index properties/parameters and reconstruct the tree
-		const propertiesByCompId = indexProperties(properties, parameters, isKnown);
 		return assembleTree(components, propertiesByCompId);
 	},
 	Effect.tapError((e) =>
@@ -481,7 +492,7 @@ const loadTree = Effect.fn("ComponentRepository.loadTree")(
 );
 
 // ---------------------------------------------------------------------------
-// loadTreesByIds — batch variant: 3 queries total for any number of entities
+// loadTreesByIds — batch variant: 2 concurrent queries for any number of entities
 // ---------------------------------------------------------------------------
 
 const loadTreesByIds = Effect.fn("ComponentRepository.loadTreesByIds")(
@@ -503,43 +514,32 @@ const loadTreesByIds = Effect.fn("ComponentRepository.loadTreesByIds")(
 		const isKnown =
 			entityType === "icalendar" ? isKnownIcalProperty : isKnownVcardProperty;
 
-		// 1. All active component rows across every requested entity
-		const components = yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(davComponent)
-				.where(
-					and(
-						inArray(davComponent.entityId, entityIds as Array<EntityId>),
-						isNull(davComponent.deletedAt),
-					),
-				)
-				.orderBy(davComponent.ordinal),
+		const entityFilter = inArray(
+			davComponent.entityId,
+			entityIds as Array<EntityId>,
+		);
+		const { components, rows } = yield* Effect.all(
+			{
+				components: runDbQuery((db) =>
+					db
+						.select()
+						.from(davComponent)
+						.where(and(entityFilter, isNull(davComponent.deletedAt)))
+						.orderBy(davComponent.ordinal),
+				),
+				rows: loadPropertyRows(entityFilter),
+			},
+			{ concurrency: "unbounded" },
 		);
 		if (components.length === 0) {
 			return result as ReadonlyMap<EntityId, IrComponent>;
 		}
 
-		const componentIds = components.map((c) => c.id);
-
-		// 2. All active property rows for those components
-		const properties = yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(davProperty)
-				.where(
-					and(
-						inArray(davProperty.componentId, componentIds),
-						isNull(davProperty.deletedAt),
-					),
-				)
-				.orderBy(davProperty.ordinal),
+		const propertiesByCompId = indexProperties(
+			rows.properties,
+			rows.parameters,
+			isKnown,
 		);
-
-		// 3. All active parameter rows for those properties
-		const parameters = yield* loadParameters(properties);
-
-		const propertiesByCompId = indexProperties(properties, parameters, isKnown);
 
 		// Partition components by their owning entity, then assemble each tree.
 		const componentsByEntity = new Map<string, Array<ComponentRow>>();
