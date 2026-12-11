@@ -8,7 +8,6 @@
 // can build instance propstat responses without duplicating logic.
 // ---------------------------------------------------------------------------
 
-import { Temporal } from "temporal-polyfill";
 import { toHttpDate } from "#src/data/http-date.ts";
 import { type ClarkName, cn } from "#src/data/ir.ts";
 import { readDeadProperties } from "#src/http/dav/methods/dead-properties.ts";
@@ -63,10 +62,7 @@ const toIso8601Utc = (instant: Temporal.Instant): string => {
 /**
  * Derive DAV:creationdate from a UUIDv7 row id. UUIDv7's leading 48 bits
  * encode Unix milliseconds (RFC 9562 §5.7), so we don't need a separate
- * `created_at` column. Inlined here (rather than calling
- * `extractInstantFromUuidV7` from `#src/domain/ids.ts`) because that helper
- * leans on the global Temporal namespace and we want the bundled
- * temporal-polyfill type the rest of this file uses. Returns undefined on
+ * `created_at` column. Returns undefined on
  * anything that doesn't look like a UUID (defensive — existing rows are
  * always UUIDv7).
  */

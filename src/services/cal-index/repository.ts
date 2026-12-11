@@ -3,7 +3,6 @@
 
 import type { Effect } from "effect";
 import { Context } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { ResolutionZone } from "#src/data/icalendar/resolve-floating.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, EntityId } from "#src/domain/ids.ts";

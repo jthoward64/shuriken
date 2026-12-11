@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { CollectionId, InstanceId, PrincipalId } from "#src/domain/ids.ts";
 import { CollectionRepository } from "#src/services/collection/repository.ts";
 import { InstanceRepository } from "#src/services/instance/repository.ts";

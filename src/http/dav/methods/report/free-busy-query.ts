@@ -12,7 +12,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import { resolveCalendarZone } from "#src/data/icalendar/calendar-zone.ts";
 import {

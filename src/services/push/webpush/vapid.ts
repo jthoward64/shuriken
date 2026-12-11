@@ -20,7 +20,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, Schema } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { toBase64Url } from "#src/data/base64url.ts";
 import { utf8Bytes } from "#src/data/bytes.ts";
 import type { PushCryptoError } from "#src/services/push/errors.ts";

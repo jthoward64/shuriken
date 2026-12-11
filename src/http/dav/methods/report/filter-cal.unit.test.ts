@@ -3,7 +3,6 @@
 
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { Temporal } from "temporal-polyfill";
 import { UTC } from "#src/data/icalendar/resolve-floating.ts";
 import type { IrComponent, IrDocument, IrProperty } from "#src/data/ir.ts";
 import {

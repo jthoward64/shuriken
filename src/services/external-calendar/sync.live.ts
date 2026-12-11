@@ -3,7 +3,6 @@
 
 // biome-ignore-all lint/nursery/noLoopFunc: every loop here binds its subject with `const`, so each closure captures its own
 import { Effect, Layer, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import { makeEtag } from "#src/data/etag.ts";
 import { decodeICalendar, encodeICalendar } from "#src/data/icalendar/codec.ts";

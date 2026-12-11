@@ -3,7 +3,6 @@
 
 import { eq, sql } from "drizzle-orm";
 import { Effect, Layer, Metric, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { DatabaseClient } from "#src/db/client.ts";
 import { calTimezone } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
@@ -55,13 +54,7 @@ const upsert = Effect.fn("CalTimezoneRepository.upsert")(
 			hasIanaName: Option.isSome(ianaName),
 			hasLastModified: Option.isSome(lastModified),
 		});
-		// Use sql cast to avoid temporal-polyfill vs temporal-spec type conflict.
-		// The custom type's toDriver (Instant → ISO string) is bypassed here;
-		// we perform the same conversion manually and let PG parse it.
-		const lastModifiedAt = Option.match(lastModified, {
-			onNone: () => null,
-			onSome: (inst) => sql`${inst.toString()}::timestamptz`,
-		});
+		const lastModifiedAt = Option.getOrNull(lastModified);
 		return yield* runDbQuery((db) =>
 			db
 				.insert(calTimezone)

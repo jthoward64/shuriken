@@ -3,7 +3,6 @@
 
 import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { DatabaseClient } from "#src/db/client.ts";
 import { bulkJob } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";

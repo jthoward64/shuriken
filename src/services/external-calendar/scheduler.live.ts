@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Duration, Effect, Layer, Schedule } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import { ExternalCalendarRepository } from "./repository.ts";
 import { ExternalCalendarSyncService } from "./sync.ts";

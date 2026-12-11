@@ -6,7 +6,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { resolveCalendarZone } from "#src/data/icalendar/calendar-zone.ts";
 import {
 	buildVfreebusyText,

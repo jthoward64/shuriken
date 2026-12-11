@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, ManagedRuntime, Option, Redacted } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { randomBase64Url } from "#src/data/base64url.ts";
 import { pushOutbox } from "#src/db/drizzle/schema/push.ts";
 import { runDbQuery } from "#src/db/query.ts";

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { CalIndexRepository } from "#src/services/cal-index/index.ts";
 import type { CalTimezoneRow } from "#src/services/timezone/index.ts";
 import type { CalTimezoneRepositoryShape } from "#src/services/timezone/repository.ts";

@@ -23,7 +23,6 @@
 
 import { PgClient } from "@effect/sql-pg";
 import { Duration, Effect, Layer, Queue, Schedule, Stream } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import { drainOnce } from "#src/services/push/drain.ts";
 import { broadcastKeyRotation } from "#src/services/push/key-rotation.ts";

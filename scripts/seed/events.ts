@@ -7,7 +7,6 @@
 
 import { faker } from "@faker-js/faker";
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { encodeICalendar } from "#src/data/icalendar/codec.ts";
 import type { IrComponent, IrDocument, IrProperty } from "#src/data/ir.ts";
 import type { CollectionId } from "#src/domain/ids.ts";

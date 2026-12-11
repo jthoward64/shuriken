@@ -3,7 +3,6 @@
 
 import { and, eq, isNull, or } from "drizzle-orm";
 import { Effect, Layer, Metric, Option, Redacted } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AuthService } from "#src/auth/service.ts";
 import { DatabaseClient, type DbClient } from "#src/db/client.ts";
 import { authUser, principal, user } from "#src/db/drizzle/schema/index.ts";

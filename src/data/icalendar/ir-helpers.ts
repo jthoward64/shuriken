@@ -12,7 +12,6 @@
 // ---------------------------------------------------------------------------
 
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import {
 	type ResolutionZone,

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Brand } from "effect";
-import "temporal-polyfill/global";
 
 export type UuidString = `${string}-${string}-${string}-${string}-${string}`;
 

@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Option, Result } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { InternalError } from "#src/domain/errors.ts";
 import { classifySend, deliveryFor } from "./delivery-outcome.ts";
 

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";

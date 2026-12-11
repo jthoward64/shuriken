@@ -3,7 +3,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import {
 	decodeICalendar,
 	encodeICalComponent,

@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { parseCalFilter } from "./filter-cal.ts";
 
 // Parsing of the CALDAV:filter element. Evaluation of a parsed filter against a

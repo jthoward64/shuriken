@@ -8,7 +8,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { structuredText } from "#src/data/format-utils.ts";
 import {
 	effectiveDtend,

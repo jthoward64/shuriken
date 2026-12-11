@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { IrDocument } from "#src/data/ir.ts";
 import { runFailure } from "#src/testing/effect.ts";
 import { decodeICalendar, encodeICalendar } from "./codec.ts";

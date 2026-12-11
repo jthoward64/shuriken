@@ -4,7 +4,6 @@
 import type { InferSelectModel } from "drizzle-orm";
 import type { Effect, Option } from "effect";
 import { Context } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { BulkJobKind, bulkJob } from "#src/db/drizzle/schema/index.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, PrincipalId, UuidString } from "#src/domain/ids.ts";

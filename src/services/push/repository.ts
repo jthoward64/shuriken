@@ -4,7 +4,6 @@
 import type { InferSelectModel } from "drizzle-orm";
 import type { Effect, Option, Redacted } from "effect";
 import { Context } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type {
 	pushOutbox,
 	pushServerKey,

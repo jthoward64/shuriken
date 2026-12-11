@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Duration, Option, Result } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { InternalError } from "#src/domain/errors.ts";
 import type { SendOutcome } from "#src/services/mailer/service.ts";
 import {

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { ResourceType } from "#src/db/drizzle/schema/index.ts";
 import type { PrincipalId, UuidString } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";

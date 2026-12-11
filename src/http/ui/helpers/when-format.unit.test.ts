@@ -3,7 +3,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { EventTime } from "#src/data/icalendar/occurrences.ts";
 import { formatRange, recurrenceLabel } from "./when-format.ts";
 

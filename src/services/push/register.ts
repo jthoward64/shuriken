@@ -13,7 +13,6 @@
 // ---------------------------------------------------------------------------
 
 import { Data, Effect, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { fromBase64Url } from "#src/data/base64url.ts";
 import { parseHttpDate } from "#src/data/http-date.ts";
 import type { ClarkName } from "#src/data/ir.ts";

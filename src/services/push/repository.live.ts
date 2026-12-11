@@ -3,7 +3,6 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Effect, Layer, Option, type Redacted } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { DatabaseClient } from "#src/db/client.ts";
 import {
 	pushOutbox,

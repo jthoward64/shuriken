@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect, Layer, Option, Redacted } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import type { AuthenticatedPrincipal } from "#src/domain/types/dav.ts";
 import type {

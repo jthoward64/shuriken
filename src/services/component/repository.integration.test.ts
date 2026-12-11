@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Effect, Layer, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { IrComponent } from "#src/data/ir.ts";
 import type { EntityType } from "#src/db/drizzle/schema/index.ts";
 import { EntityId } from "#src/domain/ids.ts";

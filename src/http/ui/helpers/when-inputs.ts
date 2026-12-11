@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 
 // The edit forms carry two sets of time inputs, timed (`YYYY-MM-DDTHH:mm`) and all-day (`YYYY-MM-DD`), and CSS shows the one the all-day box selects. The server reads the set that matches it.
 

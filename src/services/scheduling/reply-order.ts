@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { ReplyStamp } from "./types.ts";
 
 // An absent DTSTAMP sorts earliest; two absent ones cannot be ordered, so the later arrival wins

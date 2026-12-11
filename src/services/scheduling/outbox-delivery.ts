@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Duration, Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { EntityId } from "#src/domain/ids.ts";
 import type { PrincipalWithUser } from "#src/services/principal/repository.ts";
 import {

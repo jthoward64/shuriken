@@ -5,7 +5,6 @@
 // Resource URL builders and the iCalendar DATETIME formatter
 // ---------------------------------------------------------------------------
 
-import { Temporal } from "temporal-polyfill";
 import type { CollectionNamespace } from "#src/domain/types/collection-namespace.ts";
 import { encodeSegment } from "#src/http/dav/encode-segment.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";

@@ -14,7 +14,6 @@
 // ---------------------------------------------------------------------------
 
 import { Brand, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 
 /**
  * A timezone identifier already checked against the runtime's tz database.
@@ -39,7 +38,7 @@ const validated = new Map<string, ResolutionZone>([["UTC", UTC]]);
 // `Area/Location` is the zone they mean.
 const PREFIXED_TZID = /^\/[^/]*\/[^/]*\/(?<iana>[^/]+\/[^/]+)$/u;
 
-// temporal-polyfill exposes no standalone validator, so project a fixed instant
+// Temporal exposes no standalone zone validator, so project a fixed instant
 // into the zone: cheap, and throws on an unknown id
 const projectIntoZone = Option.liftThrowable((tzid: string) =>
 	Temporal.Instant.fromEpochMilliseconds(0).toZonedDateTimeISO(tzid),

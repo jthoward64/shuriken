@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** biome-ignore-all lint/style/noMagicNumbers: date/time padding widths and substring indices */
 import { Match, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { parseZone } from "#src/data/icalendar/resolve-floating.ts";
 import type { IrComponent, IrProperty } from "#src/data/ir.ts";
 import type { RecurrenceFreq } from "./types.ts";

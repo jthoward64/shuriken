@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Temporal } from "temporal-polyfill";
-
 /** What one send attempt came to: accepted, not worth repeating, or to repeat at `at` */
 export type AttemptOutcome =
 	| { readonly kind: "delivered" }

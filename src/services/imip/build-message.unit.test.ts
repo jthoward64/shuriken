@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { resolutionZone } from "#src/data/icalendar/resolve-floating.ts";
 import type { IrComponent } from "#src/data/ir.ts";
 import {

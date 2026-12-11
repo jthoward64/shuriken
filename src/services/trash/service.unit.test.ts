@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, Layer } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { CollectionId, InstanceId, PrincipalId } from "#src/domain/ids.ts";
 import { runFailure, runSuccess } from "#src/testing/effect.ts";
 import { makeTestEnv } from "#src/testing/env.ts";

@@ -3,7 +3,6 @@
 
 import { and, eq, sql } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { DatabaseClient } from "#src/db/client.ts";
 import { shareLink, shareLinkCalendars } from "#src/db/drizzle/schema/index.ts";
 import type { ShareLinkVisibility } from "#src/db/drizzle/schema/share-link.ts";

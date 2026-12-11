@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Duration, Effect, Layer, Schedule } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { OidcLoginRepository } from "#src/services/session/oidc-login-repository.ts";
 import { SessionRepository } from "#src/services/session/repository.ts";
 

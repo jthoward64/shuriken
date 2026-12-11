@@ -15,7 +15,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import { deliverPushMessage } from "#src/services/push/delivery.ts";
 import { buildKeyRotationMessage } from "#src/services/push/message.ts";

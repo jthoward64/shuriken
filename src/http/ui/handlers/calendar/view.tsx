@@ -3,7 +3,6 @@
 
 /** biome-ignore-all lint/style/noMagicNumbers: date/time component arithmetic */
 import { Effect, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import { instantOf } from "#src/data/icalendar/occurrences.ts";
 import { UTC } from "#src/data/icalendar/resolve-floating.ts";

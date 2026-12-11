@@ -128,8 +128,8 @@ Note: `Deno.serve` itself is called directly in `src/index.ts` rather than throu
 ## Dates and Times
 
 - Use the **Temporal API** for all date/time logic (`Temporal.PlainDate`, `Temporal.ZonedDateTime`, etc.).
-- The polyfill is **`temporal-polyfill`**, loaded globally via `import "temporal-polyfill/global"` (see `src/index.ts`, `src/domain/ids.ts`). `@js-temporal/polyfill` also appears in a small number of files (3) — prefer `temporal-polyfill` for new code and consolidate onto it if you touch those files. `rrule-temporal` is used for RRULE handling.
-- Do not use `Date`, `Date.now()`, or `new Date()` in application code. There are currently no violations in `src/`. Note that `src/data/icalendar/recurrence/recurrence-check.ts` converts `temporal-polyfill` values to `@js-temporal/polyfill` ones (via ISO strings) because `rrule-temporal` uses the latter internally — that is a deliberate interop shim between two Temporal implementations, not a `Date` conversion.
+- Server code uses the runtime's **native global `Temporal`** (Deno and Node 26 both ship it); do not import a polyfill there. Only browser code under `src/http/ui/client/` imports `Temporal` from **`temporal-polyfill`**, since not every browser has it natively. `rrule-temporal` (2.x, which uses the native `Temporal` when present) is used for RRULE handling.
+- Do not use `Date`, `Date.now()`, or `new Date()` in application code. There are currently no violations in `src/`.
 - **Floating time (RFC 5545 form 1) is the storage stance.** Events written by this
   server keep `DTSTART`/`DTEND` floating: no `TZID`, no `Z` (see
   `src/services/cal-edit/build-vevent.ts`). Do not "fix" this by pinning a zone at

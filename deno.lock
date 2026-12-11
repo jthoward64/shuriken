@@ -21,7 +21,6 @@
     "npm:@electric-sql/pglite-icu-full@0.1": "0.1.0",
     "npm:@electric-sql/pglite@~0.5.3": "0.5.3",
     "npm:@faker-js/faker@^9.9.0": "9.9.0",
-    "npm:@js-temporal/polyfill@~0.5.1": "0.5.1",
     "npm:@resvg/resvg-js@^2.6.2": "2.6.2",
     "npm:@types/sanitize-html@^2.13.0": "2.16.1",
     "npm:casbin@^5.51.0": "5.51.0",
@@ -51,7 +50,7 @@
     "npm:postgres@^3.4.9": "3.4.9",
     "npm:preact-render-to-string@^6.5.11": "6.7.0_preact@10.29.3",
     "npm:preact@^10.24.3": "10.29.3",
-    "npm:rrule-temporal@^1.5.3": "1.5.3",
+    "npm:rrule-temporal@^2.3.1": "2.3.1",
     "npm:sanitize-html@^2.13.1": "2.17.7",
     "npm:tailwindcss@^3.4.17": "3.4.19",
     "npm:temporal-polyfill@^1.0.1": "1.0.1",
@@ -2482,10 +2481,10 @@
     "reusify@1.1.0": {
       "integrity": "sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw=="
     },
-    "rrule-temporal@1.5.3": {
-      "integrity": "sha512-qALnXyu4MKNUeykkkO0r6Xxl5or3rM8Cf6ibKIe/29sgmq3tGm1oNq4G1Ddp8Ku3mnKmvC3+3yFAJ3OgOu6OJw==",
+    "rrule-temporal@2.3.1": {
+      "integrity": "sha512-n9ts+fuaJQcXM63i+HWZmCEShEdkFFa+goyhRVgNFHo28AOLk10GdEH3hIcXTboVsdi+ErcrF5z9r80YzouZqQ==",
       "dependencies": [
-        "@js-temporal/polyfill"
+        "temporal-spec"
       ]
     },
     "run-parallel@1.2.0": {
@@ -2754,7 +2753,6 @@
       "npm:@electric-sql/pglite-icu-full@0.1",
       "npm:@electric-sql/pglite@~0.5.3",
       "npm:@faker-js/faker@^9.9.0",
-      "npm:@js-temporal/polyfill@~0.5.1",
       "npm:@resvg/resvg-js@^2.6.2",
       "npm:casbin@^5.51.0",
       "npm:cssnano@^7.0.6",
@@ -2779,7 +2777,7 @@
       "npm:postgres@^3.4.9",
       "npm:preact-render-to-string@^6.5.11",
       "npm:preact@^10.24.3",
-      "npm:rrule-temporal@^1.5.3",
+      "npm:rrule-temporal@^2.3.1",
       "npm:sanitize-html@^2.13.1",
       "npm:tailwindcss@^3.4.17",
       "npm:temporal-polyfill@^1.0.1",

@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, Layer, ManagedRuntime, Option, References } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { DatabaseError } from "#src/domain/errors.ts";
 import { PrincipalId, type UuidString } from "#src/domain/ids.ts";
 import {

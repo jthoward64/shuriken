@@ -5,7 +5,6 @@
 // Pure free-busy period extraction from a stored iCalendar component tree
 // ---------------------------------------------------------------------------
 
-import { Temporal } from "temporal-polyfill";
 import {
 	deriveFbType,
 	type FbType,

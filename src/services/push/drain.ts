@@ -19,7 +19,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, Metric, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { AppConfigService } from "#src/config.ts";
 import type { PushSubscriptionId } from "#src/domain/ids.ts";
 import {

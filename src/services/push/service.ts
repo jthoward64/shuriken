@@ -3,7 +3,6 @@
 
 import type { Effect, Option } from "effect";
 import { Context } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { CryptoBytes } from "#src/data/bytes.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";
 import type { PrincipalId, PushSubscriptionId } from "#src/domain/ids.ts";

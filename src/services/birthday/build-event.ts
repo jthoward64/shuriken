@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { IrComponent } from "#src/data/ir.ts";
 
 const FULL_DATE = /^\d{4}-\d{2}-\d{2}$/u;

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect, Layer, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import {
 	type DatabaseError,
 	type DavError,

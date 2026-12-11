@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Temporal } from "temporal-polyfill";
-
 // ---------------------------------------------------------------------------
 // Wire codec for the Postgres composite type `dav_datetime` (wall timestamp,
 // zone text) stored as an array column for DATE_TIME_LIST property values.

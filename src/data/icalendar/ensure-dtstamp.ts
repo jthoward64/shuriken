@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Temporal } from "temporal-polyfill";
 import type { IrComponent, IrDocument, IrProperty } from "#src/data/ir.ts";
 
 // RFC 5545 §3.6: DTSTAMP is REQUIRED in these components.

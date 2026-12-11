@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Duration, Effect, Layer, ManagedRuntime, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { davScheduleMessage } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import { CollectionId, EntityId, UserId } from "#src/domain/ids.ts";

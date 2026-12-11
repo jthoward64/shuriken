@@ -13,7 +13,6 @@
 // ---------------------------------------------------------------------------
 
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 

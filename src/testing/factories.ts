@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Redacted } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { UuidString } from "#src/domain/ids.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import { DEFAULT_SORT_ORDER } from "#src/services/collection/sort-order.ts";

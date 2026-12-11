@@ -4,7 +4,6 @@
 import type { InferSelectModel } from "drizzle-orm";
 import type { Effect, Option } from "effect";
 import { Context } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { IrDeadProperties } from "#src/data/ir.ts";
 import type { ContentType, davInstance } from "#src/db/drizzle/schema/index.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";

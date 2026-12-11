@@ -9,7 +9,6 @@
 // ---------------------------------------------------------------------------
 
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { getOccurrenceInstantsInRange } from "#src/data/icalendar/recurrence/recurrence-check.ts";
 import {
 	type ResolutionZone,

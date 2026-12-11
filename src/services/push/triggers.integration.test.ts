@@ -5,7 +5,6 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { sql } from "drizzle-orm";
 import { Effect, ManagedRuntime, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { randomBase64Url } from "#src/data/base64url.ts";
 import { pushOutbox } from "#src/db/drizzle/schema/push.ts";
 import { runDbQuery, runDbRaw } from "#src/db/query.ts";

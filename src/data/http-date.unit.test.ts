@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { parseHttpDate, toHttpDate } from "./http-date.ts";
 
 // The example from RFC 9110 section 5.6.7

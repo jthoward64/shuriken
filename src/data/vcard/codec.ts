@@ -9,7 +9,6 @@ import {
 	SchemaGetter,
 	SchemaIssue,
 } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { type DavError, validAddressData } from "../../domain/errors.ts";
 import {
 	type RawComponent,

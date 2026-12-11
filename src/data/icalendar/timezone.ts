@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { IrComponent, IrDocument } from "../ir.ts";
 import { encodeICalComponent } from "./codec.ts";
 

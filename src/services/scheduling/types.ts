@@ -7,7 +7,6 @@
 
 import type { InferSelectModel } from "drizzle-orm";
 import type { Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { RecurrenceKey } from "#src/data/icalendar/occurrences.ts";
 import type { SeriesComponentName } from "#src/data/icalendar/series.ts";
 import type {

@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, Option, Schema } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { fromBase64Url, toBase64Url } from "#src/data/base64url.ts";
 import { type CryptoBytes, utf8Bytes } from "#src/data/bytes.ts";
 import { generateVapidKeyPair } from "./keys.ts";

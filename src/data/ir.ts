@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Schema } from "effect";
-import type { Temporal } from "temporal-polyfill";
 
 // ---------------------------------------------------------------------------
 // Temporal schemas — declared with type-guard predicates since Effect Schema

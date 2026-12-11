@@ -4,7 +4,6 @@
 import type { InferSelectModel } from "drizzle-orm";
 import type { Context, Effect, Option } from "effect";
 import { Context as Ctx } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type {
 	ExternalCalendarSyncStatus,
 	externalCalendar,

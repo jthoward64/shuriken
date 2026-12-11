@@ -13,7 +13,6 @@ import {
 	sql,
 } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import type { IrDeadProperties } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import { davCollection, davInstance } from "#src/db/drizzle/schema/index.ts";

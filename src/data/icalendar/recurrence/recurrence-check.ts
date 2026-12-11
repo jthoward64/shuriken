@@ -4,70 +4,62 @@
 // ---------------------------------------------------------------------------
 // hasOccurrenceInRange — RFC 5545 RRULE expansion for CalDAV time-range filters
 //
-// Uses rrule-temporal (which internally uses @js-temporal/polyfill) to expand
-// a master VEVENT's RRULE and check whether any occurrence falls within the
-// requested time range.
+// Uses rrule-temporal to expand a master VEVENT's RRULE and check whether any
+// occurrence falls within the requested time range.
 //
 // RECURRENCE-ID overrides: the override VEVENT's RECURRENCE-ID is added to
 // exDate so the master rule skips that slot. The override itself is evaluated
 // by the existing non-RRULE path in evalComponentTimeRange.
 // ---------------------------------------------------------------------------
 
-import { Temporal as JSTemporal } from "@js-temporal/polyfill";
 import { RRuleTemporal } from "rrule-temporal";
-import { Temporal } from "temporal-polyfill";
 import type { IrComponent, IrValue } from "#src/data/ir.ts";
 import type { ResolutionZone } from "../resolve-floating.ts";
 
 const BOUNDED_RRULE = /(?:^|;)(?:COUNT|UNTIL)=/u;
 const RRULE_FREQ = /(?:^|;)FREQ=([A-Z]+)/u;
 
-// ---------------------------------------------------------------------------
-// Helpers: convert temporal-polyfill values → @js-temporal/polyfill via strings
-// ---------------------------------------------------------------------------
+// An all-day occurrence starts when the day starts in the resolution zone
+const dateToZdt = (
+	date: Temporal.PlainDate,
+	zone: ResolutionZone,
+): Temporal.ZonedDateTime => date.toPlainDateTime().toZonedDateTime(zone);
 
-/** Single date/time IrValue → @js-temporal/polyfill ZonedDateTime, or undefined. */
-const irSingleValueToJsZdt = (
+/** Single date/time IrValue → ZonedDateTime, or undefined. */
+const irSingleValueToZdt = (
 	v: IrValue,
 	zone: ResolutionZone,
-): JSTemporal.ZonedDateTime | undefined => {
+): Temporal.ZonedDateTime | undefined => {
 	if (v.type === "DATE_TIME") {
-		return JSTemporal.ZonedDateTime.from(v.value.toString());
+		return v.value;
 	}
 	if (v.type === "DATE") {
-		// An all-day occurrence starts when the day starts in the resolution zone
-		return JSTemporal.ZonedDateTime.from(
-			`${v.value.toString()}T00:00:00[${zone}]`,
-		);
+		return dateToZdt(v.value, zone);
 	}
 	if (v.type === "PLAIN_DATE_TIME") {
 		// Floating — the wall time is read in the resolution zone (RFC 4791 7.3)
-		return JSTemporal.ZonedDateTime.from(`${v.value.toString()}[${zone}]`);
+		return v.value.toZonedDateTime(zone);
 	}
 	return undefined;
 };
 
-/** Any EXDATE/RDATE IrValue variant → list of @js-temporal/polyfill ZonedDateTimes. */
-const irDateListToJsZdts = (
+/** Any EXDATE/RDATE IrValue variant → list of ZonedDateTimes. */
+const irDateListToZdts = (
 	v: IrValue,
 	zone: ResolutionZone,
-): Array<JSTemporal.ZonedDateTime> => {
+): Array<Temporal.ZonedDateTime> => {
 	if (v.type === "DATE_TIME_LIST") {
 		return v.value.map((dt) =>
 			// Floating items (PlainDateTime) carry no zone — read in the resolution
 			// zone, matching the single-value rule above
-			"timeZoneId" in dt
-				? JSTemporal.ZonedDateTime.from(dt.toString())
-				: JSTemporal.ZonedDateTime.from(`${dt.toString()}[${zone}]`),
+			"timeZoneId" in dt ? dt : dt.toZonedDateTime(zone),
 		);
 	}
 	if (v.type === "DATE_LIST") {
-		return v.value.map((pd) =>
-			JSTemporal.ZonedDateTime.from(`${pd.toString()}T00:00:00[${zone}]`),
-		);
+		return v.value.map((pd) => dateToZdt(pd, zone));
 	}
 	// Single-value fallback (some clients emit EXDATE with a single DATE_TIME)
-	const single = irSingleValueToJsZdt(v, zone);
+	const single = irSingleValueToZdt(v, zone);
 	return single ? [single] : [];
 };
 
@@ -97,14 +89,14 @@ const pad = (n: number, width = TWO_DIGITS): string =>
 export const normalizeRruleUntil = (
 	rruleString: string,
 	zone: ResolutionZone,
-	dtstart?: JSTemporal.ZonedDateTime,
+	dtstart?: Temporal.ZonedDateTime,
 ): string => {
 	const timeZone = dtstart?.timeZoneId ?? zone;
 	return rruleString.replace(
 		/UNTIL=(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(?![\dZ])/gu,
 		// biome-ignore lint/complexity/useMaxParams: String.prototype.replace hands the callback one argument per capture group
 		(_match, y, mo, d, h, mi, s) => {
-			const utc = JSTemporal.PlainDateTime.from({
+			const utc = Temporal.PlainDateTime.from({
 				year: Number(y),
 				month: Number(mo),
 				day: Number(d),
@@ -188,15 +180,8 @@ const boundedOccurrencesInRange = (
 	},
 ): ReadonlyArray<Temporal.Instant> => {
 	const { limits, stopAtFirst, excluded } = bounds;
-	// rrule-temporal invokes the iterator callback more than once per occurrence
-	// (it re-runs it during its internal count-limit / RDATE-merge pass), so
-	// accumulating instants from the callback double-counts. The clean set is
-	// only observable by de-duplicating on the occurrence instant. We cannot use
-	// `all()`'s return value instead: a count/time cap that stops iteration early
-	// corrupts that return value to empty, whereas the iterator caps are exactly
-	// what bounds otherwise-unbounded rules.
+	// Collected in the callback, whose early exits are what bound unbounded rules
 	const results: Array<Temporal.Instant> = [];
-	const seenEpochMs = new Set<number>();
 	const startedAt = Temporal.Now.instant();
 	let checked = 0;
 	rule.all((occZdt) => {
@@ -210,10 +195,8 @@ const boundedOccurrencesInRange = (
 		}
 		if (
 			Temporal.Instant.compare(inst, queryStart) >= 0 &&
-			!seenEpochMs.has(epochMs) &&
 			!excluded.has(epochMs)
 		) {
-			seenEpochMs.add(epochMs);
 			results.push(inst);
 			// An existence check needs only the first hit; expanding an
 			// open-ended range further would blow rrule-temporal's iteration cap.
@@ -241,17 +224,16 @@ const boundedOccurrencesInRange = (
 // hasOccurrenceInRange
 // ---------------------------------------------------------------------------
 
-// Every value of a repeated date-list property (EXDATE / RDATE), in the
-// @js-temporal form rrule-temporal expects
+// Every value of a repeated date-list property (EXDATE / RDATE) as ZonedDateTimes
 const dateListValues = (
 	vevent: IrComponent,
 	name: string,
 	zone: ResolutionZone,
-): Array<JSTemporal.ZonedDateTime> => {
-	const out: Array<JSTemporal.ZonedDateTime> = [];
+): Array<Temporal.ZonedDateTime> => {
+	const out: Array<Temporal.ZonedDateTime> = [];
 	for (const prop of vevent.properties) {
 		if (prop.name === name) {
-			out.push(...irDateListToJsZdts(prop.value, zone));
+			out.push(...irDateListToZdts(prop.value, zone));
 		}
 	}
 	return out;
@@ -263,12 +245,12 @@ const overriddenInstants = (
 	vcalRoot: IrComponent,
 	vevent: IrComponent,
 	zone: ResolutionZone,
-): Array<JSTemporal.ZonedDateTime> => {
+): Array<Temporal.ZonedDateTime> => {
 	const uidValue = vevent.properties.find((p) => p.name === "UID")?.value;
 	if (uidValue?.type !== "TEXT") {
 		return [];
 	}
-	const out: Array<JSTemporal.ZonedDateTime> = [];
+	const out: Array<Temporal.ZonedDateTime> = [];
 	for (const sibling of vcalRoot.components) {
 		if (sibling === vevent || sibling.name !== vevent.name) {
 			continue;
@@ -283,9 +265,9 @@ const overriddenInstants = (
 		if (!recIdProp) {
 			continue;
 		}
-		const jsZdt = irSingleValueToJsZdt(recIdProp.value, zone);
-		if (jsZdt) {
-			out.push(jsZdt);
+		const zdt = irSingleValueToZdt(recIdProp.value, zone);
+		if (zdt) {
+			out.push(zdt);
 		}
 	}
 	return out;
@@ -321,7 +303,7 @@ export const getOccurrenceInstantsInRange = (
 
 	const dtstartProp = vevent.properties.find((p) => p.name === "DTSTART");
 	const dtstart = dtstartProp
-		? irSingleValueToJsZdt(dtstartProp.value, zone)
+		? irSingleValueToZdt(dtstartProp.value, zone)
 		: undefined;
 
 	const rruleString = normalizeRruleUntil(rruleProp.value.value, zone, dtstart);

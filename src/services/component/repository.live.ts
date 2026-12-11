@@ -4,7 +4,6 @@
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Effect, Layer, Match, Metric, Option, Schema } from "effect";
-import type { Temporal } from "temporal-polyfill";
 import { isKnownIcalProperty } from "#src/data/icalendar/known.ts";
 import {
 	type IrComponent,

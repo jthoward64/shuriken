@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { beforeAll, describe, it } from "@std/testing/bdd";
 import { Effect, Layer, Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { runSuccess } from "#src/testing/effect.ts";
 import { makePgliteDatabaseLayer } from "#src/testing/pglite.ts";
 import { CalTimezoneRepositoryLive } from "./repository.live.ts";

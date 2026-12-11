@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Temporal as JSTemporal } from "@js-temporal/polyfill";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { decodeICalendar } from "#src/data/icalendar/codec.ts";
 import { UTC } from "../resolve-floating.ts";
 import {
@@ -26,7 +24,7 @@ describe("normalizeRruleUntil", () => {
 	});
 	it("interprets a naive datetime UNTIL in DTSTART's timezone", () => {
 		// 01:00 America/New_York on 2026-05-02 is EDT (-4) → 05:00 UTC.
-		const dtstart = JSTemporal.ZonedDateTime.from(
+		const dtstart = Temporal.ZonedDateTime.from(
 			"2022-01-01T09:00:00[America/New_York]",
 		);
 		expect(

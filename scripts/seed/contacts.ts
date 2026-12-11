@@ -7,7 +7,6 @@
 
 import { faker } from "@faker-js/faker";
 import { Effect } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { IrComponent } from "#src/data/ir.ts";
 import { encodeVCard } from "#src/data/vcard/codec.ts";
 import type { CollectionId } from "#src/domain/ids.ts";

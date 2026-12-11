@@ -8,7 +8,6 @@
 // ---------------------------------------------------------------------------
 
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { IrComponent } from "#src/data/ir.ts";
 
 // RFC 5545 §3.1: fold threshold and continuation indent

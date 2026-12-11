@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Option } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { isNewerReply } from "./reply-order.ts";
 import type { ReplyStamp } from "./types.ts";
 

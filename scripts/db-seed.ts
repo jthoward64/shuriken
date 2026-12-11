@@ -19,7 +19,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect, ManagedRuntime } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { loadSeedConfig } from "./seed/config.ts";
 import { seedContacts } from "./seed/contacts.ts";
 import { seedEvents } from "./seed/events.ts";

@@ -11,7 +11,6 @@ import {
 	Result,
 	Semaphore,
 } from "effect";
-import { Temporal } from "temporal-polyfill";
 import { authenticateBasic, parseBasicAuth } from "#src/auth/layers/basic.ts";
 import { resolveRemoteUser } from "#src/auth/layers/remote-user.ts";
 import { resolveAutoLoginPrincipal } from "#src/auth/layers/single-user.ts";

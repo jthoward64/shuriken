@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Temporal as JSTemporal } from "@js-temporal/polyfill";
 import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { type Cause, Effect, Layer, Option } from "effect";
 import { RRuleTemporal } from "rrule-temporal";
-import type { Temporal } from "temporal-polyfill";
 import { normalizeRruleUntil } from "#src/data/icalendar/recurrence/recurrence-check.ts";
 import {
 	type ResolutionZone,
@@ -231,7 +229,7 @@ type RruleSample = ReturnType<RRuleTemporal["all"]>;
  * the row conservatively (correct, just less selective).
  */
 const sampleOccurrences = Effect.fn("repo.cal-index.sampleOccurrences")(
-	function* (rruleText: string, dtstart: JSTemporal.ZonedDateTime) {
+	function* (rruleText: string, dtstart: Temporal.ZonedDateTime) {
 		return yield* Effect.try(() =>
 			new RRuleTemporal({
 				rruleString: normalizeRruleUntil(rruleText, UTC, dtstart),
@@ -467,10 +465,7 @@ const indexRruleOccurrences = Effect.fn(
 				continue;
 			}
 
-			// Convert temporal-polyfill Instant → @js-temporal/polyfill ZonedDateTime
-			const dtstart = JSTemporal.Instant.fromEpochMilliseconds(
-				row.dtstartUtc.epochMilliseconds,
-			).toZonedDateTimeISO("UTC");
+			const dtstart = row.dtstartUtc.toZonedDateTimeISO("UTC");
 
 			const sampled = yield* sampleOccurrences(row.rruleText, dtstart);
 			if (Option.isNone(sampled) || sampled.value.length === 0) {

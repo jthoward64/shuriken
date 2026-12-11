@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Temporal } from "temporal-polyfill";
-
 // ---------------------------------------------------------------------------
 // Fixed-window rate limiting for failed auth attempts. Pure — no I/O; the
 // caller (composite.ts) holds the state in a `Ref` and supplies `now` via

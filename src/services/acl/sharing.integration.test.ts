@@ -4,7 +4,6 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, ManagedRuntime, Redacted } from "effect";
-import { Temporal } from "temporal-polyfill";
 import {
 	type CollectionId,
 	type InstanceId,

@@ -10,7 +10,6 @@
 // ---------------------------------------------------------------------------
 
 import type { Layer } from "effect";
-import { Temporal } from "temporal-polyfill";
 import type { DatabaseClient } from "#src/db/client.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import type { Email } from "#src/domain/types/strings.ts";
