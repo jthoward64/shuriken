@@ -54,7 +54,7 @@ const privilegeElement = (p: DavPrivilege): Record<ClarkName, unknown> => {
  * Build the DAV:current-user-privilege-set value from a privilege list.
  * RFC 3744 §5.4: a single property with one <D:privilege> child per privilege.
  * Returning an array of `{ "{DAV:}privilege": ... }` objects would cause
- * fast-xml-builder to emit one wrapper per element, so we return a single
+ * the XML builder to emit one wrapper per element, so we return a single
  * object whose `"{DAV:}privilege"` value is an array — that lets the builder
  * render a single wrapper containing repeated <D:privilege> children.
  */
@@ -68,7 +68,7 @@ export const buildPrivilegeSet = (
  * Build the DAV:supported-report-set value for a given collection type.
  * RFC 3253 §3.1.5: single property with one <D:supported-report> child per
  * supported report. Returns an object whose `"{DAV:}supported-report"` value
- * is an array so fast-xml-builder emits a single wrapper containing repeated
+ * is an array so the XML builder emits a single wrapper containing repeated
  * <D:supported-report> children.
  */
 export const buildSupportedReportSet = (

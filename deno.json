@@ -47,7 +47,6 @@
 		"drizzle-orm/": "npm:/drizzle-orm@1.0.0-rc.3/",
 		"drizzle-kit": "npm:drizzle-kit@1.0.0-rc.3",
 		"@faker-js/faker": "npm:@faker-js/faker@^9.9.0",
-		"fast-xml-builder": "npm:fast-xml-builder@^1.2.0",
 		"fast-xml-parser": "npm:fast-xml-parser@^5.9.3",
 		"preact": "npm:preact@^10.24.3",
 		"preact/": "npm:/preact@^10.24.3/",

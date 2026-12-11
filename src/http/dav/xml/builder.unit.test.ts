@@ -4,14 +4,14 @@
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
-import { buildXml } from "./builder.ts";
+import { buildXml, serializeXmlChildren } from "./builder.ts";
 import { parseXml } from "./parser.ts";
 
 // ---------------------------------------------------------------------------
 // buildXml
 //
-// Tests verify the builder configuration: attributeNamePrefix = "@_",
-// suppressEmptyNode = true, format = false (compact output).
+// Tree conventions: "@_" attributes, "#text" character data, empty values
+// self-closing, compact output.
 // ---------------------------------------------------------------------------
 
 /** True when a parsed XML node is an element object rather than text */
@@ -131,5 +131,54 @@ describe("buildXml", () => {
 		const responses = (Array.isArray(raw) ? raw : []).map(element);
 		expect(responses[0]?.["D:href"]).toBe("/dav/principals/alice/");
 		expect(responses[1]?.["D:status"]).toBe("HTTP/1.1 403 Forbidden");
+	});
+
+	// --- Exact output --------------------------------------------------------
+
+	it("escapes the five XML entities in text and attribute values", async () => {
+		const xml = await Effect.runPromise(
+			buildXml({ a: { "@_v": `<&>'"`, "#text": `<&>'"` } }),
+		);
+		expect(xml).toBe(
+			'<a v="&lt;&amp;&gt;&apos;&quot;">&lt;&amp;&gt;&apos;&quot;</a>',
+		);
+	});
+
+	it("self-closes empty strings, empty objects and null, and skips undefined", async () => {
+		const xml = await Effect.runPromise(
+			buildXml({ r: { a: "", b: {}, c: null, d: undefined, e: 0 } }),
+		);
+		expect(xml).toBe("<r><a/><b/><c/><e>0</e></r>");
+	});
+
+	it('writes an attribute valued exactly "true" as a bare name', async () => {
+		const xml = await Effect.runPromise(
+			buildXml({ a: { "@_on": "true", "@_off": "false" } }),
+		);
+		expect(xml).toBe('<a on off="false"/>');
+	});
+
+	it("keeps an array's items, null included, in order", async () => {
+		const xml = await Effect.runPromise(
+			buildXml({ r: { a: ["x", null, "y"] } }),
+		);
+		expect(xml).toBe("<r><a>x</a><a/><a>y</a></r>");
+	});
+
+	it("mixes character data with child elements", async () => {
+		const xml = await Effect.runPromise(
+			buildXml({ a: { "#text": "t", b: "u", "@_k": "v" } }),
+		);
+		expect(xml).toBe('<a k="v">t<b>u</b></a>');
+	});
+});
+
+describe("serializeXmlChildren", () => {
+	it("maps element keys but not attribute keys through the tag-name function", () => {
+		const xml = serializeXmlChildren(
+			{ "{x}a": { "@_{x}attr": "1", "{x}b": "" } },
+			(key) => key.replace("{x}", "x:"),
+		);
+		expect(xml).toBe('<x:a {x}attr="1"><x:b/></x:a>');
 	});
 });

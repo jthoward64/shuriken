@@ -15,8 +15,11 @@
 
 import { Effect } from "effect";
 import type { ClarkName } from "#src/data/ir.ts";
-import { buildXml } from "#src/http/dav/xml/builder.ts";
-import { makeNsRegistry, type NsRegistry } from "#src/http/dav/xml/ns.ts";
+import {
+	serializeXmlAttributes,
+	serializeXmlChildren,
+} from "#src/http/dav/xml/builder.ts";
+import { makeNsRegistry } from "#src/http/dav/xml/ns.ts";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -30,7 +33,7 @@ import { makeNsRegistry, type NsRegistry } from "#src/http/dav/xml/ns.ts";
  * ignored — the spec requires an empty <D:prop> in the 404 propstat.
  */
 export interface Propstat {
-	/** Clark-keyed property map.  Values are emitted verbatim by buildXml. */
+	/** Clark-keyed property map.  Values are serialised as an XML object tree. */
 	readonly props: Readonly<Record<ClarkName, unknown>>;
 	/** HTTP status code for this propstat block. */
 	readonly status: number;
@@ -74,30 +77,11 @@ const statusLine = (status: number): string =>
 	`HTTP/1.1 ${status} ${STATUS_REASONS[status] ?? String(status)}`;
 
 /**
- * Recursively translate Clark-notation keys (`{uri}localname`) in a value
- * tree through the given NsRegistry.  Attribute keys (`@_...`) and keys that
- * are already in prefix:localname form pass through unchanged.
- */
-const translateClarkKeysInValue = (value: unknown, ns: NsRegistry): unknown => {
-	if (Array.isArray(value)) {
-		return value.map((item) => translateClarkKeysInValue(item, ns));
-	}
-	if (typeof value === "object" && value !== null) {
-		const result: Record<string, unknown> = {};
-		for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-			const xmlKey = k.startsWith("{") ? ns.toXmlKey(k as ClarkName) : k;
-			result[xmlKey] = translateClarkKeysInValue(v, ns);
-		}
-		return result;
-	}
-	return value;
-};
-
-/**
  * Build a 207 Multi-Status XML string from an array of DavResponse entries.
  *
- * All Clark-notation property keys are converted to prefix:localname using a
- * shared NsRegistry; all xmlns:* declarations appear once on D:multistatus.
+ * Clark-notation keys anywhere in the property values are written as
+ * prefix:localname through one shared NsRegistry, whose xmlns:* declarations
+ * all go on D:multistatus.
  *
  * When `syncToken` is provided (RFC 6578 DAV:sync-collection), it is emitted
  * as `<D:sync-token>` inside `<D:multistatus>`.
@@ -105,51 +89,38 @@ const translateClarkKeysInValue = (value: unknown, ns: NsRegistry): unknown => {
 export const buildMultistatus = (
 	responses: ReadonlyArray<DavResponse>,
 	syncToken?: string,
-): Effect.Effect<string, never> => {
-	const ns = makeNsRegistry();
+): Effect.Effect<string, never> =>
+	Effect.sync(() => {
+		const ns = makeNsRegistry();
+		// Registered first so DAV: always takes the "D" prefix
+		ns.toXmlKey("{DAV:}multistatus" as ClarkName);
+		const tagName = (key: string): string =>
+			key.startsWith("{") ? ns.toXmlKey(key as ClarkName) : key;
 
-	// Force "D" prefix first so it's always present on the root element
-	ns.toXmlKey("{DAV:}multistatus" as ClarkName);
-
-	const xmlResponses = responses.map((resp) => {
-		const propstats = resp.propstats.map((ps) => {
-			// Convert Clark keys → prefix:localname using the shared registry,
-			// and recursively translate Clark keys inside property values too.
-			const xmlProps: Record<string, unknown> = {};
-			for (const [clark, value] of Object.entries(ps.props)) {
-				xmlProps[ns.toXmlKey(clark as ClarkName)] = translateClarkKeysInValue(
-					value,
-					ns,
-				);
-			}
-
-			return {
-				"D:propstat": {
-					"D:prop": xmlProps,
-					"D:status": statusLine(ps.status),
+		// One flat string per response rather than a rope across all of them
+		const parts = responses.map((resp) =>
+			serializeXmlChildren(
+				{
+					"D:response": {
+						"D:href": resp.href,
+						"D:propstat": resp.propstats.map((ps) => ({
+							"D:prop": ps.props,
+							"D:status": statusLine(ps.status),
+						})),
+					},
 				},
-			};
-		});
-
-		return {
-			"D:href": resp.href,
-			// Multiple propstats → array; single → unwrap for compactness
-			...(propstats.length === 1
-				? propstats[0]
-				: { "D:propstat": propstats.map((p) => p["D:propstat"]) }),
-		};
+				tagName,
+			),
+		);
+		if (syncToken !== undefined) {
+			parts.push(serializeXmlChildren({ "D:sync-token": syncToken }));
+		}
+		const body = parts.join("");
+		const attrs = serializeXmlAttributes(ns.declarations());
+		return body === ""
+			? `<D:multistatus${attrs}/>`
+			: `<D:multistatus${attrs}>${body}</D:multistatus>`;
 	});
-
-	const nsDeclarations = ns.declarations();
-	return buildXml({
-		"D:multistatus": {
-			...nsDeclarations,
-			// Multiple responses → array; single → unwrap for compactness
-			"D:response": xmlResponses.length === 1 ? xmlResponses[0] : xmlResponses,
-			...(syncToken !== undefined ? { "D:sync-token": syncToken } : {}),
-		},
-	});
-};
 
 /**
  * Wrap a buildMultistatus result in a 207 Response.

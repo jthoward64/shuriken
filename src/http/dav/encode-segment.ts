@@ -15,7 +15,7 @@
  * become percent-escapes, so the segment can never break out into the path,
  * query, or authority.
  *
- * Note on XML: response bodies are serialized by fast-xml-builder, which
+ * Note on XML: response bodies are serialized by the XML builder, which
  * XML-escapes text content automatically, so callers do not additionally escape
  * `&`/`<`/`>` here — and after percent-encoding an href contains none of them
  * anyway.

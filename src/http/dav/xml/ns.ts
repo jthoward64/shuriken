@@ -6,7 +6,7 @@
 //
 // Clark notation ({uri}localname) is the internal canonical form everywhere.
 // This module owns the single conversion point from Clark keys to the
-// prefix:localname form required by fast-xml-builder.
+// prefix:localname form the XML builder writes.
 //
 // The registry assigns canonical short prefixes to known namespaces and
 // generates deterministic `ns0`, `ns1`, ... prefixes for unknown ones.
@@ -65,6 +65,7 @@ export const makeNsRegistry = (): NsRegistry => {
 	const prefixToUri = new Map<string, string>();
 	const uriToPrefix = new Map<string, string>();
 	let unknownCounter = 0;
+	const xmlKeys = new Map<string, string>();
 
 	const registerUri = (uri: string): string => {
 		const existing = uriToPrefix.get(uri);
@@ -90,14 +91,17 @@ export const makeNsRegistry = (): NsRegistry => {
 
 	return {
 		toXmlKey(clark: ClarkKey): string {
-			const m = clarkRe.exec(clark);
-			if (!m) {
-				return clark; // not a Clark key — pass through
+			const cached = xmlKeys.get(clark);
+			if (cached !== undefined) {
+				return cached;
 			}
-			const uri = m[1] as string;
-			const localName = m[2] as string;
-			const prefix = registerUri(uri);
-			return `${prefix}:${localName}`;
+			const m = clarkRe.exec(clark);
+			// not a Clark key — pass through
+			const xmlKey = m
+				? `${registerUri(m[1] as string)}:${m[2] as string}`
+				: clark;
+			xmlKeys.set(clark, xmlKey);
+			return xmlKey;
 		},
 
 		declarations(): Readonly<Record<string, string>> {
