@@ -17,7 +17,7 @@ import { Effect, Layer, Option } from "effect";
 import type { IrDeadProperties } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import { davCollection, davInstance } from "#src/db/drizzle/schema/index.ts";
-import { runDbQuery } from "#src/db/query.ts";
+import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type {
 	CollectionId,
@@ -37,17 +37,37 @@ import {
 // InstanceRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
+const instanceById = preparedQuery(["id"], (db, p) =>
+	db
+		.select()
+		.from(davInstance)
+		.where(and(eq(davInstance.id, p("id")), isNull(davInstance.deletedAt)))
+		.limit(1)
+		.prepare(),
+);
+
+const instanceBySlug = preparedQuery(["collectionId", "slug"], (db, p) =>
+	db
+		.select()
+		.from(davInstance)
+		.where(
+			and(
+				eq(davInstance.collectionId, p("collectionId")),
+				eq(davInstance.slug, p("slug")),
+				isNull(davInstance.deletedAt),
+			),
+		)
+		.limit(1)
+		.prepare(),
+);
+
 const findById = Effect.fn("InstanceRepository.findById")(
 	function* (id: InstanceId) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.findById", { id });
-		return yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(davInstance)
-				.where(and(eq(davInstance.id, id), isNull(davInstance.deletedAt)))
-				.limit(1),
-		).pipe(Effect.map((r) => Option.fromNullishOr(r[0])));
+		return yield* instanceById({ id }).pipe(
+			Effect.map((r) => Option.fromNullishOr(r[0])),
+		);
 	},
 	Effect.tapError((e) =>
 		Effect.logWarning("repo.instance.findById failed", e.cause),
@@ -78,19 +98,9 @@ const findBySlug = Effect.fn("InstanceRepository.findBySlug")(
 			"instance.slug": slug,
 		});
 		yield* Effect.logTrace("repo.instance.findBySlug", { collectionId, slug });
-		return yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(davInstance)
-				.where(
-					and(
-						eq(davInstance.collectionId, collectionId),
-						eq(davInstance.slug, slug),
-						isNull(davInstance.deletedAt),
-					),
-				)
-				.limit(1),
-		).pipe(Effect.map((r) => Option.fromNullishOr(r[0])));
+		return yield* instanceBySlug({ collectionId, slug }).pipe(
+			Effect.map((r) => Option.fromNullishOr(r[0])),
+		);
 	},
 	Effect.tapError((e) =>
 		Effect.logWarning("repo.instance.findBySlug failed", e.cause),

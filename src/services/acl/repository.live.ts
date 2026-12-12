@@ -1,7 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { and, eq, inArray, or, type SQL, sql } from "drizzle-orm";
+import {
+	and,
+	eq,
+	inArray,
+	or,
+	type Placeholder,
+	type SQL,
+	sql,
+} from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
 import { DatabaseClient } from "#src/db/client.ts";
 import {
@@ -13,7 +21,7 @@ import {
 	type ResourceType,
 	user,
 } from "#src/db/drizzle/schema/index.ts";
-import { runDbQuery } from "#src/db/query.ts";
+import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import type { PrincipalId, UuidString } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import {
@@ -232,9 +240,12 @@ const getGrantedPrivileges = Effect.fn("AclRepository.getGrantedPrivileges")(
 const MAX_ACL_CHAIN_DEPTH = 64;
 
 /** (resource_type, resource_id) of the resource and each ACL ancestor, as getResourceParent steps */
-const aclChain = (resource: AclResourceRef): SQL => sql`
+const aclChain = (
+	resourceType: Placeholder,
+	resourceId: Placeholder,
+): SQL => sql`
 	WITH RECURSIVE chain(kind, id, depth) AS (
-		SELECT ${resource.resourceType}::text, ${resource.resourceId}::uuid, 0
+		SELECT ${resourceType}::text, ${resourceId}::uuid, 0
 		UNION ALL
 		SELECT
 			CASE WHEN chain.kind = 'instance' OR ${davCollection.parentCollectionId} IS NOT NULL
@@ -250,6 +261,44 @@ const aclChain = (resource: AclResourceRef): SQL => sql`
 	)
 	SELECT kind, id FROM chain`;
 
+/** Granted privileges on a resource and its ACL ancestors; the SQL differs by whether the requester is authenticated */
+const effectivePrivileges = (isAuthenticated: boolean) =>
+	preparedQuery(["principalId", "resourceType", "resourceId"], (db, p) =>
+		db
+			.selectDistinct({ privilege: davAcl.privilege })
+			.from(davAcl)
+			.where(
+				and(
+					sql`(${davAcl.resourceType}, ${davAcl.resourceId}) IN (${aclChain(p("resourceType"), p("resourceId"))})`,
+					eq(davAcl.grantDeny, "grant"),
+					or(
+						eq(davAcl.principalType, "all"),
+						isAuthenticated
+							? eq(davAcl.principalType, "authenticated")
+							: eq(davAcl.principalType, "unauthenticated"),
+						and(
+							eq(davAcl.principalType, "principal"),
+							or(
+								eq(davAcl.principalId, p("principalId")),
+								inArray(
+									davAcl.principalId,
+									db
+										.select({ id: group.principalId })
+										.from(group)
+										.innerJoin(membership, eq(membership.groupId, group.id))
+										.innerJoin(user, eq(user.id, membership.userId))
+										.where(eq(user.principalId, p("principalId"))),
+								),
+							),
+						),
+					),
+				),
+			)
+			.prepare(),
+	);
+const authenticatedPrivileges = effectivePrivileges(true);
+const anonymousPrivileges = effectivePrivileges(false);
+
 const getEffectivePrivileges = Effect.fn(
 	"AclRepository.getEffectivePrivileges",
 )(
@@ -258,38 +307,14 @@ const getEffectivePrivileges = Effect.fn(
 		resource: AclResourceRef,
 		isAuthenticated: boolean,
 	) {
-		return yield* runDbQuery((db) =>
-			db
-				.selectDistinct({ privilege: davAcl.privilege })
-				.from(davAcl)
-				.where(
-					and(
-						sql`(${davAcl.resourceType}, ${davAcl.resourceId}) IN (${aclChain(resource)})`,
-						eq(davAcl.grantDeny, "grant"),
-						or(
-							eq(davAcl.principalType, "all"),
-							isAuthenticated
-								? eq(davAcl.principalType, "authenticated")
-								: eq(davAcl.principalType, "unauthenticated"),
-							and(
-								eq(davAcl.principalType, "principal"),
-								or(
-									eq(davAcl.principalId, principalId),
-									inArray(
-										davAcl.principalId,
-										db
-											.select({ id: group.principalId })
-											.from(group)
-											.innerJoin(membership, eq(membership.groupId, group.id))
-											.innerJoin(user, eq(user.id, membership.userId))
-											.where(eq(user.principalId, principalId)),
-									),
-								),
-							),
-						),
-					),
-				),
-		).pipe(Effect.map((rows) => rows.map((r) => r.privilege as DavPrivilege)));
+		const query = isAuthenticated
+			? authenticatedPrivileges
+			: anonymousPrivileges;
+		return yield* query({
+			principalId,
+			resourceType: resource.resourceType,
+			resourceId: resource.resourceId,
+		}).pipe(Effect.map((rows) => rows.map((r) => r.privilege as DavPrivilege)));
 	},
 	Effect.tapError((e) =>
 		Effect.logWarning("repo.acl.getEffectivePrivileges failed", e.cause),
@@ -367,16 +392,19 @@ const getResourceParent = Effect.fn("AclRepository.getResourceParent")(
 	),
 );
 
+const roleOf = preparedQuery(["principalId"], (db, p) =>
+	db
+		.select({ role: user.role })
+		.from(user)
+		.where(eq(user.principalId, p("principalId")))
+		.limit(1)
+		.prepare(),
+);
+
 const getRoleForPrincipal = Effect.fn("AclRepository.getRoleForPrincipal")(
 	function* (principalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
-		const rows = yield* runDbQuery((db) =>
-			db
-				.select({ role: user.role })
-				.from(user)
-				.where(eq(user.principalId, principalId))
-				.limit(1),
-		);
+		const rows = yield* roleOf({ principalId });
 		return rows[0]?.role ?? "normal";
 	},
 	Effect.tapError((e) =>

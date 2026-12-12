@@ -6,6 +6,7 @@ import { Effect, Layer, Metric, Option, Redacted } from "effect";
 import { AuthService } from "#src/auth/service.ts";
 import { DatabaseClient, type DbClient } from "#src/db/client.ts";
 import { authUser, principal, user } from "#src/db/drizzle/schema/index.ts";
+import { preparedQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import { PrincipalId, UserId, type UuidString } from "#src/domain/ids.ts";
 import {
@@ -110,11 +111,8 @@ const noCredentials = Effect.fn("auth.basic.noCredentials")(function* () {
 });
 
 /** Credential rows a username could match: a local password or an app password */
-const findCandidates = Effect.fn("auth.basic.findCandidates")(function* (
-	db: DbClient,
-	username: string,
-) {
-	const candidates: ReadonlyArray<Candidate> = yield* db
+const candidatesFor = preparedQuery(["username"], (db, p) =>
+	db
 		.select({
 			authUserId: authUser.id,
 			authSource: authUser.authSource,
@@ -130,15 +128,29 @@ const findCandidates = Effect.fn("auth.basic.findCandidates")(function* (
 			and(
 				isNull(principal.deletedAt),
 				or(
-					and(eq(authUser.authSource, "local"), eq(authUser.authId, username)),
+					and(
+						eq(authUser.authSource, "local"),
+						eq(authUser.authId, p("username")),
+					),
 					and(
 						eq(authUser.authSource, "app_password"),
-						or(eq(authUser.authId, username), eq(principal.slug, username)),
+						or(
+							eq(authUser.authId, p("username")),
+							eq(principal.slug, p("username")),
+						),
 					),
 				),
 			),
 		)
-		.pipe(Effect.mapError((e) => new DatabaseError({ cause: e })));
+		.prepare(),
+);
+
+const findCandidates = Effect.fn("auth.basic.findCandidates")(function* (
+	username: string,
+) {
+	const candidates: ReadonlyArray<Candidate> = yield* candidatesFor({
+		username,
+	});
 	return candidates;
 });
 
@@ -190,7 +202,7 @@ const attemptBasic = Effect.fn("auth.basic.attempt")(function* (
 	yield* Effect.annotateCurrentSpan({ "auth.username": creds.username });
 	yield* Effect.logTrace("auth.basic: attempt", { username: creds.username });
 
-	const candidates = yield* findCandidates(deps.db, creds.username);
+	const candidates = yield* findCandidates(creds.username);
 	if (candidates.length === 0) {
 		yield* Effect.logDebug("auth.basic: user not found", {
 			username: creds.username,

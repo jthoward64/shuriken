@@ -20,7 +20,7 @@ import {
 	davInstance,
 	davTombstone,
 } from "#src/db/drizzle/schema/index.ts";
-import { runDbQuery } from "#src/db/query.ts";
+import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import { withTransaction } from "#src/db/transaction.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
@@ -102,6 +102,24 @@ const findDeletedById = Effect.fn("CollectionRepository.findDeletedById")(
 	),
 );
 
+const collectionBySlug = preparedQuery(
+	["ownerPrincipalId", "collectionType", "slug"],
+	(db, p) =>
+		db
+			.select()
+			.from(davCollection)
+			.where(
+				and(
+					eq(davCollection.ownerPrincipalId, p("ownerPrincipalId")),
+					eq(davCollection.collectionType, p("collectionType")),
+					eq(davCollection.slug, p("slug")),
+					isNull(davCollection.deletedAt),
+				),
+			)
+			.limit(1)
+			.prepare(),
+);
+
 const findBySlug = Effect.fn("CollectionRepository.findBySlug")(
 	function* (
 		ownerPrincipalId: PrincipalId,
@@ -118,20 +136,11 @@ const findBySlug = Effect.fn("CollectionRepository.findBySlug")(
 			collectionType,
 			slug,
 		});
-		return yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(davCollection)
-				.where(
-					and(
-						eq(davCollection.ownerPrincipalId, ownerPrincipalId),
-						eq(davCollection.collectionType, collectionType),
-						eq(davCollection.slug, slug),
-						isNull(davCollection.deletedAt),
-					),
-				)
-				.limit(1),
-		).pipe(Effect.map((r) => Option.fromNullishOr(r[0])));
+		return yield* collectionBySlug({
+			ownerPrincipalId,
+			collectionType,
+			slug,
+		}).pipe(Effect.map((r) => Option.fromNullishOr(r[0])));
 	},
 	Effect.tapError((e) =>
 		Effect.logWarning("repo.collection.findBySlug failed", e.cause),

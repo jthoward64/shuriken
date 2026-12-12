@@ -5,7 +5,7 @@ import { and, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
 import { DatabaseClient } from "#src/db/client.ts";
 import { principal, user } from "#src/db/drizzle/schema/index.ts";
-import { runDbQuery } from "#src/db/query.ts";
+import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { PrincipalId, UserId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
@@ -69,17 +69,22 @@ const findBySlug = Effect.fn("PrincipalRepository.findBySlug")(
 	),
 );
 
+const principalById = preparedQuery(["id"], (db, p) =>
+	db
+		.select()
+		.from(principal)
+		.where(and(eq(principal.id, p("id")), isNull(principal.deletedAt)))
+		.limit(1)
+		.prepare(),
+);
+
 const findPrincipalById = Effect.fn("PrincipalRepository.findPrincipalById")(
 	function* (id: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": id });
 		yield* Effect.logTrace("repo.principal.findPrincipalById", { id });
-		return yield* runDbQuery((db) =>
-			db
-				.select()
-				.from(principal)
-				.where(and(eq(principal.id, id), isNull(principal.deletedAt)))
-				.limit(1),
-		).pipe(Effect.map((r) => Option.fromNullishOr(r[0] ?? null)));
+		return yield* principalById({ id }).pipe(
+			Effect.map((r) => Option.fromNullishOr(r[0] ?? null)),
+		);
 	},
 	Effect.tapError((e: DatabaseError) =>
 		Effect.logWarning("repo.principal.findPrincipalById failed", e.cause),

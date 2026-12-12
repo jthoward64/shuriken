@@ -13,7 +13,7 @@ import {
 	StructuredFieldsSchema,
 } from "#src/data/ir.ts";
 import { isKnownVcardProperty } from "#src/data/vcard/known.ts";
-import { DatabaseClient } from "#src/db/client.ts";
+import { DatabaseClient, type DbClient } from "#src/db/client.ts";
 import {
 	type DatetimeListItem,
 	davComponent,
@@ -21,7 +21,7 @@ import {
 	davProperty,
 	type EntityType,
 } from "#src/db/drizzle/schema/index.ts";
-import { runDbQuery } from "#src/db/query.ts";
+import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import {
 	ComponentId,
@@ -382,49 +382,76 @@ interface PropertyRows {
 }
 
 // Active properties of the active components matching `entityFilter`, with
-// their active parameters, in one query. Shared by loadTree/loadTreesByIds.
+// their active parameters. Shared by loadTree/loadTreesByIds.
+const propertyRowsQuery = (db: DbClient, entityFilter: SQL) =>
+	db
+		.select({ property: davProperty, parameter: davParameter })
+		.from(davProperty)
+		.leftJoin(
+			davParameter,
+			and(
+				eq(davParameter.propertyId, davProperty.id),
+				isNull(davParameter.deletedAt),
+			),
+		)
+		.where(
+			and(
+				inArray(
+					davProperty.componentId,
+					db
+						.select({ id: davComponent.id })
+						.from(davComponent)
+						.where(and(entityFilter, isNull(davComponent.deletedAt))),
+				),
+				isNull(davProperty.deletedAt),
+			),
+		)
+		.orderBy(davProperty.ordinal, davProperty.id, davParameter.ordinal);
+
+// Splits joined property/parameter rows, ordered by property, into the two lists
+const toPropertyRows = (
+	rows: ReadonlyArray<{
+		readonly property: PropertyRow;
+		readonly parameter: ParameterRow | null;
+	}>,
+): PropertyRows => {
+	const properties: Array<PropertyRow> = [];
+	const parameters: Array<ParameterRow> = [];
+	for (const { property, parameter } of rows) {
+		if (properties.at(-1)?.id !== property.id) {
+			properties.push(property);
+		}
+		if (parameter !== null) {
+			parameters.push(parameter);
+		}
+	}
+	return { properties, parameters };
+};
+
 const loadPropertyRows = (
 	entityFilter: SQL,
 ): Effect.Effect<PropertyRows, DatabaseError, DatabaseClient> =>
-	runDbQuery((db) =>
-		db
-			.select({ property: davProperty, parameter: davParameter })
-			.from(davProperty)
-			.leftJoin(
-				davParameter,
-				and(
-					eq(davParameter.propertyId, davProperty.id),
-					isNull(davParameter.deletedAt),
-				),
-			)
-			.where(
-				and(
-					inArray(
-						davProperty.componentId,
-						db
-							.select({ id: davComponent.id })
-							.from(davComponent)
-							.where(and(entityFilter, isNull(davComponent.deletedAt))),
-					),
-					isNull(davProperty.deletedAt),
-				),
-			)
-			.orderBy(davProperty.ordinal, davProperty.id, davParameter.ordinal),
-	).pipe(
-		Effect.map((rows) => {
-			const properties: Array<PropertyRow> = [];
-			const parameters: Array<ParameterRow> = [];
-			for (const { property, parameter } of rows) {
-				if (properties.at(-1)?.id !== property.id) {
-					properties.push(property);
-				}
-				if (parameter !== null) {
-					parameters.push(parameter);
-				}
-			}
-			return { properties, parameters };
-		}),
+	runDbQuery((db) => propertyRowsQuery(db, entityFilter)).pipe(
+		Effect.map(toPropertyRows),
 	);
+
+const entityComponents = preparedQuery(["entityId"], (db, p) =>
+	db
+		.select()
+		.from(davComponent)
+		.where(
+			and(
+				eq(davComponent.entityId, p("entityId")),
+				isNull(davComponent.deletedAt),
+			),
+		)
+		.orderBy(davComponent.ordinal)
+		.prepare(),
+);
+
+const entityPropertyRows = preparedQuery(["entityId"], (db, p) =>
+	propertyRowsQuery(db, eq(davComponent.entityId, p("entityId"))).prepare(),
+);
 
 // Reconstruct one entity's tree from its component rows plus the shared
 // property index. Returns none if the entity has no root component.
@@ -461,17 +488,10 @@ const loadTree = Effect.fn("ComponentRepository.loadTree")(
 		const isKnown =
 			entityType === "icalendar" ? isKnownIcalProperty : isKnownVcardProperty;
 
-		const entityFilter = eq(davComponent.entityId, entityId);
 		const { components, rows } = yield* Effect.all(
 			{
-				components: runDbQuery((db) =>
-					db
-						.select()
-						.from(davComponent)
-						.where(and(entityFilter, isNull(davComponent.deletedAt)))
-						.orderBy(davComponent.ordinal),
-				),
-				rows: loadPropertyRows(entityFilter),
+				components: entityComponents({ entityId }),
+				rows: entityPropertyRows({ entityId }).pipe(Effect.map(toPropertyRows)),
 			},
 			{ concurrency: "unbounded" },
 		);

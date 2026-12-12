@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { type Placeholder, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import { DatabaseError } from "#src/domain/errors.ts";
 import { DatabaseClient, type DbClient } from "./client.ts";
@@ -28,6 +29,53 @@ export const runDbQuery = <A>(
 			.query(f(activeDb))
 			.pipe(Effect.mapError((e) => new DatabaseError({ cause: e })));
 	});
+
+/** A drizzle statement compiled by `.prepare()`; each run only binds its placeholder values */
+export interface PreparedStatement<A> {
+	readonly execute: (
+		values?: Record<string, unknown>,
+	) => Effect.Effect<A, unknown, never>;
+	readonly getQuery: () => { readonly sql: string };
+}
+
+/**
+ * Compiles `build` once per database client and runs it with `values` bound
+ * to its placeholders, whose names `_names` lists for the types. The driver
+ * takes the connection from the fiber, so the one statement also runs inside
+ * an open transaction.
+ */
+export const preparedQuery = <A, const K extends string>(
+	_names: ReadonlyArray<K>,
+	build: (
+		db: DbClient,
+		placeholder: (name: K) => Placeholder<K>,
+	) => PreparedStatement<A>,
+): ((
+	values: Readonly<Record<K, unknown>>,
+) => Effect.Effect<A, DatabaseError, DatabaseClient>) => {
+	const placeholder = (name: K): Placeholder<K> => sql.placeholder(name);
+	const compiled = new WeakMap<DbClient, PreparedStatement<A>>();
+	const statementFor = (db: DbClient): PreparedStatement<A> => {
+		const cached = compiled.get(db);
+		if (cached !== undefined) {
+			return cached;
+		}
+		const statement = build(db, placeholder);
+		compiled.set(db, statement);
+		return statement;
+	};
+	return (values) =>
+		Effect.gen(function* () {
+			const statement = statementFor(yield* DatabaseClient);
+			const tracer = yield* QueryTracer;
+			const run = Object.assign(statement.execute(values), {
+				toSQL: () => ({ sql: statement.getQuery().sql, params: [values] }),
+			});
+			return yield* tracer
+				.query(run)
+				.pipe(Effect.mapError((e) => new DatabaseError({ cause: e })));
+		});
+};
 
 // ---------------------------------------------------------------------------
 // runDbRaw — the escape hatch for statements drizzle models as raw SQL rather
