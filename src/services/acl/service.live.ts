@@ -6,12 +6,13 @@ import { needPrivileges } from "#src/domain/errors.ts";
 import type { PrincipalId, UuidString } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import { aclChecksTotal } from "#src/observability/metrics.ts";
-import { bypassesAclCheck } from "#src/services/role/policy.ts";
+import { roleGrants } from "#src/services/role/policy.ts";
 import { AclRepository, type AclRepositoryShape } from "./repository.ts";
 import {
 	type AclMemberBatch,
 	type AclResourceId,
 	AclService,
+	type ResourceType,
 } from "./service.ts";
 
 // ---------------------------------------------------------------------------
@@ -133,12 +134,27 @@ const resolvePrincipalIds = Effect.fn("AclService.resolvePrincipalIds")(
 	},
 );
 
+/** The principal's grants on a resource and its ancestors, plus those its role holds everywhere */
+const grantedTo = Effect.fn("AclService.grantedTo")(function* (
+	repo: AclRepositoryShape,
+	principalId: PrincipalId,
+	resource: {
+		readonly resourceId: AclResourceId;
+		readonly resourceType: ResourceType;
+	},
+) {
+	const { role, privileges } = yield* repo.getAccess(principalId, {
+		resourceId: resource.resourceId as UuidString,
+		resourceType: resource.resourceType,
+	});
+	return [...roleGrants(role), ...privileges];
+});
+
 // Effective privileges for sibling members sharing one parent, computed
 // with a single parent resolution + one batched direct-ACE query. A
 // member's effective set = its direct ACEs ∪ the parent's effective set
-// (which already includes the parent's own ancestors). Does not apply the
-// role-based bypass — matches currentUserPrivileges. Shared by
-// batchMemberPrivileges and batchCheckMembers.
+// (which already includes the parent's own ancestors and role grants).
+// Shared by batchMemberPrivileges and batchCheckMembers.
 const computeMemberPrivileges = Effect.fn("AclService.computeMemberPrivileges")(
 	function* (
 		repo: AclRepositoryShape,
@@ -153,11 +169,10 @@ const computeMemberPrivileges = Effect.fn("AclService.computeMemberPrivileges")(
 		const principalIds = yield* resolvePrincipalIds(repo, principalId);
 
 		const inheritedExpanded = expandAllContained(
-			yield* repo.getEffectivePrivileges(
-				principalId,
-				{ resourceId: parentId as UuidString, resourceType: parentType },
-				true,
-			),
+			yield* grantedTo(repo, principalId, {
+				resourceId: parentId,
+				resourceType: parentType,
+			}),
 		);
 
 		const directRaw = yield* repo.batchGetGrantedPrivileges(
@@ -236,21 +251,10 @@ export const AclServiceLive = Layer.effect(
 						resourceType,
 						privilege,
 					});
-					// Role-based short-circuit (super_admin et al). Skips the
-					// ACE evaluation entirely.
-					const { role, privileges: granted } = yield* repo.getAccess(
-						principalId,
-						{ resourceId, resourceType },
-					);
-					if (bypassesAclCheck(role)) {
-						yield* Metric.update(
-							Metric.withAttributes(aclChecksTotal, {
-								"acl.outcome": "allowed",
-							}),
-							1,
-						);
-						return;
-					}
+					const granted = yield* grantedTo(repo, principalId, {
+						resourceId,
+						resourceType,
+					});
 					const containers = expandContainers(privilege);
 					if (!granted.some((p) => containers.includes(p))) {
 						yield* Effect.logDebug("acl.check: denied", {
@@ -285,11 +289,10 @@ export const AclServiceLive = Layer.effect(
 						resourceId,
 						resourceType,
 					});
-					const granted = yield* repo.getEffectivePrivileges(
-						principalId,
-						{ resourceId, resourceType },
-						true,
-					);
+					const granted = yield* grantedTo(repo, principalId, {
+						resourceId,
+						resourceType,
+					});
 					// Expand each granted privilege to all privileges it implies
 					const result = Arr.fromIterable(expandAllContained(granted));
 					yield* Effect.logTrace("acl.currentUserPrivileges result", {
@@ -308,16 +311,28 @@ export const AclServiceLive = Layer.effect(
 					resourceType,
 				});
 				const principalIds = yield* resolvePrincipalIds(repo, principalId);
-				const raw = yield* repo.batchGetGrantedPrivileges(
-					principalIds,
-					resourceIds as ReadonlyArray<UuidString>,
-					resourceType,
+				const [role, raw] = yield* Effect.all(
+					[
+						repo.getRoleForPrincipal(principalId),
+						repo.batchGetGrantedPrivileges(
+							principalIds,
+							resourceIds as ReadonlyArray<UuidString>,
+							resourceType,
+						),
+					],
+					{ concurrency: "unbounded" },
 				);
+				const everywhere = roleGrants(role);
 				const result = new Map<AclResourceId, ReadonlyArray<DavPrivilege>>();
-				for (const [id, privileges] of raw) {
+				for (const id of resourceIds) {
 					result.set(
-						id as AclResourceId,
-						Arr.fromIterable(expandAllContained(privileges)),
+						id,
+						Arr.fromIterable(
+							expandAllContained([
+								...everywhere,
+								...(raw.get(id as UuidString) ?? []),
+							]),
+						),
 					);
 				}
 				return result;
@@ -352,18 +367,7 @@ export const AclServiceLive = Layer.effect(
 						return allowed;
 					}
 
-					// Role-based bypass is per-principal — resolve once. Mirrors the
-					// short-circuit in check() so super_admin et al. keep full access
-					// without any per-member ACE.
-					const role = yield* repo.getRoleForPrincipal(principalId);
-					if (bypassesAclCheck(role)) {
-						for (const id of memberIds) {
-							allowed.add(id);
-						}
-						return allowed;
-					}
-
-					// Otherwise a member passes iff its effective privilege set
+					// A member passes iff its effective privilege set
 					// contains the requested privilege — equivalent to check() but
 					// computed for every member in a bounded number of queries.
 					const privMap = yield* computeMemberPrivileges(

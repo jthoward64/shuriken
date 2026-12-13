@@ -269,10 +269,9 @@ const PRIVILEGE_PARAMS: ReadonlyArray<PrivilegeParam> = [
 	"resourceId",
 ];
 
-/** dav_acl grants on a resource and its ACL ancestors that reach the principal; differs by whether it is authenticated */
+/** dav_acl grants on a resource and its ACL ancestors that reach the authenticated principal */
 const grantedPrivilegeFilter = (
 	db: DbClient,
-	isAuthenticated: boolean,
 	p: (name: PrivilegeParam) => Placeholder,
 ): SQL | undefined =>
 	and(
@@ -280,9 +279,7 @@ const grantedPrivilegeFilter = (
 		eq(davAcl.grantDeny, "grant"),
 		or(
 			eq(davAcl.principalType, "all"),
-			isAuthenticated
-				? eq(davAcl.principalType, "authenticated")
-				: eq(davAcl.principalType, "unauthenticated"),
+			eq(davAcl.principalType, "authenticated"),
 			and(
 				eq(davAcl.principalType, "principal"),
 				or(
@@ -301,17 +298,6 @@ const grantedPrivilegeFilter = (
 		),
 	);
 
-const effectivePrivileges = (isAuthenticated: boolean) =>
-	preparedQuery(PRIVILEGE_PARAMS, (db, p) =>
-		db
-			.selectDistinct({ privilege: davAcl.privilege })
-			.from(davAcl)
-			.where(grantedPrivilegeFilter(db, isAuthenticated, p))
-			.prepare(),
-	);
-const authenticatedPrivileges = effectivePrivileges(true);
-const anonymousPrivileges = effectivePrivileges(false);
-
 // One row per granted privilege, plus a row carrying the role when the principal has a user row
 const accessRows = preparedQuery(PRIVILEGE_PARAMS, (db, p) =>
 	db
@@ -320,7 +306,7 @@ const accessRows = preparedQuery(PRIVILEGE_PARAMS, (db, p) =>
 			role: sql<string | null>`null::text`,
 		})
 		.from(davAcl)
-		.where(grantedPrivilegeFilter(db, true, p))
+		.where(grantedPrivilegeFilter(db, p))
 		.unionAll(
 			db
 				.select({
@@ -355,28 +341,6 @@ const getAccess = Effect.fn("AclRepository.getAccess")(
 	},
 	Effect.tapError((e) =>
 		Effect.logWarning("repo.acl.getAccess failed", e.cause),
-	),
-);
-
-const getEffectivePrivileges = Effect.fn(
-	"AclRepository.getEffectivePrivileges",
-)(
-	function* (
-		principalId: PrincipalId,
-		resource: AclResourceRef,
-		isAuthenticated: boolean,
-	) {
-		const query = isAuthenticated
-			? authenticatedPrivileges
-			: anonymousPrivileges;
-		return yield* query({
-			principalId,
-			resourceType: resource.resourceType,
-			resourceId: resource.resourceId,
-		}).pipe(Effect.map((rows) => rows.map((r) => r.privilege as DavPrivilege)));
-	},
-	Effect.tapError((e) =>
-		Effect.logWarning("repo.acl.getEffectivePrivileges failed", e.cause),
 	),
 );
 
@@ -551,9 +515,6 @@ export const AclRepositoryLive = Layer.effect(
 			getGrantedPrivileges: (
 				...args: Parameters<typeof getGrantedPrivileges>
 			) => run(getGrantedPrivileges(...args)),
-			getEffectivePrivileges: (
-				...args: Parameters<typeof getEffectivePrivileges>
-			) => run(getEffectivePrivileges(...args)),
 			getGroupPrincipalIds: (
 				...args: Parameters<typeof getGroupPrincipalIds>
 			) => run(getGroupPrincipalIds(...args)),

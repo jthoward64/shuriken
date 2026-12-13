@@ -89,19 +89,10 @@ export interface AclRepositoryShape {
 	) => Effect.Effect<ReadonlyArray<DavPrivilege>, DatabaseError>;
 
 	/**
-	 * Return every privilege granted on the resource or on any ancestor in its
-	 * ACL-inheritance chain (see getResourceParent) to the principal or any group
-	 * it belongs to, unexpanded. One round trip for the whole walk.
-	 */
-	readonly getEffectivePrivileges: (
-		principalId: PrincipalId,
-		resource: AclResourceRef,
-		isAuthenticated: boolean,
-	) => Effect.Effect<ReadonlyArray<DavPrivilege>, DatabaseError>;
-
-	/**
-	 * getEffectivePrivileges for an authenticated principal, together with its
-	 * role as getRoleForPrincipal reads it, in one round trip.
+	 * Every privilege granted, unexpanded, to the authenticated principal or any
+	 * group it belongs to on the resource or any ancestor in its ACL-inheritance
+	 * chain (see getResourceParent), with the principal's role as
+	 * getRoleForPrincipal reads it. One round trip for the whole walk.
 	 */
 	readonly getAccess: (
 		principalId: PrincipalId,

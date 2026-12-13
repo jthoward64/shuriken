@@ -436,7 +436,6 @@ const stubLayers = Layer.mergeAll(
 		grantAce: die,
 		hasPrivilege: die,
 		getGrantedPrivileges: die,
-		getEffectivePrivileges: die,
 		getGroupPrincipalIds: () => Effect.succeed([]),
 		batchGetGrantedPrivileges: die,
 		getResourceParent: die,

@@ -91,7 +91,7 @@ const resourceParent = (
 	return Option.none();
 };
 
-/** Grants on the resource and its ancestors reaching the principal or its groups */
+/** Grants on the resource and its ancestors reaching the authenticated principal or its groups */
 const effectivePrivilegesOf = (
 	stores: TestStores,
 	principalId: PrincipalId,
@@ -99,7 +99,6 @@ const effectivePrivilegesOf = (
 		readonly resourceId: UuidString;
 		readonly resourceType: ResourceType;
 	},
-	isAuthenticated: boolean,
 ): ReadonlyArray<DavPrivilege> => {
 	const principalIds = [
 		principalId,
@@ -116,7 +115,7 @@ const effectivePrivilegesOf = (
 			if (
 				ace.resourceType === type &&
 				ace.grantDeny === "grant" &&
-				matchesPrincipal(ace, principalIds, isAuthenticated)
+				matchesPrincipal(ace, principalIds, true)
 			) {
 				granted.add(ace.privilege as DavPrivilege);
 			}
@@ -232,17 +231,12 @@ export const makeAclRepo = (stores: TestStores): AclRepositoryShape => ({
 			),
 		),
 
-	getEffectivePrivileges: (principalId, resource, isAuthenticated) =>
-		Effect.sync(() =>
-			effectivePrivilegesOf(stores, principalId, resource, isAuthenticated),
-		),
-
 	getAccess: (principalId, resource) =>
 		Effect.sync(() => ({
 			role:
 				allUsers(stores).find((u) => u.principalId === principalId)?.role ??
 				DEFAULT_ROLE,
-			privileges: effectivePrivilegesOf(stores, principalId, resource, true),
+			privileges: effectivePrivilegesOf(stores, principalId, resource),
 		})),
 
 	getGroupPrincipalIds: (userPrincipalId) =>

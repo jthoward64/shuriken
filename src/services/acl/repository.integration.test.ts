@@ -594,10 +594,10 @@ describe("AclRepository.getResourceParent (integration)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// getEffectivePrivileges
+// getAccess
 // ---------------------------------------------------------------------------
 
-describe("AclRepository.getEffectivePrivileges (integration)", () => {
+describe("AclRepository.getAccess (integration)", () => {
 	type FullLayer = Layer.Layer<
 		| AclRepository
 		| UserRepository
@@ -705,11 +705,12 @@ describe("AclRepository.getEffectivePrivileges (integration)", () => {
 					}),
 				);
 
-				return yield* aclRepo.getEffectivePrivileges(
-					PrincipalId(owner.id),
-					{ resourceId: instance.id, resourceType: "instance" },
-					true,
-				);
+				return yield* aclRepo
+					.getAccess(PrincipalId(owner.id), {
+						resourceId: instance.id,
+						resourceType: "instance",
+					})
+					.pipe(Effect.map((access) => access.privileges));
 			}).pipe(Effect.orDie),
 			layer,
 		);
@@ -756,11 +757,12 @@ describe("AclRepository.getEffectivePrivileges (integration)", () => {
 					}),
 				);
 
-				return yield* aclRepo.getEffectivePrivileges(
-					PrincipalId(member.id),
-					{ resourceId: calendar.id, resourceType: "collection" },
-					true,
-				);
+				return yield* aclRepo
+					.getAccess(PrincipalId(member.id), {
+						resourceId: calendar.id,
+						resourceType: "collection",
+					})
+					.pipe(Effect.map((access) => access.privileges));
 			}).pipe(Effect.orDie),
 			layer,
 		);

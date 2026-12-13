@@ -740,3 +740,66 @@ describe("AclService.batchCheckMembers", () => {
 		expect(allowed.has(inst)).toBe(true);
 	});
 });
+
+describe("AclService role grants", () => {
+	it("a super_admin holds every privilege, not just a passing check", async () => {
+		const principalId = PrincipalId(crypto.randomUUID());
+		const collectionId = CollectionId(crypto.randomUUID());
+		const inst = InstanceId(crypto.randomUUID());
+
+		const env = makeTestEnv();
+		env.withUser({ principalId, role: "super_admin" });
+		env.withCollection({ id: collectionId, ownerPrincipalId: principalId });
+		env.withInstance({ id: inst, collectionId });
+
+		const { single, batch } = await runSuccess(
+			AclService.pipe(
+				Effect.flatMap((s) =>
+					Effect.all({
+						single: s.currentUserPrivileges(principalId, inst, "instance"),
+						batch: s.batchCurrentUserPrivileges(
+							principalId,
+							[inst],
+							"instance",
+						),
+					}),
+				),
+			).pipe(Effect.orDie),
+			env.toLayer(),
+		);
+
+		expect(single).toContain("DAV:read");
+		expect(single).toContain("DAV:write-acl");
+		expect(batch.get(inst)).toEqual(single);
+	});
+
+	it("a normal user holds only what is granted", async () => {
+		const principalId = PrincipalId(crypto.randomUUID());
+		const collectionId = CollectionId(crypto.randomUUID());
+		const inst = InstanceId(crypto.randomUUID());
+
+		const env = makeTestEnv();
+		env.withUser({ principalId, role: "normal" });
+		env.withCollection({ id: collectionId, ownerPrincipalId: principalId });
+		env.withInstance({ id: inst, collectionId });
+
+		const { single, batch } = await runSuccess(
+			AclService.pipe(
+				Effect.flatMap((s) =>
+					Effect.all({
+						single: s.currentUserPrivileges(principalId, inst, "instance"),
+						batch: s.batchCurrentUserPrivileges(
+							principalId,
+							[inst],
+							"instance",
+						),
+					}),
+				),
+			).pipe(Effect.orDie),
+			env.toLayer(),
+		);
+
+		expect(single).toEqual([]);
+		expect(batch.get(inst)).toEqual([]);
+	});
+});

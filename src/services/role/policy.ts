@@ -15,8 +15,8 @@ import {
 // The user's `role` column is free-form text so future roles don't require a
 // schema migration. This module narrows it to the known set and exposes:
 //
-//   * `bypassesAclCheck(role)` — true when the role short-circuits any
-//     privilege check (super_admin). Use sparingly; the rest of the
+//   * `roleGrants(role)` — privileges the role holds on every resource, on
+//     top of its ACEs (super_admin: DAV:all). Use sparingly; the rest of the
 //     authorization model still applies for everyone else.
 //   * `virtualGrants(role)` — list of (resource, privilege) pairs the
 //     ProvisioningService should grant when a user is created or promoted.
@@ -24,8 +24,7 @@ import {
 //
 // Adding a new role:
 //   1. Append the literal to `KNOWN_ROLES`.
-//   2. Add an entry to `VIRTUAL_GRANTS` (and/or set `bypass: true` in
-//      ROLE_BYPASS).
+//   2. Add an entry to `VIRTUAL_GRANTS` (and/or `ROLE_GRANTS`).
 //   3. (optional) Add a UI option in the user-edit role dropdown.
 // No schema changes needed.
 // ---------------------------------------------------------------------------
@@ -40,19 +39,19 @@ const isKnownRole = (raw: string): raw is Role =>
 export const normaliseRole = (raw: string): Role =>
 	isKnownRole(raw) ? raw : DEFAULT_ROLE;
 
-// Roles that short-circuit all privilege checks.
-const ROLE_BYPASS: Readonly<Record<Role, boolean>> = {
-	normal: false,
-	admin: false,
-	super_admin: true,
+// Privileges each role holds on every resource
+const ROLE_GRANTS: Readonly<Record<Role, ReadonlyArray<DavPrivilege>>> = {
+	normal: [],
+	admin: [],
+	super_admin: ["DAV:all"],
 };
 
-export const bypassesAclCheck = (role: string): boolean =>
-	ROLE_BYPASS[normaliseRole(role)];
+export const roleGrants = (role: string): ReadonlyArray<DavPrivilege> =>
+	ROLE_GRANTS[normaliseRole(role)];
 
 // Virtual-resource ACEs each role gets when provisioned. `super_admin` lists
-// the same admin grants for parity even though `bypassesAclCheck` short-
-// circuits — keeps PROPFIND DAV:acl read-outs intuitive.
+// the same admin grants for parity even though `roleGrants` already covers
+// them — keeps PROPFIND DAV:acl read-outs intuitive.
 const VIRTUAL_GRANTS: Readonly<
 	Record<
 		Role,
