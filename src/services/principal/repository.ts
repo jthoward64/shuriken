@@ -5,9 +5,18 @@ import type { InferSelectModel } from "drizzle-orm";
 import type { Effect, Option } from "effect";
 import { Context } from "effect";
 import type { IrDeadProperties } from "#src/data/ir.ts";
-import type { principal, user } from "#src/db/drizzle/schema/index.ts";
+import type {
+	CollectionType,
+	principal,
+	user,
+} from "#src/db/drizzle/schema/index.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";
-import type { PrincipalId, UserId } from "#src/domain/ids.ts";
+import type {
+	CollectionId,
+	InstanceId,
+	PrincipalId,
+	UserId,
+} from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import type { Email } from "#src/domain/types/strings.ts";
 
@@ -31,7 +40,34 @@ export interface PrincipalPropertyChanges {
 	readonly slug?: Slug;
 }
 
+/** Segments of a /dav/principals/ path, each a UUID or a slug, below the principal */
+export interface PrincipalTreeSegments {
+	readonly principal: string;
+	readonly collection: Option.Option<{
+		readonly segment: string;
+		readonly collectionType: CollectionType;
+	}>;
+	/** Ignored without a collection */
+	readonly instance: Option.Option<string>;
+}
+
+/** The live rows a principal tree path names; none where a segment matched nothing */
+export interface ResolvedPrincipalTree {
+	readonly principalId: PrincipalId;
+	readonly collectionId: Option.Option<CollectionId>;
+	readonly instanceId: Option.Option<InstanceId>;
+}
+
 export interface PrincipalRepositoryShape {
+	/**
+	 * Resolve a principal path in one round trip. Each segment matches by id
+	 * first, else by slug; a collection or instance must belong to the level
+	 * above it, and a collection matched by slug must have the given type.
+	 * None when no live principal matches.
+	 */
+	readonly resolveTree: (
+		segments: PrincipalTreeSegments,
+	) => Effect.Effect<Option.Option<ResolvedPrincipalTree>, DatabaseError>;
 	readonly findById: (
 		id: PrincipalId,
 	) => Effect.Effect<Option.Option<PrincipalWithUser>, DatabaseError>;

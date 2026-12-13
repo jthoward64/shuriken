@@ -109,6 +109,7 @@ const stubLayers = Layer.mergeAll(
 		findPrincipalById: die,
 		findPrincipalByIds: die,
 		findPrincipalBySlug: die,
+		resolveTree: die,
 		findByEmail: die,
 		findUserByUserId: die,
 		updateProperties: die,

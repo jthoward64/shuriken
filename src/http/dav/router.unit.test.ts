@@ -5,8 +5,14 @@ import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
 import { Effect, Layer, Option } from "effect";
 import { DatabaseClient, type DbClient } from "#src/db/client.ts";
-import type { PrincipalId, UserId } from "#src/domain/ids.ts";
-import { RequestId } from "#src/domain/ids.ts";
+import type { UserId, UuidString } from "#src/domain/ids.ts";
+import {
+	CollectionId,
+	InstanceId,
+	isUuid,
+	PrincipalId,
+	RequestId,
+} from "#src/domain/ids.ts";
 import { Authenticated } from "#src/domain/types/dav.ts";
 import {
 	HTTP_METHOD_NOT_ALLOWED,
@@ -309,6 +315,59 @@ const makeRouterLayer = (
 			},
 			findByEmail: () => Effect.succeed(Option.none()),
 			findUserByUserId: () => Effect.succeed(Option.none()),
+			resolveTree: (segments) => {
+				const byIdOrSlug = (
+					segment: string,
+					byId: (id: string) => string | undefined,
+					bySlug: () => string | undefined,
+				): UuidString | undefined => {
+					const found =
+						(isUuid(segment) ? byId(segment) : undefined) ?? bySlug();
+					return found !== undefined && isUuid(found) ? found : undefined;
+				};
+				const principalId = byIdOrSlug(
+					segments.principal,
+					(id) => (principalById.has(id) ? id : undefined),
+					() => principals.get(segments.principal),
+				);
+				if (principalId === undefined) {
+					return Effect.succeed(Option.none());
+				}
+				const collectionId = Option.flatMap(segments.collection, (wanted) =>
+					Option.fromNullishOr(
+						byIdOrSlug(
+							wanted.segment,
+							(id) =>
+								collectionById.get(id)?.principalId === principalId
+									? id
+									: undefined,
+							() =>
+								collections.get(
+									`${principalId}:${wanted.collectionType}:${wanted.segment}`,
+								),
+						),
+					),
+				);
+				const instanceId = Option.flatMap(collectionId, (cid) =>
+					Option.flatMap(segments.instance, (segment) =>
+						Option.fromNullishOr(
+							byIdOrSlug(
+								segment,
+								(id) =>
+									instanceById.get(id)?.collectionId === cid ? id : undefined,
+								() => instances.get(`${cid}:${segment}`),
+							),
+						),
+					),
+				);
+				return Effect.succeed(
+					Option.some({
+						principalId: PrincipalId(principalId),
+						collectionId: Option.map(collectionId, CollectionId),
+						instanceId: Option.map(instanceId, InstanceId),
+					}),
+				);
+			},
 		});
 
 	const collectionRepo: CollectionRepositoryShape =

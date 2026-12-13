@@ -4,24 +4,18 @@
 import { Effect, Option } from "effect";
 import { type DavError, notFound } from "#src/domain/errors.ts";
 import {
-	CollectionId,
 	GroupId,
-	InstanceId,
 	isUuid,
 	PrincipalId,
 	PushSubscriptionId,
 	UserId,
-	type UuidString,
 } from "#src/domain/ids.ts";
 import {
-	type CollectionNamespace,
 	NAMESPACE_TO_COLLECTION_TYPE,
 	parseCollectionNamespace,
 } from "#src/domain/types/collection-namespace.ts";
 import { type ResolvedDavPath, Slug } from "#src/domain/types/path.ts";
-import { CollectionRepository } from "#src/services/collection/index.ts";
 import { GroupRepository } from "#src/services/group/index.ts";
-import { InstanceRepository } from "#src/services/instance/index.ts";
 import { PrincipalRepository } from "#src/services/principal/index.ts";
 import { UserRepository } from "#src/services/user/index.ts";
 
@@ -58,32 +52,6 @@ const SEGMENTS_COLLECTION = 4; // ["principals", ":slug", ":ns", ":collSlug"]
 // Segment counts for /dav/groups/ tree (index 0 = "groups")
 const SEGMENTS_GROUP = 2; // ["groups", ":slug"]
 const SEGMENTS_GROUP_MEMBERS = 3; // ["groups", ":slug", "members"]
-
-/**
- * Resolve a segment that may address a row by UUID or by slug.
- *
- * A slug may itself be UUID-shaped — e.g. python-caldav's make_calendar() names
- * a new calendar after a random uuid4() — so a UUID-shaped segment that matches
- * no row by id, or matches one `owns` rejects, still falls back to the slug
- * lookup. `bySlug` is always scoped to the parent, so the fallback can never
- * resolve to another parent's row.
- */
-const resolveByIdOrSlug = <A, E, R>(
-	segment: string,
-	byId: (id: UuidString) => Effect.Effect<Option.Option<A>, E, R>,
-	bySlug: Effect.Effect<Option.Option<A>, E, R>,
-	owns: (row: A) => boolean = () => true,
-): Effect.Effect<Option.Option<A>, E, R> =>
-	isUuid(segment)
-		? Effect.flatMap(
-				byId(segment),
-				Option.match({
-					onNone: () => bySlug,
-					onSome: (row) =>
-						owns(row) ? Effect.succeed(Option.some(row)) : bySlug,
-				}),
-			)
-		: bySlug;
 
 // ---------------------------------------------------------------------------
 // /dav/groups/ tree
@@ -220,11 +188,7 @@ export const parseDavPath = (
 	// Narrow R to exactly the repos parseDavPath actually queries. Avoids
 	// dragging DavServices' transitive requirements (e.g. mutation-only
 	// services) into callers that just want path resolution.
-	| PrincipalRepository
-	| UserRepository
-	| GroupRepository
-	| CollectionRepository
-	| InstanceRepository
+	PrincipalRepository | UserRepository | GroupRepository
 > => {
 	const path = url.pathname.replace(TRAILING_SLASH, ""); // strip trailing slash
 
@@ -324,189 +288,123 @@ export const parseDavPath = (
 // /dav/principals/ tree
 // ---------------------------------------------------------------------------
 
-/** Resolve /dav/principals/:slug[/:ns[/:coll[/:instance]]] */
+/** Resolve /dav/principals/:slug[/:ns[/:coll[/:instance]]] in one lookup */
 const parsePrincipalPath = Effect.fn("dav.parsePath.principal")(function* (
 	segments: ReadonlyArray<string>,
-	seg1: string,
+	principalSeg: string,
 ) {
-	yield* Effect.logTrace("dav.parsePath: resolving principal segment", {
-		segment: seg1,
+	yield* Effect.logTrace("dav.parsePath: resolving principal path", {
+		segment: principalSeg,
 	});
+	const namespaceSeg = decodeURIComponent(segments[2] ?? "");
+	const namespaceOpt = parseCollectionNamespace(namespaceSeg);
+	const collectionSeg =
+		segments.length > SEGMENTS_NAMESPACE
+			? Option.some(decodeURIComponent(segments[3] ?? ""))
+			: Option.none<string>();
+	const instanceSeg =
+		segments.length > SEGMENTS_COLLECTION
+			? Option.some(decodeURIComponent(segments[4] ?? ""))
+			: Option.none<string>();
+
 	const principalRepo = yield* PrincipalRepository;
-	const principalOpt = yield* resolveByIdOrSlug(
-		seg1,
-		(id) => principalRepo.findPrincipalById(PrincipalId(id)),
-		principalRepo.findPrincipalBySlug(Slug(seg1)),
-	);
-	if (Option.isNone(principalOpt)) {
+	const treeOpt = yield* principalRepo.resolveTree({
+		principal: principalSeg,
+		collection: Option.flatMap(collectionSeg, (segment) =>
+			Option.map(namespaceOpt, (ns) => ({
+				segment,
+				collectionType: NAMESPACE_TO_COLLECTION_TYPE[ns],
+			})),
+		),
+		instance: instanceSeg,
+	});
+	if (Option.isNone(treeOpt)) {
 		yield* Effect.logDebug("dav.parsePath: unknown principal", {
-			segment: seg1,
+			segment: principalSeg,
 		});
 		return {
 			kind: "unknownPrincipal",
-			principalSeg: seg1,
+			principalSeg,
 		} satisfies ResolvedDavPath;
 	}
-	const principalId = PrincipalId(principalOpt.value.id);
+	const tree = treeOpt.value;
+	const principalId = tree.principalId;
 
 	if (segments.length === SEGMENTS_PRINCIPAL) {
-		yield* Effect.logTrace("dav.parsePath: principal resolved", {
-			principalId,
-		});
 		return {
 			kind: "principal",
 			principalId,
-			principalSeg: seg1,
+			principalSeg,
 		} satisfies ResolvedDavPath;
 	}
 
-	// seg2 must be a known collection namespace — reject anything else
-	const seg2 = decodeURIComponent(segments[2] ?? "");
-	const namespaceOpt = parseCollectionNamespace(seg2);
+	// The namespace must be a known collection namespace
 	if (Option.isNone(namespaceOpt)) {
-		return yield* notFound(`Unknown collection namespace: ${seg2}`);
+		return yield* notFound(`Unknown collection namespace: ${namespaceSeg}`);
 	}
 	const namespace = namespaceOpt.value;
 
 	// /dav/principals/:slug/:ns — the per-type home collection (calendar home,
 	// addressbook home, …). RFC 4918 §5.2: this ancestor of the typed
 	// collections beneath it MUST be an addressable collection.
-	if (segments.length === SEGMENTS_NAMESPACE) {
-		yield* Effect.logTrace("dav.parsePath: collection home resolved", {
-			principalId,
-			namespace,
-		});
+	if (Option.isNone(collectionSeg)) {
 		return {
 			kind: "collectionHome",
 			principalId,
 			namespace,
-			principalSeg: seg1,
+			principalSeg,
 		} satisfies ResolvedDavPath;
 	}
 
-	return yield* parseCollectionPath(segments, {
-		principalId,
-		principalSeg: seg1,
-		namespace,
-	});
-});
-
-/** The resolved principal and namespace a collection segment hangs off */
-interface PrincipalContext {
-	readonly principalId: ReturnType<typeof PrincipalId>;
-	readonly principalSeg: string;
-	readonly namespace: CollectionNamespace;
-}
-
-/** Resolve the collection segment, and the instance segment beneath it */
-const parseCollectionPath = Effect.fn("dav.parsePath.collection")(function* (
-	segments: ReadonlyArray<string>,
-	parent: PrincipalContext,
-) {
-	const { principalId, principalSeg, namespace } = parent;
-	const seg3 = decodeURIComponent(segments[3] ?? "");
-	yield* Effect.logTrace("dav.parsePath: resolving collection segment", {
-		principalId,
-		namespace,
-		segment: seg3,
-	});
-	const collRepo = yield* CollectionRepository;
-	const collectionType = NAMESPACE_TO_COLLECTION_TYPE[namespace];
-	const collRowOpt = yield* resolveByIdOrSlug(
-		seg3,
-		(id) => collRepo.findById(CollectionId(id)),
-		collRepo.findBySlug(principalId, collectionType, Slug(seg3)),
-		(row) => row.ownerPrincipalId === principalId,
-	);
-	if (Option.isNone(collRowOpt)) {
+	const collSeg = collectionSeg.value;
+	if (Option.isNone(tree.collectionId)) {
 		yield* Effect.logTrace(
 			"dav.parsePath: collection not found, treating as new",
-			{ segment: seg3 },
+			{ segment: collSeg },
 		);
 		return {
 			kind: "new-collection",
 			principalId,
 			namespace,
-			slug: Slug(seg3),
+			slug: Slug(collSeg),
 			principalSeg,
 		} satisfies ResolvedDavPath;
 	}
-	const collectionId = CollectionId(collRowOpt.value.id);
+	const collectionId = tree.collectionId.value;
 
-	if (segments.length === SEGMENTS_COLLECTION) {
-		yield* Effect.logTrace("dav.parsePath: collection resolved", {
-			collectionId,
-		});
+	if (Option.isNone(instanceSeg)) {
 		return {
 			kind: "collection",
 			principalId,
 			namespace,
 			collectionId,
 			principalSeg,
-			collectionSeg: seg3,
+			collectionSeg: collSeg,
 		} satisfies ResolvedDavPath;
 	}
 
-	return yield* parseInstancePath(decodeURIComponent(segments[4] ?? ""), {
-		principalId,
-		principalSeg,
-		namespace,
-		collectionId,
-		collectionSeg: seg3,
+	const instSeg = instanceSeg.value;
+	return Option.match(tree.instanceId, {
+		onNone: () =>
+			({
+				kind: "new-instance",
+				principalId,
+				namespace,
+				collectionId,
+				slug: Slug(instSeg),
+				principalSeg,
+				collectionSeg: collSeg,
+			}) satisfies ResolvedDavPath,
+		onSome: (instanceId) =>
+			({
+				kind: "instance",
+				principalId,
+				namespace,
+				collectionId,
+				instanceId,
+				principalSeg,
+				collectionSeg: collSeg,
+				instanceSeg: instSeg,
+			}) satisfies ResolvedDavPath,
 	});
-});
-
-/** The resolved collection an instance segment hangs off */
-interface CollectionContext extends PrincipalContext {
-	readonly collectionId: ReturnType<typeof CollectionId>;
-	readonly collectionSeg: string;
-}
-
-/** Resolve the final instance segment of a collection path */
-const parseInstancePath = Effect.fn("dav.parsePath.instance")(function* (
-	seg4: string,
-	parent: CollectionContext,
-) {
-	const { principalId, principalSeg, namespace, collectionId, collectionSeg } =
-		parent;
-	yield* Effect.logTrace("dav.parsePath: resolving instance segment", {
-		collectionId,
-		segment: seg4,
-	});
-	const instRepo = yield* InstanceRepository;
-	const instRowOpt = yield* resolveByIdOrSlug(
-		seg4,
-		(id) => instRepo.findById(InstanceId(id)),
-		instRepo.findBySlug(collectionId, Slug(seg4)),
-		(row) => row.collectionId === collectionId,
-	);
-	if (Option.isNone(instRowOpt)) {
-		yield* Effect.logTrace(
-			"dav.parsePath: instance not found, treating as new",
-			{ segment: seg4 },
-		);
-		return {
-			kind: "new-instance",
-			principalId,
-			namespace,
-			collectionId,
-			slug: Slug(seg4),
-			principalSeg,
-			collectionSeg,
-		} satisfies ResolvedDavPath;
-	}
-
-	yield* Effect.logTrace("dav.parsePath: instance resolved", {
-		instanceId: instRowOpt.value.id,
-	});
-	return {
-		kind: "instance",
-		principalId,
-		namespace,
-		collectionId,
-		instanceId: InstanceId(instRowOpt.value.id),
-		principalSeg,
-		collectionSeg,
-		instanceSeg: seg4,
-	} satisfies ResolvedDavPath;
 });

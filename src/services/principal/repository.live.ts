@@ -4,16 +4,30 @@
 import { and, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
 import { DatabaseClient } from "#src/db/client.ts";
-import { principal, user } from "#src/db/drizzle/schema/index.ts";
+import {
+	davCollection,
+	davInstance,
+	principal,
+	user,
+} from "#src/db/drizzle/schema/index.ts";
 import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
-import type { PrincipalId, UserId } from "#src/domain/ids.ts";
+import {
+	CollectionId,
+	InstanceId,
+	isUuid,
+	PrincipalId,
+	type UserId,
+	type UuidString,
+} from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import type { Email } from "#src/domain/types/strings.ts";
 import {
 	type PrincipalPropertyChanges,
 	PrincipalRepository,
 	type PrincipalRow,
+	type PrincipalTreeSegments,
+	type ResolvedPrincipalTree,
 	type UserRow,
 } from "./repository.ts";
 
@@ -76,6 +90,93 @@ const principalById = preparedQuery(["id"], (db, p) =>
 		.where(and(eq(principal.id, p("id")), isNull(principal.deletedAt)))
 		.limit(1)
 		.prepare(),
+);
+
+// Each level takes its id match if any, else its slug match, as a segment-by-segment walk does; every branch is an index equality
+const principalTree = preparedQuery(
+	[
+		"principalId",
+		"principalSlug",
+		"collectionId",
+		"collectionSlug",
+		"collectionType",
+		"instanceId",
+		"instanceSlug",
+	],
+	(db, p) =>
+		db
+			.select({
+				principalId: sql<UuidString>`p.id`,
+				collectionId: sql<UuidString | null>`c.id`,
+				instanceId: sql<UuidString | null>`i.id`,
+			})
+			.from(sql`(
+				(SELECT ${principal.id} FROM ${principal}
+					WHERE ${principal.id} = ${p("principalId")} AND ${principal.deletedAt} IS NULL)
+				UNION ALL
+				(SELECT ${principal.id} FROM ${principal}
+					WHERE ${principal.slug} = ${p("principalSlug")} AND ${principal.deletedAt} IS NULL)
+				LIMIT 1
+			) p
+			LEFT JOIN LATERAL (
+				(SELECT ${davCollection.id} FROM ${davCollection}
+					WHERE ${davCollection.id} = ${p("collectionId")}
+						AND ${davCollection.ownerPrincipalId} = p.id AND ${davCollection.deletedAt} IS NULL)
+				UNION ALL
+				(SELECT ${davCollection.id} FROM ${davCollection}
+					WHERE ${davCollection.ownerPrincipalId} = p.id
+						AND ${davCollection.collectionType} = ${p("collectionType")}
+						AND ${davCollection.slug} = ${p("collectionSlug")} AND ${davCollection.deletedAt} IS NULL)
+				LIMIT 1
+			) c ON true
+			LEFT JOIN LATERAL (
+				(SELECT ${davInstance.id} FROM ${davInstance}
+					WHERE ${davInstance.id} = ${p("instanceId")}
+						AND ${davInstance.collectionId} = c.id AND ${davInstance.deletedAt} IS NULL)
+				UNION ALL
+				(SELECT ${davInstance.id} FROM ${davInstance}
+					WHERE ${davInstance.collectionId} = c.id
+						AND ${davInstance.slug} = ${p("instanceSlug")} AND ${davInstance.deletedAt} IS NULL)
+				LIMIT 1
+			) i ON true`)
+			.prepare(),
+);
+
+const uuidOrNull = (segment: string | null): string | null =>
+	segment !== null && isUuid(segment) ? segment : null;
+
+const resolveTree = Effect.fn("PrincipalRepository.resolveTree")(
+	function* (segments: PrincipalTreeSegments) {
+		const collection = Option.getOrNull(segments.collection);
+		const instanceSegment =
+			collection === null ? null : Option.getOrNull(segments.instance);
+		const rows = yield* principalTree({
+			principalId: uuidOrNull(segments.principal),
+			principalSlug: segments.principal,
+			collectionId: uuidOrNull(collection?.segment ?? null),
+			collectionSlug: collection?.segment ?? null,
+			collectionType: collection?.collectionType ?? null,
+			instanceId: uuidOrNull(instanceSegment),
+			instanceSlug: instanceSegment,
+		});
+		return Option.map(
+			Option.fromNullishOr(rows[0]),
+			(row): ResolvedPrincipalTree => ({
+				principalId: PrincipalId(row.principalId),
+				collectionId: Option.map(
+					Option.fromNullishOr(row.collectionId),
+					CollectionId,
+				),
+				instanceId: Option.map(
+					Option.fromNullishOr(row.instanceId),
+					InstanceId,
+				),
+			}),
+		);
+	},
+	Effect.tapError((e: DatabaseError) =>
+		Effect.logWarning("repo.principal.resolveTree failed", e.cause),
+	),
 );
 
 const findPrincipalById = Effect.fn("PrincipalRepository.findPrincipalById")(
@@ -283,6 +384,8 @@ export const PrincipalRepositoryLive = Layer.effect(
 		return {
 			findById: (...args: Parameters<typeof findById>) =>
 				run(findById(...args)),
+			resolveTree: (...args: Parameters<typeof resolveTree>) =>
+				run(resolveTree(...args)),
 			findPrincipalById: (...args: Parameters<typeof findPrincipalById>) =>
 				run(findPrincipalById(...args)),
 			findPrincipalByIds: (...args: Parameters<typeof findPrincipalByIds>) =>
