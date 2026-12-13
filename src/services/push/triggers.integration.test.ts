@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Effect, ManagedRuntime, Option } from "effect";
 import { describe, expect, it } from "vitest";
 import { randomBase64Url } from "#src/data/base64url.ts";
+import { davCollection } from "#src/db/drizzle/schema/dav.ts";
 import { pushOutbox } from "#src/db/drizzle/schema/push.ts";
 import { runDbQuery, runDbRaw } from "#src/db/query.ts";
 import { withTransaction } from "#src/db/transaction.ts";
@@ -132,14 +133,24 @@ describe("push triggers", () => {
 					const { calendarId } = yield* setup();
 					yield* drainOutbox();
 					yield* importIcs(calendarId, ICS, "skip").pipe(Effect.orDie);
-					return { rows: yield* drainOutbox(), calendarId };
+					const [calendar] = yield* runDbQuery((db) =>
+						db
+							.select({ synctoken: davCollection.synctoken })
+							.from(davCollection)
+							.where(eq(davCollection.id, calendarId)),
+					);
+					return {
+						rows: yield* drainOutbox(),
+						calendarId,
+						synctoken: calendar?.synctoken,
+					};
 				}).pipe(Effect.orDie),
 			);
 			const content = rows.rows.filter((r) => r.kind === "content");
-			expect(content.length).toBeGreaterThan(0);
+			expect(content).toHaveLength(1);
 			expect(content[0]?.resourceType).toBe("collection");
 			expect(content[0]?.resourceId).toBe(rows.calendarId);
-			expect(content[0]?.syncToken).toBeGreaterThan(0);
+			expect(content[0]?.syncToken).toBe(rows.synctoken);
 		} finally {
 			await runtime.dispose();
 		}

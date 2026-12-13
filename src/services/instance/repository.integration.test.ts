@@ -1,10 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { eq } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DatabaseClient } from "#src/db/client.ts";
-import { davEntity, type EntityType } from "#src/db/drizzle/schema/index.ts";
+import {
+	davEntity,
+	davTombstone,
+	type EntityType,
+} from "#src/db/drizzle/schema/index.ts";
+import { withTransaction } from "#src/db/transaction.ts";
 import {
 	CollectionId,
 	EntityId,
@@ -542,5 +548,124 @@ describe("InstanceRepository.findMembers (integration)", () => {
 			[...result.expected].sort(),
 		);
 		expect(result.none).toEqual([]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// sync token assignment (the deferred sync_token_at_instance_commit trigger)
+// ---------------------------------------------------------------------------
+
+const makeCalendar = Effect.fn("instance.test.makeCalendar")(function* (
+	name: string,
+) {
+	const { principal } = yield* (yield* UserRepository).create({
+		slug: Slug(name),
+		displayName: name,
+		email: Email(`${name}@example.com`),
+		credentials: [],
+	});
+	const col = yield* (yield* CollectionRepository).insert({
+		ownerPrincipalId: PrincipalId(principal.id),
+		collectionType: "calendar",
+		slug: Slug(`${name}-cal`),
+	});
+	return CollectionId(col.id);
+});
+
+const insertInstance = Effect.fn("instance.test.insertInstance")(function* (
+	collectionId: CollectionId,
+	slug: string,
+) {
+	const entityId = yield* insertEntity();
+	const row = yield* (yield* InstanceRepository).insert({
+		collectionId,
+		entityId,
+		contentType: "text/calendar",
+		etag: ETag(`"${slug}"`),
+		slug: Slug(slug),
+	});
+	return InstanceId(row.id);
+});
+
+const revisionOf = Effect.fn("instance.test.revisionOf")(function* (
+	id: InstanceId,
+) {
+	const row = yield* (yield* InstanceRepository).findById(id);
+	return Option.getOrThrow(row).syncRevision;
+});
+
+const synctokenOf = Effect.fn("instance.test.synctokenOf")(function* (
+	id: CollectionId,
+) {
+	const row = yield* (yield* CollectionRepository).findById(id);
+	return Option.getOrThrow(row).synctoken;
+});
+
+describe("sync token assignment (integration)", () => {
+	let layer: TestLayer;
+
+	beforeAll(() => {
+		layer = makeTestLayer();
+	});
+
+	it("gives each write in one transaction its own revision, in write order", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const collectionId = yield* makeCalendar("judy");
+				const [first, second] = yield* withTransaction(
+					Effect.all([
+						insertInstance(collectionId, "first.ics"),
+						insertInstance(collectionId, "second.ics"),
+					]),
+				);
+				return {
+					first: yield* revisionOf(first),
+					second: yield* revisionOf(second),
+					synctoken: yield* synctokenOf(collectionId),
+				};
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result.second).toBe(result.first + 1);
+		expect(result.synctoken).toBe(result.second);
+	});
+
+	it("bumps the revision when only dead properties change", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const collectionId = yield* makeCalendar("ken");
+				const id = yield* insertInstance(collectionId, "props.ics");
+				const before = yield* revisionOf(id);
+				yield* (yield* InstanceRepository).updateClientProperties(id, {
+					"{urn:example}color": "red",
+				});
+				return { before, after: yield* revisionOf(id) };
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result.after).toBe(result.before + 1);
+	});
+
+	it("records the soft delete's tombstone at the committed revision", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const collectionId = yield* makeCalendar("lena");
+				const id = yield* insertInstance(collectionId, "gone.ics");
+				yield* (yield* InstanceRepository).softDelete(id);
+				const db = yield* DatabaseClient;
+				const tombstones = yield* db
+					.select()
+					.from(davTombstone)
+					.where(eq(davTombstone.collectionId, collectionId));
+				return {
+					tombstones,
+					synctoken: yield* synctokenOf(collectionId),
+				};
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result.tombstones).toHaveLength(1);
+		expect(result.tombstones[0]?.syncRevision).toBe(result.synctoken);
+		expect(result.tombstones[0]?.synctoken).toBe(result.synctoken);
 	});
 });
