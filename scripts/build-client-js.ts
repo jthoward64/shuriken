@@ -4,13 +4,13 @@
 // Build step: bundles the browser entry points into the UI asset directory.
 // ClientJsService serves these files verbatim at runtime, so they must be
 // regenerated whenever a *.client.ts entry or its imports change. Running
-// Deno.bundle() here rather than at server startup keeps esbuild's ~24 MB of
+// esbuild here rather than at server startup keeps its ~24 MB of
 // native allocations out of the long-lived server process, and avoids needing
 // the client sources (or a writable filesystem) at runtime. Run with:
 // `deno task ui:js` — the Docker build and the `dev` task both do.
 
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { bundleClient } from "#src/http/ui/client/compile.ts";
 import { cssNameFor, ENTRIES } from "#src/http/ui/client/index.ts";
 
@@ -22,8 +22,9 @@ const OUT_DIR = path.join(ROOT, "src/http/ui/static");
 await Deno.mkdir(OUT_DIR, { recursive: true });
 
 for (const { name, entry } of ENTRIES) {
-	const entryUrl = pathToFileURL(path.resolve(CLIENT_DIR, entry));
-	const { js, css } = await bundleClient({ entry: entryUrl.href });
+	const { js, css } = await bundleClient({
+		entry: path.resolve(CLIENT_DIR, entry),
+	});
 
 	const jsOut = path.join(OUT_DIR, name);
 	await Deno.writeTextFile(jsOut, js);

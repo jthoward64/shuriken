@@ -9,7 +9,7 @@ import type { VNode } from "preact";
 // Deliberately NOT routed through Layout/renderPage: this is a bare HTML
 // document meant to be iframed by a third party, so it carries no app-nav
 // chrome, no session cookie, no htmx. FullCalendar is inlined into
-// embed-widget.js by Deno.bundle() (see client/embed-widget.client.ts), a
+// embed-widget.js by esbuild (see client/embed-widget.client.ts), a
 // small dedicated boot script separate from calendar.js, which assumes an
 // authenticated, writable calendar.
 // ---------------------------------------------------------------------------

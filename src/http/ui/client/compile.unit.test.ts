@@ -12,7 +12,7 @@ const WRAPPED = /^\(\(\)=>\{[\s\S]*\}\)\(\);\s*$/u;
 describe("bundleClient", () => {
 	it("wraps the bundle so no top-level declaration reaches the global scope", async () => {
 		const { js } = await bundleClient({
-			entry: new URL("./forms.client.ts", import.meta.url),
+			entry: `${import.meta.dirname}/forms.client.ts`,
 		});
 		expect(js).toMatch(WRAPPED);
 	});

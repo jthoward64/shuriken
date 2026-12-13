@@ -34,7 +34,7 @@ export const BASE_ASSETS: ReadonlyArray<UiAsset> = [
 ];
 
 // Calendar viewer bundle — FullCalendar (core + plugins) and our boot script
-// are inlined by Deno.bundle() into calendar.js itself, so there's nothing
+// are inlined by esbuild into calendar.js itself, so there's nothing
 // left to sequence (see pages/calendar/view.tsx and client/calendar.client.ts).
 // calendar.css is FullCalendar's structural/layout CSS (skeleton.css),
 // extracted from calendar.client.ts's `import "fullcalendar/skeleton.css"` by

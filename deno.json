@@ -46,6 +46,7 @@
 		"drizzle-orm": "npm:drizzle-orm@1.0.0-rc.6",
 		"drizzle-orm/": "npm:/drizzle-orm@1.0.0-rc.6/",
 		"drizzle-kit": "npm:drizzle-kit@1.0.0-rc.6",
+		"esbuild": "npm:esbuild@0.28.2",
 		"@faker-js/faker": "npm:@faker-js/faker@^9.9.0",
 		"fast-xml-parser": "npm:fast-xml-parser@^5.9.3",
 		"preact": "npm:preact@^10.24.3",
@@ -93,6 +94,7 @@
 		"npm:@parcel/watcher@2.5.6",
 		"npm:esbuild@0.18.20",
 		"npm:esbuild@0.25.12",
-		"npm:esbuild@0.28.1"
+		"npm:esbuild@0.28.1",
+		"npm:esbuild@0.28.2"
 	]
 }

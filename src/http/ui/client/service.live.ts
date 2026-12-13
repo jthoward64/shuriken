@@ -18,7 +18,7 @@ const JS_EXTENSION = /\.js$/u;
 // its `name` to a /static/<name> route.
 //
 // Bundling runs ahead of time rather than at startup for the same reasons as
-// the stylesheet: Deno.bundle() spends ~24 MB of RSS on esbuild's native
+// the stylesheet: esbuild spends ~24 MB of RSS on its native
 // allocations, needs the .client.ts sources on disk (which a bundled server
 // distribution has no reason to ship), and cannot write under the runtime's
 // read-only root filesystem.

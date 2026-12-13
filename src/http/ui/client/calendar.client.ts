@@ -28,7 +28,7 @@ import interactionPlugin from "fullcalendar/interaction";
 import listPlugin from "fullcalendar/list";
 // Structural/layout CSS only — no colours, no theme (verified against the
 // package source: zero `color:`/`url()`/`@font-face` declarations). Bundled
-// to calendar.css by Deno.bundle() and served as a real stylesheet (see
+// to calendar.css by esbuild and served as a real stylesheet (see
 // assets.tsx's CALENDAR_ASSETS), not injected at runtime — all colour/spacing
 // theming instead comes from the class-name-prop options below.
 import "fullcalendar/skeleton.css";

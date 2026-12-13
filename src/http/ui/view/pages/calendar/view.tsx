@@ -697,7 +697,7 @@ export const CalendarViewPage = (props: CalendarViewProps) => {
 				/>
 
 				{/* calendar.js — FullCalendar (core + plugins) inlined by
-			    Deno.bundle(), plus our boot script. `defer`, loaded only here.
+			    esbuild, plus our boot script. `defer`, loaded only here.
 			    Sourced from CALENDAR_ASSETS so the same list drives the
 			    preload header. */}
 				<AssetTags assets={CALENDAR_ASSETS} />
