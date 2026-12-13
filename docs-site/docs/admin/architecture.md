@@ -6,7 +6,9 @@ sidebar_position: 1
 
 # Architecture at a glance
 
-- **Runtime**: Deno, single process, `Deno.serve` HTTP handler.
+- **Runtime**: Bun, single process: a compiled executable in the image
+  (`bun build --compile`), `Bun.serve` HTTP listener. Node 26 is also
+  supported, running an esbuild bundle behind `@hono/node-server`.
 - **Database**: PostgreSQL >=18
 - **Ports**:
 
@@ -20,4 +22,4 @@ sidebar_position: 1
   (`src/config.ts`). Keys are declared camelCase in code and automatically
   mapped to `SCREAMING_SNAKE_CASE` environment variables (e.g.
   `databaseUrl` → `DATABASE_URL`). Local/dev runs load a `.env` file
-  automatically (`deno task start`); containers set real env vars.
+  automatically (`bun run start`); containers set real env vars.

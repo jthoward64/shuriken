@@ -6,7 +6,7 @@ import { CssService } from "#src/http/ui/css/index.ts";
 import { encodedAssetResponse } from "#src/http/ui/encoded-asset.ts";
 
 // ---------------------------------------------------------------------------
-// GET /static/app.css — serves the design-system stylesheet compiled at build
+// GET /static/app.css - serves the design-system stylesheet compiled at build
 // time. Cache-friendly: strong ETag + conditional-GET so browsers revalidate
 // with a cheap 304 rather than re-downloading. Precompressed variants are
 // negotiated per request against Accept-Encoding.

@@ -23,9 +23,9 @@ const MigrateLayer = Layer.effectDiscard(migrateDatabase).pipe(
 );
 
 /**
- * The process for the command-line arguments: `migrate` applies pending
- * migrations and exits; no command applies them and then serves until
- * interrupted.
+ * The process for the command-line arguments: no command applies pending
+ * migrations and then serves until interrupted; `migrate` only applies them;
+ * `serve` only serves, for deployments that migrate out of band.
  */
 export const program = (
 	args: ReadonlyArray<string>,
@@ -38,10 +38,15 @@ export const program = (
 			Effect.asVoid,
 		);
 	}
+	if (command === "serve") {
+		return Layer.launch(
+			ServerLayer.pipe(Layer.provide(listener), Layer.provide(BaseLive)),
+		);
+	}
 	if (command !== undefined) {
 		return Effect.fail(
 			new UnknownCommand({
-				message: `unknown command "${command}"; expected none or "migrate"`,
+				message: `unknown command "${command}"; expected none, "migrate" or "serve"`,
 			}),
 		);
 	}

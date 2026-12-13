@@ -9,7 +9,7 @@ slug: /
 
 shuriken-ts is a self-hosted **CalDAV/CardDAV server** with an HTMX/Preact
 web management UI, public iCal feeds, bulk import/export, and RFC 6638
-scheduling, running on [Deno](https://deno.com).
+scheduling, running on [Bun](https://bun.sh) (or Node).
 
 This site has two guides:
 

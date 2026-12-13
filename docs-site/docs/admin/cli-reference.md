@@ -6,20 +6,21 @@ sidebar_position: 12
 
 # Quick command reference
 
-The most operationally relevant tasks, all run via `deno task <name>`.
-This is the live task list from
-[`deno.json`](https://github.com/jthoward64/shuriken/blob/main/deno.json):
+The most operationally relevant scripts, all run via `bun run <name>`.
+This is the live script list from
+[`package.json`](https://github.com/jthoward64/shuriken/blob/main/package.json):
 
-```json title="deno.json" file=<rootDir>/deno.json#L6-L26
+```json title="package.json" file=<rootDir>/package.json#L10-L40
 ```
 
 The ones you'll use most as an operator:
 
-- `deno task start` — run the server (no migrations).
-- `deno task docker:start` — `migrations:run` then `start`; this is what
-  container images run by default.
-- `deno task migrations:run` — apply pending database migrations.
-- `deno task db:reset` — **destructive**, dev/test only; see
+- `bun run start` - apply pending migrations, then run the server; the
+  image's executable does the same with no arguments (`shuriken migrate`
+  only migrates, `shuriken serve` only serves).
+- `bun run migrations:run` - apply pending database migrations with
+  drizzle-kit.
+- `bun run db:reset` — **destructive**, dev/test only; see
   [Database operations](./database).
-- `deno task db:seed` — populate realistic sample data; see
+- `bun run db:seed` — populate realistic sample data; see
   [Database operations](./database).

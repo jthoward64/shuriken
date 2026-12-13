@@ -9,13 +9,13 @@ The [Docusaurus](https://docusaurus.io/)-based documentation site for
 shuriken-ts, deployed to GitHub Pages at
 https://jthoward64.github.io/shuriken/.
 
-This is an isolated Node/npm subproject — the rest of the repository is
-Deno-only. Run all commands from this directory.
+This is an isolated Node/npm subproject with its own `package.json`. Run all
+commands from this directory.
 
 Content lives in `docs/admin/` (Administrator Guide) and `docs/user/`
 (User Guide). Some code blocks are imported live from real files
 elsewhere in the repo (e.g. `docker/docker-compose.example.yaml`,
-`deno.json`) via [`remark-code-import`](https://github.com/kevin940726/remark-code-import)
+`package.json`) via [`remark-code-import`](https://github.com/kevin940726/remark-code-import)
 — look for `` ```lang file=<rootDir>/... ``` `` fences before editing a
 code sample by hand.
 

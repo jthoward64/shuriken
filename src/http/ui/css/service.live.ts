@@ -25,7 +25,7 @@ export const CssServiceLive = Layer.effect(
 		const appCss = uiAssetPath(config, "app.css");
 		const asset = yield* loadEncodedAsset(
 			appCss,
-			`missing compiled stylesheet at ${appCss} — run \`bun run ui:assets\``,
+			`missing compiled stylesheet at ${appCss} - run \`bun run ui:assets\``,
 		);
 		yield* Effect.logInfo("loaded UI stylesheet", {
 			bytes: asset.identity.body.length,

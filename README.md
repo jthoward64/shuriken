@@ -5,37 +5,39 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # shuriken-ts
 
-A CalDAV/CardDAV server implementation in TypeScript, running on [Deno](https://deno.com).
+A CalDAV/CardDAV server implementation in TypeScript, running on [Bun](https://bun.sh) (or Node).
 
 Full documentation (admin & user guides) is published at
 [jthoward64.github.io/shuriken](https://jthoward64.github.io/shuriken/),
 built from [`docs-site/`](./docs-site).
 
+Tool versions (Bun, Node) are pinned in `mise.toml`; `mise install` sets them up.
+
 To install dependencies:
 
 ```bash
-deno install
+npm install
 ```
 
-To run the server (loads `.env`, runs against the configured database):
+To run the server (loads `.env`, applies pending migrations, then serves):
 
 ```bash
-deno task start
+bun run start
 ```
 
-Other useful tasks:
+Other useful scripts:
 
 ```bash
-deno task dev          # start with --watch
-deno task test         # run the test suite
-deno task check        # type-check
-deno task migrations:run
+bun run dev            # rebuild UI assets and restart on change
+bun run test:unit      # unit tests (test:integration for the rest)
+bun run check          # type-check
+bun run build          # compile the server into dist/shuriken
 ```
 
 Git hooks (once per clone) — wires the pre-commit hook via `core.hooksPath`:
 
 ```bash
-deno task hooks
+bun run hooks
 ```
 
 standout features:

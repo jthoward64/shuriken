@@ -18,10 +18,11 @@ Copy it, pick an [auth mode](./authentication), set the relevant env vars,
 and `docker compose -f docker/docker-compose.example.yaml up -d`.
 
 The image (`docker/Dockerfile`) is a multi-stage build ending in
-`denoland/deno:distroless` (no shell). Its default `CMD` runs the
-`docker:start` task, which is `migrations:run` followed by `start` —
-migrations apply automatically on every container start and are
-idempotent.
+`gcr.io/distroless/cc-debian12` (no shell) that holds a single compiled
+executable, `/app/shuriken`, plus the UI assets and the migrations. With no
+arguments the executable applies pending migrations and then serves, so
+migrations apply automatically on every container start and are idempotent.
+`shuriken migrate` only migrates; `shuriken serve` only serves.
 
 To build from source instead of pulling the published image, uncomment
 the `build:` block in the compose file (context `..`, dockerfile
@@ -41,9 +42,9 @@ helm install shuriken ./helm/shuriken \
 
 What it renders:
 
-- **Deployment** — single container, default entrypoint `task
-  docker:start` (migrations + server). `migrations.enabled=true` by
-  default; with `replicaCount > 1`, several pods may race to migrate on
+- **Deployment** - single container; with no arguments the executable
+  migrates and then serves. `migrations.enabled=true` by default (`false`
+  passes `serve`, skipping migrations); with `replicaCount > 1`, several pods may race to migrate on
   rollout — set `migrations.enabled=false` and run migrations
   out-of-band (or keep 1 replica) if that matters for a given schema
   change.
@@ -68,11 +69,9 @@ What it renders:
   by default. The NetworkPolicy template is deny-by-default with
   scoped egress to Postgres (5432) and configurable CIDRs for
   SMTP/external-calendar traffic.
-- **Hardening** — non-root pod (`runAsUser: 1000`, the image's `deno`
-  user), read-only root filesystem, dropped capabilities, RuntimeDefault
-  seccomp. Because the rootfs is read-only, a `tmp` `emptyDir` volume is
-  mounted (Deno writes scratch files and the timezone-data polyfill
-  loads zone data at startup).
+- **Hardening** - non-root pod (`runAsUser: 1000`, the image's user),
+  read-only root filesystem, dropped capabilities, RuntimeDefault
+  seccomp. A `tmp` `emptyDir` volume gives the pod a writable `/tmp`.
 - **Probes** — liveness/readiness/startup all hit `/healthz`, a public,
   dependency-free 200 handled before auth/metrics/tracing.
   **Do not** point probes at `/.well-known/{cal,card}dav` — those
@@ -88,6 +87,35 @@ Every key is documented inline in `helm/shuriken/values.yaml`; consult
 it directly for the full list and current defaults. Postgres is **not**
 bundled — point `config.database.url` at a managed instance, the
 bitnami subchart, or an operator-managed cluster.
+
+## Compression
+
+The server does not compress its responses; put that on the reverse proxy.
+The web UI's stylesheet and scripts are the exception: they are
+precompressed at build time (brotli, zstd, gzip) and served according to the
+request's `Accept-Encoding`, each encoding under its own ETag.
+
+The proxy must leave a strong `ETag` intact on anything a DAV client may
+send back in `If-Match`. With Envoy's `envoy.filters.http.compressor`, set
+`disable_on_etag_header: true` (with it `false`, Envoy drops the `ETag`
+header from what it compresses), and list `application/xml` in
+`content_type`, which Envoy's default list omits. That compresses
+`PROPFIND`/`REPORT` multistatus responses, where most DAV bytes are, and
+passes `GET`s that carry an ETag through uncompressed:
+
+```yaml
+- name: envoy.filters.http.compressor
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.compressor.v3.Compressor
+    response_direction_config:
+      common_config:
+        content_type: [application/xml, text/xml, text/html, application/json]
+      disable_on_etag_header: true
+    compressor_library:
+      name: gzip
+      typed_config:
+        "@type": type.googleapis.com/envoy.extensions.compression.gzip.compressor.v3.Gzip
+```
 
 If you're upgrading from an older deployment that used proxy-header auth
 (`PROXY_HEADER`/`X-Remote-User`/`PROXY_AUTO_PROVISION`/`PROXY_ROLE_HEADER`),

@@ -18,22 +18,23 @@ A CalDAV/CardDAV server implementation in TypeScript.
 
 ## Runtime & Tooling
 
-- **Runtime**: Deno. Use `deno` for all scripts, dependency management, and test execution.
-- **Dependencies**: declared in `deno.json` as an imports map using `npm:` / `jsr:` specifiers; resolved into `node_modules` via `deno install` (`nodeModulesDir: "auto"`). Never use npm, yarn, pnpm, or bun. There is no `package.json`.
-- **Module specifiers**: relative and `#src/*` imports must carry explicit `.ts` extensions — Deno requires them.
-- **Tasks**: defined in `deno.json`, run via `deno task <name>`: `start`, `dev`, `docker:start` (migrate then start), `test` (all tests), `test:unit` (`*.unit.test.ts` only, no DB needed), `test:integration` (`*.integration.test.ts`, loads `.env`), `check` (`deno check src/`), `lint`/`format`/`fix` (Biome), `verify` (`check` + Biome `check` — run this before considering work done), `migrations:gen`/`migrations:run` (drizzle-kit), `db:reset`/`db:seed`, `studio` (drizzle-kit studio), `ui:css` (Tailwind build), `hooks` (installs the `.husky` git hooks path).
-- **TypeScript**: Strict mode (plus `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`). No `any` ever. Use `unknown` and then narrow with runtime checks as needed. The only time `any` is allowed is internal to very small functions in order to satisfy *extremely* complex generics.
-- **Biome**: Use Biome (`biome.jsonc`) for linting and formatting, pinned via `npm:@biomejs/biome@2.5.14`. Warnings, errors, and infos should all be fixed. Prefer using Biome's autofix features (`deno task fix`) where possible, but feel free to make manual adjustments as needed. Disabling or ignoring lint rules requires express approval from the user.
+- **Runtime**: **Bun** is primary (the canary pinned in `mise.toml`); production runs an AOT executable from `bun build --compile --bytecode` (`bun run build`). **Node 26** is secondary: it runs an esbuild bundle (`npm run bundle:node`, then `start:node`), since Node cannot strip types from TSX. Use `bun` to run scripts and tests. There is no Deno support.
+- **Dependencies**: declared in `package.json`, installed with **npm** (`package-lock.json`); `bun run` runs the scripts. Don't use yarn, pnpm or `bun install`. Effect packages are pinned to exact versions: a caret range lets npm resolve `@effect/platform-node-shared` (and with it `effect`) to a different release than the rest, which fails at startup.
+- **Module specifiers**: relative and `#src/*` imports must carry explicit `.ts` extensions. `#src/*` maps to `./src/*` through `package.json` `"imports"`.
+- **Scripts**: in `package.json`, run via `bun run <name>`: `start` (Bun, from source; loads `.env`), `dev` (builds the UI assets, then `scripts/dev.ts` rebuilds them and restarts the server on change), `build` (the AOT executable `dist/shuriken`), `bundle:node`/`start:node`, `test:unit` (`*.unit.test.ts`, no `.env`, no DB), `test:integration` (`*.integration.test.ts`, loads `.env`), `test:node:unit`/`test:node:integration` (the same on Node), `check` (`tsc`), `lint`/`format`/`fix` (Biome), `verify` (`check` + Biome `check` - run this before considering work done), `migrations:gen`/`migrations:run` (drizzle-kit), `db:reset`/`db:seed`, `studio` (drizzle-kit studio), `ui:css`/`ui:js`/`ui:compress`/`ui:assets` (UI asset build), `hooks` (installs the `.husky` git hooks path).
+- **Commands**: the server (`src/cli.ts`) applies pending migrations and then serves; `migrate` only applies them. Nobody migrates by hand: the container's default command does it.
+- **TypeScript**: TypeScript 7 (`tsc`, the native compiler), configured by `tsconfig.json`. Strict mode (plus `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`). No `any` ever. Use `unknown` and then narrow with runtime checks as needed. The only time `any` is allowed is internal to very small functions in order to satisfy *extremely* complex generics.
+- **Biome**: Use Biome (`biome.jsonc`) for linting and formatting, pinned to 2.5.14 in `package.json`. Warnings, errors, and infos should all be fixed. Prefer using Biome's autofix features (`bun run fix`) where possible, but feel free to make manual adjustments as needed. Disabling or ignoring lint rules requires express approval from the user.
 
 ## Effect
 
-All application logic must use [Effect](https://effect.website) (`effect` package, currently pinned to the `4.0.0-beta` line — `npm:effect@4.0.0-beta.88` — see also `@effect/platform-node`, `@effect/sql-pg`, `@effect/sql-pglite` at the same version). This means:
+All application logic must use [Effect](https://effect.website) (`effect` 4.2.1, with `@effect/platform-bun`, `@effect/platform-node`, `@effect/sql-pg` and `@effect/sql-pglite` at the same exact version; former `effect/unstable/*` modules live at `effect/*`, e.g. `effect/sql`, `effect/devtools`). This means:
 
 - Represent all operations as `Effect<A, E, R>` — never throw, never return bare `Promise`.
 - Write logic in small composable functions and effects.
 - Write wrappers for external APIs (HTTP, DB, file system) that return `Effect`.
 - Model errors as `Data.TaggedError` classes (e.g. `class NotFound extends Data.TaggedError("NotFound")<{ ... }> {}`); never use plain `{ _tag }` object literals or raw `Error` subclasses.
-- Use `Context.Service` (the beta-4 DI API) for dependency injection; never import service implementations directly in business logic. (`Effect.Service` and `Context.Tag` are not used in this codebase — some XML helper files even have a comment noting they're deliberately *not* an `Effect.Service`.)
+- Use `Context.Service` (the v4 DI API) for dependency injection; never import service implementations directly in business logic. (`Effect.Service` and `Context.Tag` are not used in this codebase - some XML helper files even have a comment noting they're deliberately *not* an `Effect.Service`.)
 - Use `Layer` to compose and provide dependencies at the application boundary (see `src/layers.ts` for the top-level `AppLayer`).
 - Prefer `Schema` from `effect` for runtime validation and parsing at system boundaries (incoming requests, DB results). In practice most service/repository interfaces are still plain `Context.Service` shapes rather than `Schema`-derived — reach for `Schema` at true external boundaries (HTTP bodies, DB rows) rather than internal service contracts.
 - Use `Logger` from `effect` for structured logging; never `console.log` in application code.
@@ -55,7 +56,7 @@ All application logic must use [Effect](https://effect.website) (`effect` packag
 
 - The web UI has migrated off Handlebars: pages are now typed **JSX/TSX components** (`preact`, server-rendered via `preact-render-to-string`, see `src/http/ui/view/render.tsx`) rendered inside `Effect`. There is no client-side hydration — components render to static HTML.
 - Interactivity is added progressively with **HTMX**. Handlers detect HTMX requests (`isHtmxRequest`, `src/http/ui/helpers/htmx.ts`) and return just the content fragment instead of the full `Layout`-wrapped page.
-- Styling is plain **Tailwind CSS** (`npm:tailwindcss`), built via `deno task ui:css` (`scripts/build-css.ts`). TW Elements is no longer used/referenced in the codebase — don't reintroduce it without checking with the user first.
+- Styling is plain **Tailwind CSS** (`npm:tailwindcss`), built via `bun run ui:css` (`scripts/build-css.ts`). TW Elements is no longer used/referenced in the codebase - don't reintroduce it without checking with the user first.
 - A couple of legacy files still reference `handlebars`/`.hbs` (`src/http/ui/css/service.live.ts`, `src/http/ui/helpers/acl-panel.ts`) — treat these as remnants, not the current pattern, when touching that area.
 - HTMX docs are available at https://four.htmx.org/reference
 - **Shared components live in `src/http/ui/view/components/`** and are rendered live
@@ -90,11 +91,13 @@ All application logic must use [Effect](https://effect.website) (`effect` packag
   `src/http/ui/styles/input.css`, or Tailwind's display utilities win.
 - The scripted controls use `appearance: base-select`. Avoid `<select multiple>` and
   `<select size>` styling - Firefox and Safari do not support those parts yet.
-- CSS and client JS are built ahead of time into `src/http/ui/static/` and read into
-  memory **once at startup**, so a UI change does nothing until `deno task ui:css` /
-  `ui:js` / `ui:assets` runs. `deno task dev` watches the built assets and restarts
-  on a rebuild; if a change appears to have no effect, suspect a stale asset before
-  suspecting the code.
+- CSS and client JS are built ahead of time into `src/http/ui/static/` (client JS with
+  esbuild), precompressed beside themselves as `.br`/`.zst`/`.gz` by `ui:compress`,
+  and read into memory **once at startup**, so a UI change does nothing until
+  `bun run ui:assets` runs. `bun run dev` rebuilds and restarts on change; if a change
+  appears to have no effect, suspect a stale asset before suspecting the code.
+- `src/http/ui/encoded-asset.ts` serves those assets: it negotiates `Accept-Encoding`,
+  and gives each coding its own ETag (`"<hash>-br"`) with `Vary: Accept-Encoding`.
 - The UI should be progressively enhanced and functional without JavaScript where possible, but can use HTMX for dynamic interactions.
 - The UI should use the same DAV APIs as external clients, rather than having separate endpoints or logic for the web UI. This ensures consistency and reduces the amount of code we have to maintain.
 - The UI should be designed with accessibility in mind, using semantic HTML and ARIA attributes as needed to ensure it is usable by all users.
@@ -102,7 +105,8 @@ All application logic must use [Effect](https://effect.website) (`effect` packag
 
 ## HTTP Server
 
-- HTTP server is `Deno.serve`. Only the `fetch` handler is used; we do not use any builtin routing as it is not fit for DAV's architectural style. The handler resolves the client IP from the connection info and passes it (not any transport object) into `handleRequest`.
+- The HTTP server is the `HttpListener` service (`src/platform/http-listener.ts`): `Bun.serve` in `http-listener.bun.ts`, `@hono/node-server` in `http-listener.node.ts`. Each runtime has its own entry point (`src/main.bun.ts`, `src/main.node.ts`) that provides its listener; shared code never checks which runtime it is on. The listener hands `handleRequest` a web `Request` and the client IP (not any transport object); we do not use any builtin routing as it is not fit for DAV's architectural style.
+- Response compression is the reverse proxy's job (e.g. Envoy's `envoy.filters.http.compressor` with `application/xml` in `content_type` and `disable_on_etag_header: true`, so ETag-bearing GETs keep their strong ETags for `If-Match`); the UI's static assets arrive precompressed. Envoy with `disable_on_etag_header: false` strips the ETag outright rather than weakening it.
 - Routing is implemented manually in application code.
 - Request handlers must return an `Effect` that resolves to a `Response`.
 - The actual request data should not be accessed in any code outside the http edge (e.g. services, repositories). Parse and validate all request data at the edge and convert to well-defined types before passing into business logic (this includes the url path, query parameters, headers, body, etc.).
@@ -110,25 +114,25 @@ All application logic must use [Effect](https://effect.website) (`effect` packag
 
 ## Runtime Isolation
 
-All runtime-specific APIs (`Deno.*` for sockets/serve, `node:*` for file I/O, password hashing, etc.) must be wrapped behind interfaces defined in a dedicated platform adapter layer (`src/platform/`, currently `crypto.ts` and `file.ts`). Business logic and domain code must only depend on these interfaces, not on `Deno.*`/`node:*` directly. This keeps the codebase portable to Node.js or Bun if needed. Web standard APIs (`fetch`, `Request`, `Response`, `URL`, `crypto`, `TextEncoder`, etc.) can be used directly in application code as they are universally available. Password hashing uses argon2id/argon2Verify via `hash-wasm` (portable WASM), PHC-formatted hashes, OWASP-recommended params (64MiB/t=3/p=1), behind `CryptoService`/`CryptoServiceLive` in `src/platform/crypto.ts`.
-
-Note: `Deno.serve` itself is called directly in `src/index.ts` rather than through a `src/platform/` wrapper — the isolation boundary is currently scoped to crypto and file I/O, not the server bootstrap. Flag this to the user before assuming it needs fixing; it may be an intentional scope decision.
+All runtime-specific APIs (`Bun.*`, `node:*` for sockets, file I/O, DNS, paths, process, etc.) must be wrapped behind interfaces defined in a dedicated platform adapter layer (`src/platform/`: `http-listener*.ts`, `tcp.ts` (LMTP), `network-guard.ts` (DNS), `file.ts`, `path.ts`, `process.ts`, `crypto.ts`). Where Bun and Node share an API (`node:net`, `node:fs`, `node:dns`), one implementation serves both; only the HTTP listener has one per runtime. Business logic and domain code must only depend on these interfaces, not on `Bun.*`/`node:*` directly. Web standard APIs (`fetch`, `Request`, `Response`, `URL`, `crypto`, `TextEncoder`, etc.) can be used directly in application code as they are universally available. Password hashing uses argon2id/argon2Verify via `hash-wasm` (portable WASM), PHC-formatted hashes, OWASP-recommended params (64MiB/t=3/p=1), behind `CryptoService`/`CryptoServiceLive` in `src/platform/crypto.ts`.
 
 ## Database
 
 - ORM: **Drizzle**, via **`drizzle-orm/effect-postgres`** (`PgDrizzle.makeWithDefaults({ relations })`) layered over **`@effect/sql-pg`**'s `PgClient`, wired as an Effect `Layer`/`Context.Service` in `src/db/client.ts`. This superseded the older plain `drizzle-orm/postgres-js` + `drizzle({ client, schema })` construction — don't reintroduce that pattern. The relational API is driven by a `relations` object (`src/db/drizzle/relations.ts`), not a `schema` object.
-  - The raw `postgres` npm package is still declared in `deno.json` (a transitive dep of `@effect/sql-pg`) but is not imported directly anywhere in `src/`. `PgClient` itself *is* used directly in one place: the WebDAV-Push listener calls `PgClient.listen`, which Drizzle does not surface. `DatabaseClientLive` therefore requires `PgClient` rather than providing its own, so `src/layers.ts` can build one pool for both.
+  - `@effect/sql-pg` 4.x is its own client speaking Postgres' **binary** protocol (not node-postgres). It prepares and caches statements itself (`preparedStatementCacheSize`), and decodes `timestamp` to a `Date` carrying the wall time in UTC fields, `date` to text and `bytea` to `Uint8Array`. Types it has no codec for (our `dav_datetime` composite) and types whose decoded shape the schema does not read (`interval`) get codecs in `src/db/pg-types.ts`, registered on the client's `PgTypes.Registry`; the composite's OIDs are looked up at connect time.
+  - `PgClient` itself *is* used directly: the WebDAV-Push and iMIP outbox workers call `PgClient.listen` (via `src/db/listen.ts`), which Drizzle does not surface. Each LISTEN holds one pool connection for the process lifetime, and the pool is sized for them. `DatabaseClientLive` therefore requires `PgClient` rather than providing its own, so `src/layers.ts` can build one pool for both.
+  - The `postgres` npm package is only used by `scripts/db-reset.ts`.
   - `runDbQuery` (`src/db/query.ts`) is the entry point for every Drizzle builder. `runDbRaw` is the escape hatch for statements Drizzle models as raw SQL (`db.execute`), which carry no `.toSQL()` — session settings and advisory locks.
   - The plain `postgres({ client, schema })` pattern does still show up in test setup (`src/testing/pglite.ts`, using PGlite for test migrations) — that's a test-only concern, not the production client shape.
 - All queries go through Drizzle; no raw SQL strings outside of Drizzle's `sql` template tag.
 - Schema is defined in `src/db/drizzle/schema/`, one file per concern (e.g. `acl.ts`, `auth.ts`, `cal.ts`, `card.ts`, `dav.ts`, `principal.ts`, `user.ts`, `groups.ts`, `session.ts`, `share-link.ts`, `oidc-login.ts`, `email-credential.ts`, `external-calendar.ts`, `bulk-job.ts`, `types.ts` for shared codecs) plus an `index.ts` that re-exports them for Drizzle's schema wiring.
-- Migrations live in `src/db/drizzle/migrations/` (timestamped directories), managed by drizzle-kit via `drizzle.config.ts`: `deno task migrations:gen` to generate, `deno task migrations:run` to apply.
+- Migrations live in `src/db/drizzle/migrations/` (timestamped directories), managed by drizzle-kit via `drizzle.config.ts`: `bun run migrations:gen` to generate, `bun run migrations:run` to apply. The server applies them itself at startup (`src/db/migrate.ts`, drizzle-orm's runtime migrator, same `drizzle.__drizzle_migrations` journal), from `MIGRATIONS_DIR` when it runs as a compiled executable.
 - Wrap Drizzle operations in `Effect` (map results, map errors to typed variants).
 
 ## Dates and Times
 
 - Use the **Temporal API** for all date/time logic (`Temporal.PlainDate`, `Temporal.ZonedDateTime`, etc.).
-- Server code uses the runtime's **native global `Temporal`** (Deno and Node 26 both ship it); do not import a polyfill there. Only browser code under `src/http/ui/client/` imports `Temporal` from **`temporal-polyfill`**, since not every browser has it natively. `rrule-temporal` (2.x, which uses the native `Temporal` when present) is used for RRULE handling.
+- Server code uses the runtime's **native global `Temporal`** (Bun and Node 26 both ship it); do not import a polyfill there. Only browser code under `src/http/ui/client/` imports `Temporal` from **`temporal-polyfill`**, since not every browser has it natively. `rrule-temporal` (2.x, which uses the native `Temporal` when present) is used for RRULE handling.
 - Do not use `Date`, `Date.now()`, or `new Date()` in application code. There are currently no violations in `src/`.
 - **Floating time (RFC 5545 form 1) is the storage stance.** Events written by this
   server keep `DTSTART`/`DTEND` floating: no `TZID`, no `Z` (see
@@ -249,7 +253,7 @@ which is what DAVx5 speaks. `webdav-push` is advertised in the `DAV:` header.
 
 ## Repository Layout
 
-Top level: `src/` (app code), `documentation/rfcs/` (RFC/spec reference material only — see Documentation section), `scripts/` (CSS build, DB reset/seed), `docker/` + `helm/` (deployment), `external-test-suite/` (litmus, caldav-server-tester, python-caldav conformance suites run against a live server), `TODO.md` (planning notes). Entry points: `src/index.ts` (`Deno.serve` bootstrap), `src/startup.ts` (auth/startup tasks, e.g. first-boot admin password), `src/config.ts` (`AppConfigService`/`AppConfigLive`), `src/layers.ts` (top-level `AppLayer` composition).
+Top level: `src/` (app code), `documentation/rfcs/` (RFC/spec reference material only - see Documentation section), `scripts/` (CSS build, DB reset/seed), `docker/` + `helm/` (deployment), `external-test-suite/` (litmus, caldav-server-tester, python-caldav conformance suites run against a live server), `TODO.md` (planning notes). Entry points: `src/main.bun.ts`/`src/main.node.ts` (per-runtime, provide the `HttpListener`), `src/cli.ts` (commands: migrate, then serve), `src/server.ts` (`ServerLayer`: startup tasks and listeners), `src/startup.ts` (auth/startup tasks, e.g. first-boot admin password), `src/config.ts` (`AppConfigService`/`AppConfigLive`), `src/layers.ts` (top-level `AppLayer` composition).
 
 ### `src/http/` — HTTP edge and routing
 - `router.ts` — top-level dispatch to the DAV/UI/feed/metrics/timezones sub-routers; also `context.ts`, `cookie.ts`, `forwarded-url.ts`, `trusted-proxy.ts`, `status.ts`, `smtp-headers-*.ts` (shared HTTP utilities).
@@ -292,7 +296,7 @@ Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repos
 
 - Layers: **HTTP edge** → **routing** → **service/use-case** → **repository** → **DB**.
 - No layer reaches across more than one level.
-- Platform-specific code stays in `src/platform/`; domain code has zero `Deno.*`/`node:*` runtime imports.
+- Platform-specific code stays in `src/platform/`; domain code has zero `Bun.*`/`node:*` runtime imports.
 
 ### DRY
 
@@ -325,7 +329,7 @@ Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repos
 
 ## Testing
 
-- **Test runner**: Deno's built-in test runner. `deno task test` runs everything; `deno task test:unit` runs only `*.unit.test.ts` (no `.env`/DB needed); `deno task test:integration` runs only `*.integration.test.ts` (loads `.env`). Tests use `describe`/`it`/`beforeAll` from `@std/testing/bdd` and `expect` from `@std/expect`. Never use Jest, Vitest, Bun's runner, or any other runner.
+- **Test runner**: **Vitest**, on both runtimes (`vitest.config.ts`, projects `unit` and `integration`). `bun run test:unit` runs `*.unit.test.ts` without `.env` (Bun would otherwise load it into every worker); `bun run test:integration` runs `*.integration.test.ts` with it; `test:node:unit`/`test:node:integration` run the same under Node. Tests import `describe`/`it`/`beforeAll`/`expect` from `"vitest"`. Never use Jest, `bun test`, `node:test` or any other runner. Assert inside `it` blocks; a shared helper returns data to assert on (e.g. `stepFailures` from the script runner) rather than calling `expect` itself.
 - Test files live alongside the code they test, named `*.unit.test.ts` or `*.integration.test.ts` — there are no plain `*.test.ts` files in the repo, this naming is enforced everywhere including files under `__tests__/` folders (e.g. `src/http/dav/__tests__/`).
 
 ### Testability via Effect's Requirements System
@@ -382,7 +386,7 @@ Don't justify code or explain why you wrote it, comments exist for the reader to
 
 ## SPDX
 
-- The project is licensed `AGPL-3.0-or-later` and follows the [REUSE](https://reuse.software) spec. `deno task reuse` runs `reuse lint` (installed via `mise.toml`); it must pass.
+- The project is licensed `AGPL-3.0-or-later` and follows the [REUSE](https://reuse.software) spec. `bun run reuse` runs `reuse lint` (installed via `mise.toml`); it must pass.
 - Every new file starts with this header, in the file's comment syntax, after any shebang:
   ```
   // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>

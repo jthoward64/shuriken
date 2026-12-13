@@ -7,7 +7,7 @@ import { ClientJsService } from "#src/http/ui/client/index.ts";
 import { encodedAssetResponse } from "#src/http/ui/encoded-asset.ts";
 
 // ---------------------------------------------------------------------------
-// GET /static/<name> — serves a browser script (or a CSS file extracted from
+// GET /static/<name> - serves a browser script (or a CSS file extracted from
 // one, e.g. calendar.css from calendar.client.ts's `import
 // "fullcalendar/skeleton.css"`) bundled at build time. Same cache story as the
 // design-system stylesheet: strong ETag + conditional-GET, with precompressed

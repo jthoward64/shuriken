@@ -47,12 +47,11 @@ spec:
           image: {{ include "shuriken.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
-          # The image's default CMD is `task docker:start`, which runs database
-          # migrations and then starts the server (see the app Dockerfile). When
-          # migrations are disabled, override the args to start the server only.
-          # Uses args, not command, so the base image's tini entrypoint is kept.
+          # With no arguments the image's executable applies database
+          # migrations and then serves (see the app Dockerfile). When
+          # migrations are disabled, `serve` starts the server only.
           {{- if not .Values.migrations.enabled }}
-          args: ["task", "start"]
+          args: ["serve"]
           {{- end }}
           envFrom:
             - configMapRef:
