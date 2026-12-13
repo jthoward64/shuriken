@@ -11,7 +11,7 @@ import {
 	sql,
 } from "drizzle-orm";
 import { Effect, Layer, Option } from "effect";
-import { DatabaseClient } from "#src/db/client.ts";
+import { DatabaseClient, type DbClient } from "#src/db/client.ts";
 import {
 	davAcl,
 	davCollection,
@@ -24,6 +24,7 @@ import {
 import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import type { PrincipalId, UuidString } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
+import { DEFAULT_ROLE } from "#src/services/role/policy.ts";
 import {
 	AclRepository,
 	type AclResourceRef,
@@ -261,43 +262,101 @@ const aclChain = (
 	)
 	SELECT kind, id FROM chain`;
 
-/** Granted privileges on a resource and its ACL ancestors; the SQL differs by whether the requester is authenticated */
+type PrivilegeParam = "principalId" | "resourceType" | "resourceId";
+const PRIVILEGE_PARAMS: ReadonlyArray<PrivilegeParam> = [
+	"principalId",
+	"resourceType",
+	"resourceId",
+];
+
+/** dav_acl grants on a resource and its ACL ancestors that reach the principal; differs by whether it is authenticated */
+const grantedPrivilegeFilter = (
+	db: DbClient,
+	isAuthenticated: boolean,
+	p: (name: PrivilegeParam) => Placeholder,
+): SQL | undefined =>
+	and(
+		sql`(${davAcl.resourceType}, ${davAcl.resourceId}) IN (${aclChain(p("resourceType"), p("resourceId"))})`,
+		eq(davAcl.grantDeny, "grant"),
+		or(
+			eq(davAcl.principalType, "all"),
+			isAuthenticated
+				? eq(davAcl.principalType, "authenticated")
+				: eq(davAcl.principalType, "unauthenticated"),
+			and(
+				eq(davAcl.principalType, "principal"),
+				or(
+					eq(davAcl.principalId, p("principalId")),
+					inArray(
+						davAcl.principalId,
+						db
+							.select({ id: group.principalId })
+							.from(group)
+							.innerJoin(membership, eq(membership.groupId, group.id))
+							.innerJoin(user, eq(user.id, membership.userId))
+							.where(eq(user.principalId, p("principalId"))),
+					),
+				),
+			),
+		),
+	);
+
 const effectivePrivileges = (isAuthenticated: boolean) =>
-	preparedQuery(["principalId", "resourceType", "resourceId"], (db, p) =>
+	preparedQuery(PRIVILEGE_PARAMS, (db, p) =>
 		db
 			.selectDistinct({ privilege: davAcl.privilege })
 			.from(davAcl)
-			.where(
-				and(
-					sql`(${davAcl.resourceType}, ${davAcl.resourceId}) IN (${aclChain(p("resourceType"), p("resourceId"))})`,
-					eq(davAcl.grantDeny, "grant"),
-					or(
-						eq(davAcl.principalType, "all"),
-						isAuthenticated
-							? eq(davAcl.principalType, "authenticated")
-							: eq(davAcl.principalType, "unauthenticated"),
-						and(
-							eq(davAcl.principalType, "principal"),
-							or(
-								eq(davAcl.principalId, p("principalId")),
-								inArray(
-									davAcl.principalId,
-									db
-										.select({ id: group.principalId })
-										.from(group)
-										.innerJoin(membership, eq(membership.groupId, group.id))
-										.innerJoin(user, eq(user.id, membership.userId))
-										.where(eq(user.principalId, p("principalId"))),
-								),
-							),
-						),
-					),
-				),
-			)
+			.where(grantedPrivilegeFilter(db, isAuthenticated, p))
 			.prepare(),
 	);
 const authenticatedPrivileges = effectivePrivileges(true);
 const anonymousPrivileges = effectivePrivileges(false);
+
+// One row per granted privilege, plus a row carrying the role when the principal has a user row
+const accessRows = preparedQuery(PRIVILEGE_PARAMS, (db, p) =>
+	db
+		.selectDistinct({
+			privilege: sql<string | null>`${davAcl.privilege}`,
+			role: sql<string | null>`null::text`,
+		})
+		.from(davAcl)
+		.where(grantedPrivilegeFilter(db, true, p))
+		.unionAll(
+			db
+				.select({
+					privilege: sql<string | null>`null::text`,
+					role: sql<string | null>`${user.role}`,
+				})
+				.from(user)
+				.where(eq(user.principalId, p("principalId")))
+				.limit(1),
+		)
+		.prepare(),
+);
+
+const getAccess = Effect.fn("AclRepository.getAccess")(
+	function* (principalId: PrincipalId, resource: AclResourceRef) {
+		const rows = yield* accessRows({
+			principalId,
+			resourceType: resource.resourceType,
+			resourceId: resource.resourceId,
+		});
+		const privileges: Array<DavPrivilege> = [];
+		let role: string = DEFAULT_ROLE;
+		for (const row of rows) {
+			if (row.role !== null) {
+				role = row.role;
+			}
+			if (row.privilege !== null) {
+				privileges.push(row.privilege as DavPrivilege);
+			}
+		}
+		return { role, privileges };
+	},
+	Effect.tapError((e) =>
+		Effect.logWarning("repo.acl.getAccess failed", e.cause),
+	),
+);
 
 const getEffectivePrivileges = Effect.fn(
 	"AclRepository.getEffectivePrivileges",
@@ -405,7 +464,7 @@ const getRoleForPrincipal = Effect.fn("AclRepository.getRoleForPrincipal")(
 	function* (principalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
 		const rows = yield* roleOf({ principalId });
-		return rows[0]?.role ?? "normal";
+		return rows[0]?.role ?? DEFAULT_ROLE;
 	},
 	Effect.tapError((e) =>
 		Effect.logWarning("repo.acl.getRoleForPrincipal failed", e.cause),
@@ -500,6 +559,8 @@ export const AclRepositoryLive = Layer.effect(
 			) => run(getGroupPrincipalIds(...args)),
 			getResourceParent: (...args: Parameters<typeof getResourceParent>) =>
 				run(getResourceParent(...args)),
+			getAccess: (...args: Parameters<typeof getAccess>) =>
+				run(getAccess(...args)),
 			getRoleForPrincipal: (...args: Parameters<typeof getRoleForPrincipal>) =>
 				run(getRoleForPrincipal(...args)),
 			batchGetGrantedPrivileges: (

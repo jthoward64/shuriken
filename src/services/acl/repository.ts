@@ -100,6 +100,18 @@ export interface AclRepositoryShape {
 	) => Effect.Effect<ReadonlyArray<DavPrivilege>, DatabaseError>;
 
 	/**
+	 * getEffectivePrivileges for an authenticated principal, together with its
+	 * role as getRoleForPrincipal reads it, in one round trip.
+	 */
+	readonly getAccess: (
+		principalId: PrincipalId,
+		resource: AclResourceRef,
+	) => Effect.Effect<
+		{ readonly role: string; readonly privileges: ReadonlyArray<DavPrivilege> },
+		DatabaseError
+	>;
+
+	/**
 	 * Get the principal IDs of all groups the given user principal belongs to.
 	 * Used by the service to expand the principal set before privilege checks.
 	 */

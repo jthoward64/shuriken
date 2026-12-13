@@ -91,6 +91,41 @@ const resourceParent = (
 	return Option.none();
 };
 
+/** Grants on the resource and its ancestors reaching the principal or its groups */
+const effectivePrivilegesOf = (
+	stores: TestStores,
+	principalId: PrincipalId,
+	resource: {
+		readonly resourceId: UuidString;
+		readonly resourceType: ResourceType;
+	},
+	isAuthenticated: boolean,
+): ReadonlyArray<DavPrivilege> => {
+	const principalIds = [
+		principalId,
+		...groupPrincipalIdsOf(stores, principalId),
+	];
+	const granted = new Set<DavPrivilege>();
+	let current: Option.Option<ParentRef> = Option.some({
+		id: resource.resourceId,
+		type: resource.resourceType,
+	});
+	while (Option.isSome(current)) {
+		const { id, type } = current.value;
+		for (const ace of stores.acl.get(id) ?? []) {
+			if (
+				ace.resourceType === type &&
+				ace.grantDeny === "grant" &&
+				matchesPrincipal(ace, principalIds, isAuthenticated)
+			) {
+				granted.add(ace.privilege as DavPrivilege);
+			}
+		}
+		current = resourceParent(stores, id, type);
+	}
+	return [...granted];
+};
+
 export const makeAclRepo = (stores: TestStores): AclRepositoryShape => ({
 	getAces: (resourceId, resourceType) =>
 		Effect.succeed(
@@ -198,31 +233,17 @@ export const makeAclRepo = (stores: TestStores): AclRepositoryShape => ({
 		),
 
 	getEffectivePrivileges: (principalId, resource, isAuthenticated) =>
-		Effect.sync(() => {
-			const principalIds = [
-				principalId,
-				...groupPrincipalIdsOf(stores, principalId),
-			];
-			const granted = new Set<DavPrivilege>();
-			let current: Option.Option<ParentRef> = Option.some({
-				id: resource.resourceId,
-				type: resource.resourceType,
-			});
-			while (Option.isSome(current)) {
-				const { id, type } = current.value;
-				for (const ace of stores.acl.get(id) ?? []) {
-					if (
-						ace.resourceType === type &&
-						ace.grantDeny === "grant" &&
-						matchesPrincipal(ace, principalIds, isAuthenticated)
-					) {
-						granted.add(ace.privilege as DavPrivilege);
-					}
-				}
-				current = resourceParent(stores, id, type);
-			}
-			return [...granted];
-		}),
+		Effect.sync(() =>
+			effectivePrivilegesOf(stores, principalId, resource, isAuthenticated),
+		),
+
+	getAccess: (principalId, resource) =>
+		Effect.sync(() => ({
+			role:
+				allUsers(stores).find((u) => u.principalId === principalId)?.role ??
+				DEFAULT_ROLE,
+			privileges: effectivePrivilegesOf(stores, principalId, resource, true),
+		})),
 
 	getGroupPrincipalIds: (userPrincipalId) =>
 		Effect.sync(() => groupPrincipalIdsOf(stores, userPrincipalId)),

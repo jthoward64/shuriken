@@ -238,7 +238,10 @@ export const AclServiceLive = Layer.effect(
 					});
 					// Role-based short-circuit (super_admin et al). Skips the
 					// ACE evaluation entirely.
-					const role = yield* repo.getRoleForPrincipal(principalId);
+					const { role, privileges: granted } = yield* repo.getAccess(
+						principalId,
+						{ resourceId, resourceType },
+					);
 					if (bypassesAclCheck(role)) {
 						yield* Metric.update(
 							Metric.withAttributes(aclChecksTotal, {
@@ -249,11 +252,6 @@ export const AclServiceLive = Layer.effect(
 						return;
 					}
 					const containers = expandContainers(privilege);
-					const granted = yield* repo.getEffectivePrivileges(
-						principalId,
-						{ resourceId, resourceType },
-						true,
-					);
 					if (!granted.some((p) => containers.includes(p))) {
 						yield* Effect.logDebug("acl.check: denied", {
 							principalId,

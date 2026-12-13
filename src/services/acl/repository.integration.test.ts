@@ -766,4 +766,89 @@ describe("AclRepository.getEffectivePrivileges (integration)", () => {
 		);
 		expect(result).toEqual(["DAV:read"]);
 	});
+	it("getAccess returns the role alongside the effective privileges", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const userRepo = yield* UserRepository;
+				const collectionRepo = yield* CollectionRepository;
+				const aclRepo = yield* AclRepository;
+
+				const { principal: owner } = yield* userRepo.create({
+					slug: Slug("ga-admin"),
+					email: Email("ga-admin@example.com"),
+					credentials: [],
+					role: "super_admin",
+				});
+				const calendar = yield* collectionRepo.insert({
+					ownerPrincipalId: PrincipalId(owner.id),
+					collectionType: "calendar",
+					slug: Slug("ga-cal"),
+				});
+				const self = { type: "principal" as const, id: owner.id };
+				yield* aclRepo.grantAce(grant("principal", owner.id, "DAV:all", self));
+				yield* aclRepo.grantAce(
+					grant("collection", calendar.id, "DAV:read", { type: "all" }),
+				);
+				yield* aclRepo.grantAce(
+					grant("collection", calendar.id, "DAV:bind", self),
+				);
+
+				return yield* aclRepo.getAccess(PrincipalId(owner.id), {
+					resourceId: calendar.id,
+					resourceType: "collection",
+				});
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result.role).toBe("super_admin");
+		expect([...result.privileges].sort()).toEqual([
+			"DAV:all",
+			"DAV:bind",
+			"DAV:read",
+		]);
+	});
+
+	it("getAccess returns the role when nothing is granted", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const userRepo = yield* UserRepository;
+				const aclRepo = yield* AclRepository;
+				const { principal } = yield* userRepo.create({
+					slug: Slug("ga-bare"),
+					email: Email("ga-bare@example.com"),
+					credentials: [],
+					role: "admin",
+				});
+				return yield* aclRepo.getAccess(PrincipalId(principal.id), {
+					resourceId: crypto.randomUUID(),
+					resourceType: "collection",
+				});
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result).toEqual({ role: "admin", privileges: [] });
+	});
+
+	it("getAccess falls back to the default role for a principal with no user row", async () => {
+		const result = await runSuccess(
+			Effect.gen(function* () {
+				const groupRepo = yield* GroupRepository;
+				const aclRepo = yield* AclRepository;
+				const team = yield* groupRepo.create({ slug: Slug("ga-team") });
+				const resourceId = crypto.randomUUID();
+				yield* aclRepo.grantAce(
+					grant("collection", resourceId, "DAV:read", {
+						type: "principal",
+						id: team.principal.id,
+					}),
+				);
+				return yield* aclRepo.getAccess(PrincipalId(team.principal.id), {
+					resourceId,
+					resourceType: "collection",
+				});
+			}).pipe(Effect.orDie),
+			layer,
+		);
+		expect(result).toEqual({ role: "normal", privileges: ["DAV:read"] });
+	});
 });

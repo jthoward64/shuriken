@@ -221,6 +221,7 @@ const stubLayers = Layer.mergeAll(
 		getGroupPrincipalIds: () => Effect.succeed([]),
 		batchGetGrantedPrivileges: die,
 		getResourceParent: die,
+		getAccess: die,
 		getRoleForPrincipal: () => Effect.succeed(DEFAULT_ROLE),
 	}),
 	Layer.succeed(CollectionRepoTag, {
