@@ -55,7 +55,6 @@
 		"preact-render-to-string": "^6.5.11",
 		"rrule-temporal": "^2.3.1",
 		"sanitize-html": "^2.13.1",
-		"temporal-polyfill": "^1.0.1",
 		"timezones-ical-library": "^2.2.1"
 	},
 	"devDependencies": {
@@ -80,6 +79,7 @@
 		"postcss": "^8.4.49",
 		"postgres": "^3.4.9",
 		"tailwindcss": "^3.4.17",
+		"temporal-polyfill": "^1.0.1",
 		"typescript": "7.0.2",
 		"vitest": "5.1.2"
 	},
