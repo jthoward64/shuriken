@@ -18,7 +18,6 @@ const noFilesLayer = Layer.succeed(FileService, {
 	readBytes: () => Effect.die("stub"),
 	exists: () => Effect.succeed(false),
 	mimeType: () => undefined,
-	glob: () => Effect.succeed([]),
 });
 
 const CONTENT = new TextEncoder().encode("console.log('hi')");
@@ -28,7 +27,6 @@ const oneFileLayer = Layer.succeed(FileService, {
 	readBytes: () => Effect.succeed(CONTENT),
 	exists: () => Effect.succeed(true),
 	mimeType: () => "text/javascript; charset=utf-8",
-	glob: () => Effect.succeed([]),
 });
 
 const run = (

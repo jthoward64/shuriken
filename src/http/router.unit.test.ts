@@ -381,7 +381,6 @@ const stubLayers = Layer.mergeAll(
 		readBytes: die,
 		exists: () => Effect.succeed(false),
 		mimeType: () => undefined,
-		glob: () => Effect.succeed([]),
 	}),
 	Layer.succeed(CssService, { css: "", etag: '"test"' }),
 	Layer.succeed(ClientJsService, { assets: new Map() }),

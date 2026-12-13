@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { dirname, fromFileUrl, join, resolve } from "@std/path";
 import { Option } from "effect";
 import type { AppConfigType } from "#src/config.ts";
+import { fromFileUrl, join, resolve } from "#src/platform/path.ts";
 
 // ---------------------------------------------------------------------------
 // Locates the directory holding the UI's on-disk assets (the compiled
@@ -17,7 +17,7 @@ import type { AppConfigType } from "#src/config.ts";
 // override in one place instead of at each asset call site.
 // ---------------------------------------------------------------------------
 
-const DERIVED_ROOT = resolve(dirname(fromFileUrl(import.meta.url)), "static");
+const DERIVED_ROOT = fromFileUrl(new URL("static", import.meta.url));
 
 /** Absolute path to the UI static asset directory. */
 export const uiAssetRoot = (config: AppConfigType): string =>

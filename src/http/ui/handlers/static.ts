@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { isAbsolute, relative, resolve } from "@std/path";
 import { Effect } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import type { InternalError } from "#src/domain/errors.ts";
@@ -9,6 +8,7 @@ import { HTTP_NOT_MODIFIED, HTTP_OK } from "#src/http/status.ts";
 import { strongEtag } from "#src/http/ui/asset-etag.ts";
 import { uiAssetRoot } from "#src/http/ui/asset-root.ts";
 import { FileService } from "#src/platform/file.ts";
+import { isAbsolute, relative, resolve } from "#src/platform/path.ts";
 
 const STATIC_PREFIX = /^\/static\//u;
 

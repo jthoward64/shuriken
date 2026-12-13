@@ -9,6 +9,7 @@
 // the client sources (or a writable filesystem) at runtime. Run with:
 // `deno task ui:js` — the Docker build and the `dev` task both do.
 
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleClient } from "#src/http/ui/client/compile.ts";
@@ -19,7 +20,7 @@ const ROOT = path.resolve(HERE, "..");
 const CLIENT_DIR = path.join(ROOT, "src/http/ui/client");
 const OUT_DIR = path.join(ROOT, "src/http/ui/static");
 
-await Deno.mkdir(OUT_DIR, { recursive: true });
+await mkdir(OUT_DIR, { recursive: true });
 
 for (const { name, entry } of ENTRIES) {
 	const { js, css } = await bundleClient({
@@ -27,7 +28,7 @@ for (const { name, entry } of ENTRIES) {
 	});
 
 	const jsOut = path.join(OUT_DIR, name);
-	await Deno.writeTextFile(jsOut, js);
+	await writeFile(jsOut, js);
 	console.log(`wrote ${jsOut} (${js.length} bytes)`);
 
 	// Entries that import a stylesheet for side effect emit one alongside the
@@ -35,11 +36,11 @@ for (const { name, entry } of ENTRIES) {
 	// remove it rather than let ClientJsService pick it up.
 	const cssOut = path.join(OUT_DIR, cssNameFor(name));
 	if (css === undefined) {
-		await Deno.remove(cssOut).catch(() => {
+		await rm(cssOut).catch(() => {
 			/* nothing to clean up */
 		});
 		continue;
 	}
-	await Deno.writeTextFile(cssOut, css);
+	await writeFile(cssOut, css);
 	console.log(`wrote ${cssOut} (${css.length} bytes)`);
 }

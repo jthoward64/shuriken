@@ -4,6 +4,7 @@
 // Rasterizes assets/logo/logo.svg into the favicon/PNG set the web UI and
 // docs site link to. Re-run this whenever logo.svg changes: `deno task icons`.
 
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
@@ -33,7 +34,7 @@ const ICO_SIZES: ReadonlyArray<number> = [
 	ICO_SIZE_LARGE,
 ];
 
-const svg = await Deno.readTextFile(SVG_PATH);
+const svg = await readFile(SVG_PATH, "utf8");
 
 const renderPng = (size: number): Buffer => {
 	const resvg = new Resvg(svg, { fitTo: { mode: "width", value: size } });
@@ -42,12 +43,12 @@ const renderPng = (size: number): Buffer => {
 
 for (const { size, file } of PNG_SIZES) {
 	const out = path.join(LOGO_DIR, file);
-	await Deno.writeFile(out, new Uint8Array(renderPng(size)));
+	await writeFile(out, new Uint8Array(renderPng(size)));
 	console.log(`wrote ${out}`);
 }
 
 const icoBuffers = ICO_SIZES.map((size) => renderPng(size));
 const icoBuffer = await pngToIco(icoBuffers);
 const icoOut = path.join(LOGO_DIR, "logo.ico");
-await Deno.writeFile(icoOut, new Uint8Array(icoBuffer));
+await writeFile(icoOut, new Uint8Array(icoBuffer));
 console.log(`wrote ${icoOut}`);

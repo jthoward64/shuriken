@@ -6,8 +6,10 @@
 // (a handful of users) and the full 250-user run use the same script.
 // ---------------------------------------------------------------------------
 
+import process from "node:process";
+
 const int = (name: string, fallback: number): number => {
-	const raw = Deno.env.get(name);
+	const raw = process.env[name];
 	if (raw === undefined || raw.trim() === "") {
 		return fallback;
 	}
@@ -16,7 +18,7 @@ const int = (name: string, fallback: number): number => {
 };
 
 const float = (name: string, fallback: number): number => {
-	const raw = Deno.env.get(name);
+	const raw = process.env[name];
 	if (raw === undefined || raw.trim() === "") {
 		return fallback;
 	}

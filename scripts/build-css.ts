@@ -8,6 +8,7 @@
 // (~36 MB of heap) out of the long-lived server process. Run with:
 // `deno task ui:css` — the Docker build and the `dev` task both do.
 
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { compileCss } from "#src/http/ui/css/compile.ts";
@@ -18,10 +19,10 @@ const INPUT_CSS = path.join(ROOT, "src/http/ui/styles/input.css");
 const UI_DIR = path.join(ROOT, "src/http/ui");
 const OUT = path.join(ROOT, "src/http/ui/static/app.css");
 
-const input = await Deno.readTextFile(INPUT_CSS);
+const input = await readFile(INPUT_CSS, "utf8");
 const css = await compileCss({ input, uiDir: UI_DIR });
 
-await Deno.mkdir(path.dirname(OUT), { recursive: true });
-await Deno.writeTextFile(OUT, css);
+await mkdir(path.dirname(OUT), { recursive: true });
+await writeFile(OUT, css);
 
 console.log(`wrote ${OUT} (${css.length} bytes)`);

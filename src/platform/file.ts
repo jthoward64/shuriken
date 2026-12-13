@@ -3,8 +3,6 @@
 
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { relative } from "node:path";
-import { expandGlob } from "@std/fs";
 import { Context, Effect, Layer } from "effect";
 import { InternalError } from "#src/domain/errors.ts";
 
@@ -20,11 +18,6 @@ export interface FileServiceShape {
 	) => Effect.Effect<Uint8Array, InternalError>;
 	readonly exists: (path: string) => Effect.Effect<boolean, never>;
 	readonly mimeType: (path: string) => string | undefined;
-	/** Enumerate files matching a glob pattern relative to cwd. */
-	readonly glob: (
-		pattern: string,
-		cwd?: string,
-	) => Effect.Effect<ReadonlyArray<string>, InternalError>;
 }
 
 export class FileService extends Context.Service<
@@ -67,7 +60,7 @@ const mimeForPath = (path: string): string | undefined => {
 };
 
 // ---------------------------------------------------------------------------
-// Live implementation — node:fs + @std/fs (portable across Deno/Node).
+// Live implementation — node:fs (portable across Bun/Node).
 // ---------------------------------------------------------------------------
 
 export const FileServiceLive = Layer.succeed(FileService, {
@@ -86,21 +79,4 @@ export const FileServiceLive = Layer.succeed(FileService, {
 	exists: (path) => Effect.sync(() => existsSync(path)),
 
 	mimeType: (path) => mimeForPath(path),
-
-	glob: (pattern, cwd) =>
-		Effect.tryPromise({
-			try: async () => {
-				const root = cwd ?? ".";
-				const out: Array<string> = [];
-				for await (const entry of expandGlob(pattern, {
-					root,
-					includeDirs: false,
-				})) {
-					// Match Bun.Glob.scanSync semantics: paths relative to cwd.
-					out.push(relative(root, entry.path));
-				}
-				return out;
-			},
-			catch: (e) => new InternalError({ cause: e }),
-		}),
 });

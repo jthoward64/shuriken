@@ -18,6 +18,7 @@
 // scripts/seed/layer.ts for the lean layer composition this implies.
 // ---------------------------------------------------------------------------
 
+import process from "node:process";
 import { Effect, ManagedRuntime } from "effect";
 import { loadSeedConfig } from "./seed/config.ts";
 import { seedContacts } from "./seed/contacts.ts";
@@ -133,5 +134,5 @@ const runtime = ManagedRuntime.make(SeedLayer);
 
 runtime.runPromise(program()).catch((err) => {
 	console.error("seed: failed", err);
-	Deno.exit(1);
+	process.exit(1);
 });

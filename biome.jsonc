@@ -485,6 +485,7 @@
 				"src/platform/**",
 				"src/testing/**",
 				"scripts/**",
+				"drizzle.config.ts",
 				"docs-site/**",
 				"**/*.test.ts"
 			],
@@ -492,6 +493,17 @@
 				"rules": {
 					"correctness": {
 						"noNodejsModules": "off"
+					}
+				}
+			}
+		},
+		{
+			// CLI scripts and drizzle-kit's config run outside the app's Effect Config
+			"includes": ["scripts/**", "drizzle.config.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noProcessEnv": "off"
 					}
 				}
 			}

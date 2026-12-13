@@ -165,7 +165,6 @@ export const makeScriptRunnerLayer = (overrides?: Partial<AppConfigType>) => {
 			readBytes: () => Effect.die("stub"),
 			exists: () => Effect.succeed(false),
 			mimeType: () => undefined,
-			glob: () => Effect.succeed([]),
 		}),
 		Layer.succeed(CssService, { css: "", etag: '"test"' }),
 		Layer.succeed(ClientJsService, { assets: new Map() }),

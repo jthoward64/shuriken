@@ -16,12 +16,13 @@
 // `deno task db:reset`. Pair with `deno task migrations:run` for a fresh DB.
 // ---------------------------------------------------------------------------
 
+import process from "node:process";
 import postgres from "postgres";
 
-const url = Deno.env.get("DATABASE_URL");
+const url = process.env.DATABASE_URL;
 if (!url) {
 	console.error("db:reset: DATABASE_URL is not set");
-	Deno.exit(1);
+	process.exit(1);
 }
 
 const sql = postgres(url, { max: 1 });
@@ -36,7 +37,7 @@ try {
 } catch (err) {
 	console.error("db:reset failed:", err);
 	await sql.end();
-	Deno.exit(1);
+	process.exit(1);
 }
 
 await sql.end();
