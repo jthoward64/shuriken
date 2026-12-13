@@ -1,7 +1,5 @@
 {
-	// Use IntelliSense to learn about possible attributes.
-	// Hover to view descriptions of existing attributes.
-	// For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+	// Bun's inspector speaks the WebKit protocol, which the built-in Node debugger cannot attach to, so these debug under Node
 	"version": "0.2.0",
 	"configurations": [
 		{
@@ -10,37 +8,31 @@
 			"name": "Debug File",
 			"program": "${file}",
 			"cwd": "${workspaceFolder}",
-			"runtimeExecutable": "deno",
-			"runtimeArgs": ["run", "--inspect-wait", "--allow-all"],
-			"attachSimplePort": 9229
+			"envFile": "${workspaceFolder}/.env"
 		},
 		{
 			"type": "node",
 			"request": "launch",
 			"name": "Debug Test File",
-			"program": "${file}",
+			"program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+			"args": ["run", "${relativeFile}", "--no-file-parallelism"],
 			"cwd": "${workspaceFolder}",
-			"runtimeExecutable": "deno",
-			"runtimeArgs": ["test", "--inspect-wait", "--allow-all", "--no-check"],
-			"attachSimplePort": 9229
+			"envFile": "${workspaceFolder}/.env",
+			"autoAttachChildProcesses": true,
+			"smartStep": true,
+			"console": "integratedTerminal"
 		},
 		{
 			"type": "node",
 			"request": "launch",
 			"name": "Debug Application",
-			"program": "${workspaceFolder}/src/index.ts",
+			"preLaunchTask": "npm: bundle:node",
+			"program": "${workspaceFolder}/dist/server.node.mjs",
 			"cwd": "${workspaceFolder}",
-			"runtimeExecutable": "deno",
-			"runtimeArgs": [
-				"run",
-				"--inspect-wait",
-				"--allow-net",
-				"--allow-env",
-				"--allow-read",
-				"--allow-sys",
-				"--env-file=.env"
-			],
-			"attachSimplePort": 9229
+			"envFile": "${workspaceFolder}/.env",
+			"env": { "UI_ASSET_ROOT": "${workspaceFolder}/src/http/ui/static" },
+			"sourceMaps": true,
+			"outFiles": ["${workspaceFolder}/dist/**/*.mjs"]
 		}
 	]
 }
