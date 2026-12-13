@@ -3,7 +3,7 @@
 
 // biome-ignore-all lint/performance/noBarrelFile: the service tags are re-exported for handler R-type annotations
 import { Effect, Layer, Logger } from "effect";
-import { DevTools } from "effect/unstable/devtools";
+import { DevTools } from "effect/devtools";
 import { CompositeAuthLayer } from "#src/auth/index.ts";
 import { AppConfigLive, AppConfigService, LogLevelLive } from "#src/config.ts";
 import {

@@ -29,7 +29,7 @@ import { InstanceService } from "#src/services/instance/service.ts";
 
 // Non-text values are folded into the dedup fingerprint by their JSON form,
 // which is what the fingerprint has always hashed.
-const encodeUnknown = Schema.encodeSync(Schema.UnknownFromJsonString);
+const encodeUnknown = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const LINE_BREAK = /\r?\n/u;
 

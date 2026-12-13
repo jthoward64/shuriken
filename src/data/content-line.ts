@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Option, Schema, SchemaGetter, SchemaIssue } from "effect";
+import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect";
 
 const NEEDS_ESCAPE = /[\^"\n]/u;
 const NEEDS_QUOTING = /[;:,]/u;
@@ -295,22 +295,28 @@ export const ContentLinesCodec: Schema.Codec<
 	string
 > = Schema.String.pipe(
 	Schema.decodeTo(Schema.Array(ContentLineSchema), {
-		decode: SchemaGetter.transformOrFail((text: string) =>
+		decode: SchemaGetter.transformEffect((text: string) =>
 			Effect.try({
 				try: () => splitAndUnfold(text).map(parseLogicalLine),
 				catch: (e) =>
-					new SchemaIssue.InvalidValue(Option.some(text), {
-						message: String(e),
-					}),
+					new SchemaIssue.InvalidValue(
+						{
+							message: String(e),
+						},
+						text,
+					),
 			}),
 		),
-		encode: SchemaGetter.transformOrFail((lines: ReadonlyArray<ContentLine>) =>
+		encode: SchemaGetter.transformEffect((lines: ReadonlyArray<ContentLine>) =>
 			Effect.try({
 				try: () => serializeContentLines(lines),
 				catch: (e) =>
-					new SchemaIssue.InvalidValue(Option.some(lines), {
-						message: String(e),
-					}),
+					new SchemaIssue.InvalidValue(
+						{
+							message: String(e),
+						},
+						lines,
+					),
 			}),
 		),
 	}),

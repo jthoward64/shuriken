@@ -11,11 +11,10 @@
 // is the faithful iCalendar reading of the value — and the only representation
 // that admits floating items.
 //
-// postgres.js and PGlite both surface a composite-array column as the same raw
-// Postgres text literal and accept the same on input, e.g.
+// Every driver accepts the raw Postgres text literal on input, e.g.
 //   {"(\"2023-11-05 01:00:00\",UTC)","(\"2024-11-03 01:00:00\",)"}
-// so this codec maps that text ⇄ Temporal values with no driver-level type
-// registration. Two quoting levels are in play: array elements use backslash
+// and PGlite returns the same text, so this codec maps that text ⇄ Temporal
+// values. Two quoting levels are in play: array elements use backslash
 // escaping; composite record fields use doubled-quote ("") escaping.
 // ---------------------------------------------------------------------------
 
@@ -24,17 +23,21 @@ export const COMPOSITE_TYPE = "dav_datetime";
 
 export type DatetimeListItem = Temporal.ZonedDateTime | Temporal.PlainDateTime;
 
-interface WallZone {
+/** One `dav_datetime` record: ISO wall time plus zone id, NULL when floating */
+export interface DatetimeRecord {
 	readonly wall: string;
 	readonly zone: string | null;
 }
 
-const toWallZone = (item: DatetimeListItem): WallZone =>
+const toDatetimeRecord = (item: DatetimeListItem): DatetimeRecord =>
 	"timeZoneId" in item
 		? { wall: item.toPlainDateTime().toString(), zone: item.timeZoneId }
 		: { wall: item.toString(), zone: null };
 
-const fromWallZone = ({ wall, zone }: WallZone): DatetimeListItem => {
+const fromDatetimeRecord = ({
+	wall,
+	zone,
+}: DatetimeRecord): DatetimeListItem => {
 	const plain = Temporal.PlainDateTime.from(wall);
 	return zone === null ? plain : plain.toZonedDateTime(zone);
 };
@@ -46,7 +49,7 @@ const quoteRecordField = (s: string): string =>
 	`"${s.replace(/\\/gu, "\\\\").replace(/"/gu, '""')}"`;
 
 /** A `(wall,zone)` record; a NULL zone is an empty (unquoted) trailing field. */
-const serializeRecord = ({ wall, zone }: WallZone): string =>
+const serializeRecord = ({ wall, zone }: DatetimeRecord): string =>
 	`(${quoteRecordField(wall)},${zone === null ? "" : quoteRecordField(zone)})`;
 
 /** Quote an array element (backslash escaping). */
@@ -57,7 +60,7 @@ export const serializeDatetimeArray = (
 	items: ReadonlyArray<DatetimeListItem>,
 ): string =>
 	`{${items
-		.map((item) => quoteArrayElement(serializeRecord(toWallZone(item))))
+		.map((item) => quoteArrayElement(serializeRecord(toDatetimeRecord(item))))
 		.join(",")}}`;
 
 // --- parse ---
@@ -155,7 +158,7 @@ const unquoteRecordField = (f: string): string =>
 		? f.slice(1, -1).replace(/""/gu, '"')
 		: f;
 
-const parseRecord = (record: string): WallZone => {
+const parseRecord = (record: string): DatetimeRecord => {
 	const fields = splitRecordFields(record.slice(1, -1));
 	const zoneRaw = fields[1] ?? "";
 	return {
@@ -166,7 +169,7 @@ const parseRecord = (record: string): WallZone => {
 
 /** Parse one array element (a record literal, possibly still array-quoted). */
 const parseElement = (raw: string): DatetimeListItem =>
-	fromWallZone(parseRecord(unquoteArrayElement(raw)));
+	fromDatetimeRecord(parseRecord(unquoteArrayElement(raw)));
 
 /** Parse the full `{...}` composite-array text into items. */
 export const parseDatetimeArray = (text: string): Array<DatetimeListItem> => {
@@ -179,13 +182,17 @@ export const parseDatetimeArray = (text: string): Array<DatetimeListItem> => {
 
 /**
  * Map a driver-returned value to items. Drivers disagree on the shape of a
- * composite-array column: postgres.js and raw PGlite return the full `{...}`
- * text, while the @effect/sql clients pre-split it into an array of record
- * literals. Accept both.
+ * composite-array column: raw PGlite returns the full `{...}` text,
+ * `@effect/sql-pglite` pre-splits it into record literals, and
+ * `@effect/sql-pg` decodes the binary records (see db/pg-types.ts).
  */
 export const parseDatetimeArrayValue = (
-	value: string | ReadonlyArray<string>,
+	value: string | ReadonlyArray<string | DatetimeRecord>,
 ): Array<DatetimeListItem> =>
 	typeof value === "string"
 		? parseDatetimeArray(value)
-		: value.map(parseElement);
+		: value.map((item) =>
+				typeof item === "string"
+					? parseElement(item)
+					: fromDatetimeRecord(item),
+			);

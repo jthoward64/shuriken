@@ -12,8 +12,8 @@
 //             still go out.
 // ---------------------------------------------------------------------------
 
-import { PgClient } from "@effect/sql-pg";
-import { Duration, Effect, Layer, Queue, Schedule, Stream } from "effect";
+import { Duration, Effect, Layer, Queue, Schedule } from "effect";
+import { forwardNotifications } from "#src/db/listen.ts";
 import { traced } from "#src/observability/traced.ts";
 import { OUTBOX_BATCH_SIZE } from "./outbox-delivery.ts";
 import { SchedulingService } from "./service.ts";
@@ -42,19 +42,14 @@ const drainUntilQuiet = traced("scheduling.outbox.drainUntilQuiet")(
 );
 
 const startListener = traced("scheduling.outbox.startListener")(function* () {
-	const sql = yield* PgClient.PgClient;
 	// Sliding capacity 1: a notification only says "there is work"
 	const signal = yield* Queue.sliding<void>(1);
 
-	yield* sql.listen(CHANNEL).pipe(
-		Stream.runForEach(() => Queue.offer(signal, undefined)),
-		Effect.catchCause((cause) =>
-			Effect.logWarning("scheduling.outbox.listen: dropped, reconnecting", {
-				cause,
-			}),
-		),
-		Effect.repeat(Schedule.spaced(RECONNECT_DELAY)),
-		Effect.forkScoped,
+	yield* forwardNotifications(
+		CHANNEL,
+		signal,
+		RECONNECT_DELAY,
+		"scheduling.outbox.listen",
 	);
 
 	yield* Effect.gen(function* () {

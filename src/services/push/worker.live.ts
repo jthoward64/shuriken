@@ -16,14 +16,14 @@
 //             drains as a safety net in case a notification was missed while
 //             the listener was reconnecting.
 //
-// `PgClient.listen` takes its own connection, so the LISTEN never occupies a
-// pool slot that queries need, and the channel is what the push triggers
-// signal - see the push triggers migration.
+// `PgClient.listen` holds one pool connection for the process lifetime (the
+// pool is sized for it, see db/client.ts), and the channel is what the push
+// triggers signal - see the push triggers migration.
 // ---------------------------------------------------------------------------
 
-import { PgClient } from "@effect/sql-pg";
-import { Duration, Effect, Layer, Queue, Schedule, Stream } from "effect";
+import { Duration, Effect, Layer, Queue, Schedule } from "effect";
 import { AppConfigService } from "#src/config.ts";
+import { forwardNotifications } from "#src/db/listen.ts";
 import { traced } from "#src/observability/traced.ts";
 import { drainOnce } from "#src/services/push/drain.ts";
 import { broadcastKeyRotation } from "#src/services/push/key-rotation.ts";
@@ -76,19 +76,16 @@ const sweepOnce = traced("push.sweepOnce")(function* () {
 
 const startListener = traced("push.startListener")(function* () {
 	const config = yield* AppConfigService;
-	const sql = yield* PgClient.PgClient;
 
 	// Sliding capacity 1: the burst's job is only to say "there is work", so
 	// extra notifications during a pass can be dropped rather than queued
 	const signal = yield* Queue.sliding<void>(1);
 
-	yield* sql.listen(CHANNEL).pipe(
-		Stream.runForEach(() => Queue.offer(signal, undefined)),
-		Effect.catchCause((cause) =>
-			Effect.logWarning("push.listen: dropped, reconnecting", { cause }),
-		),
-		Effect.repeat(Schedule.spaced(Duration.millis(RECONNECT_DELAY_MS))),
-		Effect.forkScoped,
+	yield* forwardNotifications(
+		CHANNEL,
+		signal,
+		Duration.millis(RECONNECT_DELAY_MS),
+		"push.listen",
 	);
 
 	yield* Effect.gen(function* () {

@@ -7,6 +7,7 @@ import { Redacted } from "effect";
 import {
 	COMPOSITE_TYPE,
 	type DatetimeListItem,
+	type DatetimeRecord,
 	parseDatetimeArrayValue,
 	serializeDatetimeArray,
 } from "./datetime-list-codec.ts";
@@ -85,8 +86,8 @@ export const tsvector = customType<{ data: string }>({
 	dataType: () => "tsvector",
 });
 
-/** bytea → Buffer */
-export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+/** bytea → Uint8Array */
+export const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({
 	dataType: () => "bytea",
 });
 
@@ -95,13 +96,13 @@ export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
  * zone). Each item is a ZonedDateTime (zoned) or PlainDateTime (floating).
  *
  * toDriver always emits the `{...}` composite-array literal (accepted by every
- * driver). fromDriver must cope with both shapes drivers return for a composite
- * array: the full `{...}` text (postgres.js, raw PGlite) or a pre-split array of
- * record literals (the @effect/sql clients). See ./datetime-list-codec.ts.
+ * driver). fromDriver accepts every shape the drivers return for a composite
+ * array: the full `{...}` text, record literals, or decoded records. See
+ * ./datetime-list-codec.ts.
  */
 export const datetimeList = customType<{
 	data: ReadonlyArray<DatetimeListItem>;
-	driverData: string | ReadonlyArray<string>;
+	driverData: string | ReadonlyArray<string | DatetimeRecord>;
 }>({
 	dataType: () => `${COMPOSITE_TYPE}[]`,
 	toDriver: (items) => serializeDatetimeArray(items),

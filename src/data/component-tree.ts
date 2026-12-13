@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Option, Schema, SchemaGetter, SchemaIssue } from "effect";
+import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect";
 import {
 	type ContentLine,
 	ContentLineSchema,
@@ -137,22 +137,28 @@ export const RawComponentCodec: Schema.Codec<
 	ReadonlyArray<ContentLine>
 > = Schema.Array(ContentLineSchema).pipe(
 	Schema.decodeTo(RawComponentSchema, {
-		decode: SchemaGetter.transformOrFail((lines: ReadonlyArray<ContentLine>) =>
+		decode: SchemaGetter.transformEffect((lines: ReadonlyArray<ContentLine>) =>
 			Effect.try({
 				try: () => buildTree(lines),
 				catch: (e) =>
-					new SchemaIssue.InvalidValue(Option.some(lines), {
-						message: String(e),
-					}),
+					new SchemaIssue.InvalidValue(
+						{
+							message: String(e),
+						},
+						lines,
+					),
 			}),
 		),
-		encode: SchemaGetter.transformOrFail((component: RawComponent) =>
+		encode: SchemaGetter.transformEffect((component: RawComponent) =>
 			Effect.try({
 				try: () => flattenTree(component),
 				catch: (e) =>
-					new SchemaIssue.InvalidValue(Option.some(component), {
-						message: String(e),
-					}),
+					new SchemaIssue.InvalidValue(
+						{
+							message: String(e),
+						},
+						component,
+					),
 			}),
 		),
 	}),

@@ -4,21 +4,18 @@
 import { PgClient } from "@effect/sql-pg";
 import { expect } from "@std/expect";
 import { describe, it } from "@std/testing/bdd";
-import { Effect, Fiber, ManagedRuntime, Stream } from "effect";
+import { Effect, ManagedRuntime, Queue } from "effect";
 import { makePgliteDatabaseLayer } from "#src/testing/pglite.ts";
 
 // @effect/sql-pg's listen drops a notification with an empty payload, so a worker woken by one would only ever run on its sweep; PGlite delivers either, which is why this asserts on the payload itself
 const firstPayload = (channel: string, fire: ReadonlyArray<string>) =>
 	Effect.gen(function* () {
 		const sql = yield* PgClient.PgClient;
-		const received = yield* sql
-			.listen(channel)
-			.pipe(Stream.take(1), Stream.runCollect, Effect.forkScoped);
-		yield* Effect.sleep("50 millis");
+		const notifications = yield* sql.listen(channel);
 		for (const statement of fire) {
 			yield* sql.unsafe(statement);
 		}
-		const [payload] = yield* Fiber.join(received);
+		const { payload } = yield* Queue.take(notifications);
 		return payload;
 	}).pipe(Effect.scoped, Effect.timeout("5 seconds"));
 

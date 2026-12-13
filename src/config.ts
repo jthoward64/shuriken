@@ -32,14 +32,14 @@ import {
 
 // JSON-valued env vars: malformed text decodes to None so boot never fails on it
 const decodeJsonValue = Schema.decodeUnknownOption(
-	Schema.UnknownFromJsonString,
+	Schema.fromJsonString(Schema.Unknown),
 );
 
 const DEFAULT_PORT = 3000;
 
 const ServerConfig = Config.all({
-	port: Config.int("port").pipe(Config.withDefault(DEFAULT_PORT)),
-	host: Config.string("host").pipe(Config.withDefault("::")),
+	port: Config.Int("port").pipe(Config.withDefault(DEFAULT_PORT)),
+	host: Config.String("host").pipe(Config.withDefault("::")),
 });
 
 const DEFAULT_METRICS_PORT = 9464;
@@ -51,27 +51,27 @@ const MetricsConfig = Config.all({
 	 * reachable through a public ingress; scrape it in-cluster instead.
 	 * Defaults to enabled.
 	 */
-	enabled: Config.boolean("metricsEnabled").pipe(Config.withDefault(true)),
+	enabled: Config.Boolean("metricsEnabled").pipe(Config.withDefault(true)),
 	/**
 	 * Port for the metrics listener. 9464 is the OpenTelemetry/Prometheus
 	 * exporter convention. Bound to the same host as the main server.
 	 */
-	port: Config.int("metricsPort").pipe(
+	port: Config.Int("metricsPort").pipe(
 		Config.withDefault(DEFAULT_METRICS_PORT),
 	),
 });
 
 const DatabaseConfig = Config.all({
-	url: Config.redacted("databaseUrl"),
+	url: Config.Redacted("databaseUrl"),
 	/** Gives every query a `db.*` span with its SQL and logs it at debug level */
-	queryTracing: Config.boolean("dbQueryTracing").pipe(
+	queryTracing: Config.Boolean("dbQueryTracing").pipe(
 		Config.withDefault(false),
 	),
 });
 
 const TracingConfig = Config.all({
 	/** Opens a span and records a stack frame for every `traced` function call */
-	spans: Config.boolean("traceSpans").pipe(Config.withDefault(false)),
+	spans: Config.Boolean("traceSpans").pipe(Config.withDefault(false)),
 });
 
 const DEFAULT_SESSION_TTL_DAYS = 7;
@@ -113,7 +113,7 @@ const AuthConfig = Config.all({
 	 * user in the database: a full auth bypass on any deployment that blanks
 	 * rather than removes the variable.
 	 */
-	autoLogin: Config.string("autoLogin").pipe(
+	autoLogin: Config.String("autoLogin").pipe(
 		Config.option,
 		Config.map(
 			Option.flatMap((v) => (v === "" ? Option.none() : Option.some(v))),
@@ -125,7 +125,7 @@ const AuthConfig = Config.all({
 	 * Requests from untrusted IPs have their `X-Forwarded-*` headers (public
 	 * scheme/host reconstruction) and SMTP credential override headers ignored.
 	 */
-	trustedProxies: Config.string("trustedProxies").pipe(Config.withDefault("*")),
+	trustedProxies: Config.String("trustedProxies").pipe(Config.withDefault("*")),
 
 	/**
 	 * Header a trusted reverse proxy names the authenticated user in (e.g.
@@ -133,7 +133,7 @@ const AuthConfig = Config.all({
 	 * Honoured only from TRUSTED_PROXIES, and never while that is "*": anyone
 	 * could otherwise name any user.
 	 */
-	remoteUserHeader: Config.string("remoteUserHeader").pipe(
+	remoteUserHeader: Config.String("remoteUserHeader").pipe(
 		Config.option,
 		Config.map(
 			Option.flatMap((v) =>
@@ -143,12 +143,12 @@ const AuthConfig = Config.all({
 	),
 
 	/** Create a user the first time a trusted proxy names one that does not exist yet */
-	remoteUserAutoProvision: Config.boolean("remoteUserAutoProvision").pipe(
+	remoteUserAutoProvision: Config.Boolean("remoteUserAutoProvision").pipe(
 		Config.withDefault(false),
 	),
 
 	/** Domain of the email address given to an auto-provisioned remote user, whose proxy supplies no email */
-	remoteUserEmailDomain: Config.string("remoteUserEmailDomain").pipe(
+	remoteUserEmailDomain: Config.String("remoteUserEmailDomain").pipe(
 		Config.withDefault("remote-user.invalid"),
 	),
 
@@ -157,7 +157,7 @@ const AuthConfig = Config.all({
 	 * to disable. When enabled, the server validates Authorization: Basic headers
 	 * against the auth_user table and emits WWW-Authenticate on 401.
 	 */
-	basicAuthEnabled: Config.boolean("basicAuthEnabled").pipe(
+	basicAuthEnabled: Config.Boolean("basicAuthEnabled").pipe(
 		Config.withDefault(true),
 	),
 
@@ -168,10 +168,10 @@ const AuthConfig = Config.all({
 	 * seconds, further attempts from it are rejected without even checking
 	 * the credential (also saves the argon2id cost) until the window rolls.
 	 */
-	authRateLimitMaxAttempts: Config.int("authRateLimitMaxAttempts").pipe(
+	authRateLimitMaxAttempts: Config.Int("authRateLimitMaxAttempts").pipe(
 		Config.withDefault(DEFAULT_AUTH_RATE_LIMIT_MAX_ATTEMPTS),
 	),
-	authRateLimitWindowS: Config.int("authRateLimitWindowS").pipe(
+	authRateLimitWindowS: Config.Int("authRateLimitWindowS").pipe(
 		Config.withDefault(DEFAULT_AUTH_RATE_LIMIT_WINDOW_S),
 	),
 
@@ -179,13 +179,13 @@ const AuthConfig = Config.all({
 	 * Email of the admin user provisioned for basic auth on first boot.
 	 * Optional; only used when basic auth is enabled.
 	 */
-	adminEmail: Config.string("adminEmail").pipe(Config.option),
+	adminEmail: Config.String("adminEmail").pipe(Config.option),
 
 	/** Password for the default admin user. If absent a random password is generated and printed to stdout on first run. */
-	adminPassword: Config.redacted("adminPassword").pipe(Config.option),
+	adminPassword: Config.Redacted("adminPassword").pipe(Config.option),
 
 	/** Slug for the default admin user. Defaults to the local part of ADMIN_EMAIL. */
-	adminSlug: Config.string("adminSlug").pipe(Config.option),
+	adminSlug: Config.String("adminSlug").pipe(Config.option),
 
 	/**
 	 * External account-management URL shown on the user's profile page.
@@ -198,10 +198,10 @@ const AuthConfig = Config.all({
 	 *
 	 * Example: `https://sso.example.com/account?username={email}`.
 	 */
-	authSettingsUrl: Config.string("authSettingsUrl").pipe(Config.option),
+	authSettingsUrl: Config.String("authSettingsUrl").pipe(Config.option),
 
 	/** Link text for the external auth-settings link. Defaults to "Manage account". */
-	authSettingsLabel: Config.string("authSettingsLabel").pipe(Config.option),
+	authSettingsLabel: Config.String("authSettingsLabel").pipe(Config.option),
 
 	/**
 	 * OpenID Connect login for the web UI. When enabled, the UI offers an
@@ -209,25 +209,25 @@ const AuthConfig = Config.all({
 	 * issues a server-side session cookie. DAV clients are unaffected — they
 	 * keep using Basic auth (local password or an app password).
 	 */
-	oidcEnabled: Config.boolean("oidcEnabled").pipe(Config.withDefault(false)),
+	oidcEnabled: Config.Boolean("oidcEnabled").pipe(Config.withDefault(false)),
 
 	/** Issuer URL used for OIDC discovery (`<issuer>/.well-known/openid-configuration`). */
-	oidcIssuer: Config.string("oidcIssuer").pipe(Config.option),
+	oidcIssuer: Config.String("oidcIssuer").pipe(Config.option),
 
 	/** OIDC client id registered with the provider. */
-	oidcClientId: Config.string("oidcClientId").pipe(Config.option),
+	oidcClientId: Config.String("oidcClientId").pipe(Config.option),
 
 	/** OIDC client secret. Omit for a public client using PKCE only. */
-	oidcClientSecret: Config.redacted("oidcClientSecret").pipe(Config.option),
+	oidcClientSecret: Config.Redacted("oidcClientSecret").pipe(Config.option),
 
 	/**
 	 * Full callback URL registered with the provider. When unset it is derived
 	 * from the request's public origin plus `/ui/auth/callback`.
 	 */
-	oidcRedirectUri: Config.string("oidcRedirectUri").pipe(Config.option),
+	oidcRedirectUri: Config.String("oidcRedirectUri").pipe(Config.option),
 
 	/** Space-separated OIDC scopes. Defaults to "openid profile email". */
-	oidcScopes: Config.string("oidcScopes").pipe(
+	oidcScopes: Config.String("oidcScopes").pipe(
 		Config.withDefault("openid profile email"),
 	),
 
@@ -236,7 +236,7 @@ const AuthConfig = Config.all({
 	 * provisions a new user from the token's email/name claims. Set false to
 	 * require an admin to pre-create the user first.
 	 */
-	oidcAutoProvision: Config.boolean("oidcAutoProvision").pipe(
+	oidcAutoProvision: Config.Boolean("oidcAutoProvision").pipe(
 		Config.withDefault(true),
 	),
 
@@ -247,12 +247,12 @@ const AuthConfig = Config.all({
 	 * disabling this lets an attacker who can get the IdP to assert an
 	 * unverified email matching a victim's account take it over.
 	 */
-	oidcRequireEmailVerified: Config.boolean("oidcRequireEmailVerified").pipe(
+	oidcRequireEmailVerified: Config.Boolean("oidcRequireEmailVerified").pipe(
 		Config.withDefault(true),
 	),
 
 	/** Browser session lifetime in days (absolute, from login). Defaults to 7. */
-	sessionTtlDays: Config.int("sessionTtlDays").pipe(
+	sessionTtlDays: Config.Int("sessionTtlDays").pipe(
 		Config.withDefault(DEFAULT_SESSION_TTL_DAYS),
 	),
 
@@ -260,7 +260,7 @@ const AuthConfig = Config.all({
 	 * Name of the ID-token claim carrying the user's groups/roles (an array of
 	 * strings, e.g. "groups" or "roles"). Unset disables OIDC role syncing.
 	 */
-	oidcGroupsClaim: Config.string("oidcGroupsClaim").pipe(Config.option),
+	oidcGroupsClaim: Config.String("oidcGroupsClaim").pipe(Config.option),
 
 	/**
 	 * JSON object mapping values from `oidcGroupsClaim` to app roles (see
@@ -269,7 +269,7 @@ const AuthConfig = Config.all({
 	 * highest-privilege matching role wins, and a user matching no mapped group
 	 * is set to the default role.
 	 */
-	oidcRoleMap: Config.string("oidcRoleMap").pipe(
+	oidcRoleMap: Config.String("oidcRoleMap").pipe(
 		Config.withDefault(""),
 		Config.map(decodeOidcRoleMap),
 	),
@@ -296,7 +296,7 @@ const SharingConfig = Config.all({
 	 * to every authenticated user before an operator has made a deliberate
 	 * choice. Single-user / trusted-team deployments can opt into "open".
 	 */
-	userSearchMode: Config.literals(
+	userSearchMode: Config.Literals(
 		["admin_only", "exact_email", "open"],
 		"sharingUserSearchMode",
 	).pipe(Config.withDefault("admin_only")),
@@ -307,7 +307,7 @@ const SharingConfig = Config.all({
 // wider ecosystem use lowercase ("info"); normalize before matching so either
 // works. An unrecognized value resolves to no override — the logger keeps its
 // default minimum level rather than crashing config loading.
-const logLevel = Config.string("logLevel").pipe(
+const logLevel = Config.String("logLevel").pipe(
 	Config.map((raw) =>
 		LogLevel.values.find(
 			(level) => level.toLowerCase() === raw.trim().toLowerCase(),
@@ -333,11 +333,11 @@ const DEFAULT_RRULE_TIME_BUDGET_MS = 250;
 
 const RecurrenceConfig = Config.all({
 	/** Hard cap on occurrences enumerated per RRULE expansion call. */
-	rruleMaxOccurrences: Config.int("rruleMaxOccurrences").pipe(
+	rruleMaxOccurrences: Config.Int("rruleMaxOccurrences").pipe(
 		Config.withDefault(DEFAULT_RRULE_MAX_OCCURRENCES),
 	),
 	/** Wall-clock budget (ms) per RRULE expansion call, checked periodically. */
-	rruleTimeBudgetMs: Config.int("rruleTimeBudgetMs").pipe(
+	rruleTimeBudgetMs: Config.Int("rruleTimeBudgetMs").pipe(
 		Config.withDefault(DEFAULT_RRULE_TIME_BUDGET_MS),
 	),
 });
@@ -364,7 +364,7 @@ const ExternalCalendarConfig = Config.all({
 	 * subscription shows events within a minute, large enough not to thrash
 	 * the DB when no work is pending.
 	 */
-	schedulerTickS: Config.int("externalCalendarSchedulerTickS").pipe(
+	schedulerTickS: Config.Int("externalCalendarSchedulerTickS").pipe(
 		Config.withDefault(DEFAULT_EXTERNAL_TICK_S),
 	),
 	/**
@@ -372,7 +372,7 @@ const ExternalCalendarConfig = Config.all({
 	 * Each one is an outbound HTTP call + DB transaction per claim, so 4
 	 * gives reasonable throughput without overloading slow upstreams.
 	 */
-	fetchConcurrency: Config.int("externalCalendarFetchConcurrency").pipe(
+	fetchConcurrency: Config.Int("externalCalendarFetchConcurrency").pipe(
 		Config.withDefault(DEFAULT_EXTERNAL_CONCURRENCY),
 	),
 	/**
@@ -381,7 +381,7 @@ const ExternalCalendarConfig = Config.all({
 	 * this generous; public-facing multi-tenant deployments may want it
 	 * lower.
 	 */
-	claimCap: Config.int("externalCalendarClaimCap").pipe(
+	claimCap: Config.Int("externalCalendarClaimCap").pipe(
 		Config.withDefault(DEFAULT_EXTERNAL_CLAIM_CAP),
 	),
 	/**
@@ -389,12 +389,12 @@ const ExternalCalendarConfig = Config.all({
 	 * against a malicious or misbehaving feed exhausting memory; 25 MiB is
 	 * generous for any real iCalendar feed.
 	 */
-	maxResponseBytes: Config.int("externalCalendarMaxResponseMib").pipe(
+	maxResponseBytes: Config.Int("externalCalendarMaxResponseMib").pipe(
 		Config.withDefault(DEFAULT_EXTERNAL_MAX_RESPONSE_MIB),
 		Config.map((mib) => mib * BYTES_PER_MIB),
 	),
 	/** Max redirects manually followed per fetch, each re-validated against the SSRF blocklist. */
-	maxRedirects: Config.int("externalCalendarMaxRedirects").pipe(
+	maxRedirects: Config.Int("externalCalendarMaxRedirects").pipe(
 		Config.withDefault(DEFAULT_EXTERNAL_MAX_REDIRECTS),
 	),
 });
@@ -467,24 +467,24 @@ const MailConfig = Config.all({
 	 * mailer transport will short-circuit. Useful for personal / single-user
 	 * deployments that don't need scheduling invitations.
 	 */
-	enabled: Config.boolean("mailEnabled").pipe(Config.withDefault(false)),
+	enabled: Config.Boolean("mailEnabled").pipe(Config.withDefault(false)),
 	/**
 	 * Default sender address used when no per-user creds and no matching
 	 * profile exist. Required when `mailEnabled` is true.
 	 */
-	defaultFromAddress: Config.string("smtpFromAddress").pipe(
+	defaultFromAddress: Config.String("smtpFromAddress").pipe(
 		Config.withDefault(""),
 	),
-	defaultFromName: Config.string("smtpFromName").pipe(Config.withDefault("")),
-	defaultHost: Config.string("smtpHost").pipe(Config.withDefault("")),
-	defaultPort: Config.int("smtpPort").pipe(
+	defaultFromName: Config.String("smtpFromName").pipe(Config.withDefault("")),
+	defaultHost: Config.String("smtpHost").pipe(Config.withDefault("")),
+	defaultPort: Config.Int("smtpPort").pipe(
 		Config.withDefault(SMTP_DEFAULT_PORT),
 	),
-	defaultUsername: Config.string("smtpUsername").pipe(Config.withDefault("")),
-	defaultPassword: Config.redacted("smtpPassword").pipe(
+	defaultUsername: Config.String("smtpUsername").pipe(Config.withDefault("")),
+	defaultPassword: Config.Redacted("smtpPassword").pipe(
 		Config.withDefault(Redacted.make("")),
 	),
-	defaultSecurity: Config.literals(
+	defaultSecurity: Config.Literals(
 		["none", "starttls", "tls"],
 		"smtpSecurity",
 	).pipe(Config.withDefault("starttls")),
@@ -493,7 +493,7 @@ const MailConfig = Config.all({
 	 * Required to write or read user-level creds; if unset, that source is
 	 * disabled and the resolver falls through to profiles + default.
 	 */
-	credsKey: Config.redacted("emailCredsKey").pipe(
+	credsKey: Config.Redacted("emailCredsKey").pipe(
 		Config.withDefault(Redacted.make("")),
 	),
 	/**
@@ -502,16 +502,16 @@ const MailConfig = Config.all({
 	 * front-end MTA (postfix `lmtp:` transport, dovecot, etc). Disabled by
 	 * default — incoming iMIP isn't useful without a configured upstream.
 	 */
-	lmtpEnabled: Config.boolean("lmtpEnabled").pipe(Config.withDefault(false)),
-	lmtpPort: Config.int("lmtpPort").pipe(Config.withDefault(LMTP_DEFAULT_PORT)),
-	lmtpHost: Config.string("lmtpHost").pipe(Config.withDefault("127.0.0.1")),
+	lmtpEnabled: Config.Boolean("lmtpEnabled").pipe(Config.withDefault(false)),
+	lmtpPort: Config.Int("lmtpPort").pipe(Config.withDefault(LMTP_DEFAULT_PORT)),
+	lmtpHost: Config.String("lmtpHost").pipe(Config.withDefault("127.0.0.1")),
 	/** DATA body size cap, in bytes — guards against unbounded memory growth from a malicious/misbehaving peer. */
-	lmtpMaxDataBytes: Config.int("lmtpMaxDataMib").pipe(
+	lmtpMaxDataBytes: Config.Int("lmtpMaxDataMib").pipe(
 		Config.withDefault(DEFAULT_LMTP_MAX_DATA_MIB),
 		Config.map((mib) => mib * BYTES_PER_MIB),
 	),
 	/** Max RCPT TO count per message. */
-	lmtpMaxRecipients: Config.int("lmtpMaxRecipients").pipe(
+	lmtpMaxRecipients: Config.Int("lmtpMaxRecipients").pipe(
 		Config.withDefault(DEFAULT_LMTP_MAX_RECIPIENTS),
 	),
 	/**
@@ -522,7 +522,7 @@ const MailConfig = Config.all({
 	 * §7.1). The MTA in front of LMTP must strip forged copies of its own
 	 * header field (§5).
 	 */
-	imipTrustedAuthservIds: Config.string("imipTrustedAuthservIds").pipe(
+	imipTrustedAuthservIds: Config.String("imipTrustedAuthservIds").pipe(
 		Config.withDefault(""),
 		Config.map(
 			(value): ReadonlyArray<string> =>
@@ -546,7 +546,7 @@ const MailConfig = Config.all({
 	 * resolver still sets From: to the user's address (the relay is expected
 	 * to permit it).
 	 */
-	profiles: Config.redacted("smtpProfilesJson").pipe(
+	profiles: Config.Redacted("smtpProfilesJson").pipe(
 		Config.withDefault(Redacted.make("")),
 		Config.map((r) => decodeMailProfiles(Redacted.value(r))),
 	),
@@ -561,11 +561,11 @@ const BirthdayConfig = Config.all({
 	 * edits), not the primary update path. Default 6h; the schedule is also
 	 * jittered (see scheduler.live.ts) so replicas don't all sweep in lockstep.
 	 */
-	schedulerTickS: Config.int("birthdaySchedulerTickS").pipe(
+	schedulerTickS: Config.Int("birthdaySchedulerTickS").pipe(
 		Config.withDefault(DEFAULT_BIRTHDAY_TICK_S),
 	),
 	/** Max principals reconciled in parallel at any instant during a sweep. */
-	concurrency: Config.int("birthdayConcurrency").pipe(
+	concurrency: Config.Int("birthdayConcurrency").pipe(
 		Config.withDefault(DEFAULT_BIRTHDAY_CONCURRENCY),
 	),
 	/**
@@ -574,7 +574,7 @@ const BirthdayConfig = Config.all({
 	 * the server coming up and (with multiple replicas) they don't all start
 	 * sweeping at the same instant.
 	 */
-	startupJitterMaxS: Config.int("birthdayStartupJitterMaxS").pipe(
+	startupJitterMaxS: Config.Int("birthdayStartupJitterMaxS").pipe(
 		Config.withDefault(DEFAULT_BIRTHDAY_STARTUP_JITTER_MAX_S),
 	),
 	/**
@@ -583,7 +583,7 @@ const BirthdayConfig = Config.all({
 	 * instead of running back-to-back at max concurrency. Smooths DB/CPU load
 	 * on instances with many principals.
 	 */
-	sweepSpreadS: Config.int("birthdaySweepSpreadS").pipe(
+	sweepSpreadS: Config.Int("birthdaySweepSpreadS").pipe(
 		Config.withDefault(DEFAULT_BIRTHDAY_SWEEP_SPREAD_S),
 	),
 });
@@ -594,7 +594,7 @@ const TrashConfig = Config.all({
 	 * hard-deletes it. `0` disables the trash entirely: deletes become
 	 * immediate hard-deletes and the purge job is a no-op.
 	 */
-	retentionDays: Config.int("trashRetentionDays").pipe(
+	retentionDays: Config.Int("trashRetentionDays").pipe(
 		Config.withDefault(DEFAULT_TRASH_RETENTION_DAYS),
 	),
 });
@@ -606,7 +606,7 @@ const EmbedConfig = Config.all({
 	 * same logged-in user is viewing. Still requires the normal session/basic
 	 * auth — this is not a public-sharing mechanism. Disabled by default.
 	 */
-	panesEnabled: Config.boolean("embedPanesEnabled").pipe(
+	panesEnabled: Config.Boolean("embedPanesEnabled").pipe(
 		Config.withDefault(false),
 	),
 	/**
@@ -615,7 +615,7 @@ const EmbedConfig = Config.all({
 	 * each calendar additionally opts in via `share_link_calendars.embed_enabled`
 	 * (default off). Disabled by default.
 	 */
-	calendarWidgetEnabled: Config.boolean("embedCalendarWidgetEnabled").pipe(
+	calendarWidgetEnabled: Config.Boolean("embedCalendarWidgetEnabled").pipe(
 		Config.withDefault(false),
 	),
 });
@@ -650,7 +650,7 @@ export const SecurityHeadersConfig = Config.all({
 	 * for deployments where a reverse proxy already owns these headers.
 	 * Defaults to true (secure by default).
 	 */
-	enabled: Config.boolean("securityHeadersEnabled").pipe(
+	enabled: Config.Boolean("securityHeadersEnabled").pipe(
 		Config.withDefault(true),
 	),
 	/**
@@ -659,7 +659,7 @@ export const SecurityHeadersConfig = Config.all({
 	 * an operator needs to disable just CSP while keeping the other hardening
 	 * headers.
 	 */
-	cspEnabled: Config.boolean("cspEnabled").pipe(Config.withDefault(true)),
+	cspEnabled: Config.Boolean("cspEnabled").pipe(Config.withDefault(true)),
 	/**
 	 * Extra origins allowed to frame the authenticated `/ui/embed/*` panes,
 	 * beyond same-origin. JSON array or comma-separated list of origins, e.g.
@@ -669,14 +669,14 @@ export const SecurityHeadersConfig = Config.all({
 	 * share-link token already grants access to the data, so the widget
 	 * omits the `frame-ancestors` restriction entirely.
 	 */
-	frameAncestors: Config.string("cspFrameAncestors").pipe(
+	frameAncestors: Config.String("cspFrameAncestors").pipe(
 		Config.withDefault(""),
 		Config.map(decodeFrameAncestors),
 	),
-	xContentTypeOptionsEnabled: Config.boolean("xContentTypeOptionsEnabled").pipe(
+	xContentTypeOptionsEnabled: Config.Boolean("xContentTypeOptionsEnabled").pipe(
 		Config.withDefault(true),
 	),
-	referrerPolicyEnabled: Config.boolean("referrerPolicyEnabled").pipe(
+	referrerPolicyEnabled: Config.Boolean("referrerPolicyEnabled").pipe(
 		Config.withDefault(true),
 	),
 	/**
@@ -684,8 +684,8 @@ export const SecurityHeadersConfig = Config.all({
 	 * scheme is HTTPS (see `resolveForwardedUrl`), since HSTS over plain HTTP
 	 * is meaningless and can be a foot-gun during local/HTTP-only deployments.
 	 */
-	hstsEnabled: Config.boolean("hstsEnabled").pipe(Config.withDefault(true)),
-	permissionsPolicyEnabled: Config.boolean("permissionsPolicyEnabled").pipe(
+	hstsEnabled: Config.Boolean("hstsEnabled").pipe(Config.withDefault(true)),
+	permissionsPolicyEnabled: Config.Boolean("permissionsPolicyEnabled").pipe(
 		Config.withDefault(true),
 	),
 });
@@ -700,7 +700,7 @@ export const SecurityHeadersConfig = Config.all({
 // ---------------------------------------------------------------------------
 
 const UiAssetConfig = Config.all({
-	assetRoot: Config.string("uiAssetRoot").pipe(Config.option),
+	assetRoot: Config.String("uiAssetRoot").pipe(Config.option),
 });
 
 // ---------------------------------------------------------------------------
@@ -723,35 +723,35 @@ const DEFAULT_PUSH_SWEEP_INTERVAL_S = 60;
 const DEFAULT_PUSH_MAX_REDIRECTS = 3;
 
 const PushConfig = Config.all({
-	enabled: Config.boolean("pushEnabled").pipe(Config.withDefault(true)),
+	enabled: Config.Boolean("pushEnabled").pipe(Config.withDefault(true)),
 	/** Uncompressed P-256 point, base64url. Empty means "use the stored key". */
-	vapidPublicKey: Config.string("pushVapidPublicKey").pipe(
+	vapidPublicKey: Config.String("pushVapidPublicKey").pipe(
 		Config.withDefault(""),
 	),
 	/** PKCS#8, base64url. Empty means "use the stored key". */
-	vapidPrivateKey: Config.redacted("pushVapidPrivateKey").pipe(
+	vapidPrivateKey: Config.Redacted("pushVapidPrivateKey").pipe(
 		Config.withDefault(Redacted.make("")),
 	),
 	/**
 	 * The VAPID `sub` claim: a `mailto:` or `https:` URI a push service
 	 * operator can use to reach whoever runs this server (RFC 8292 section 2).
 	 */
-	vapidSubject: Config.string("pushVapidSubject").pipe(Config.option),
+	vapidSubject: Config.String("pushVapidSubject").pipe(Config.option),
 	/**
 	 * How long to keep draining notifications before forking the delivery
 	 * pass. A burst of writes - an ICS import, a bulk delete - arrives as many
 	 * notifications in quick succession, and waiting this out collapses them
 	 * into one pass instead of one per row.
 	 */
-	debounceMs: Config.int("pushDebounceMs").pipe(
+	debounceMs: Config.Int("pushDebounceMs").pipe(
 		Config.withDefault(DEFAULT_PUSH_DEBOUNCE_MS),
 	),
 	/** Resources claimed per drain pass */
-	drainBatchSize: Config.int("pushDrainBatchSize").pipe(
+	drainBatchSize: Config.Int("pushDrainBatchSize").pipe(
 		Config.withDefault(DEFAULT_PUSH_DRAIN_BATCH),
 	),
 	/** Push messages posted in parallel within one pass */
-	deliveryConcurrency: Config.int("pushDeliveryConcurrency").pipe(
+	deliveryConcurrency: Config.Int("pushDeliveryConcurrency").pipe(
 		Config.withDefault(DEFAULT_PUSH_DELIVERY_CONCURRENCY),
 	),
 	/**
@@ -759,11 +759,11 @@ const PushConfig = Config.all({
 	 * calendar fetcher this one is bounded: a push service that accepts a
 	 * connection and then stalls would otherwise pin a worker fiber for good.
 	 */
-	deliveryTimeoutMs: Config.int("pushDeliveryTimeoutMs").pipe(
+	deliveryTimeoutMs: Config.Int("pushDeliveryTimeoutMs").pipe(
 		Config.withDefault(DEFAULT_PUSH_DELIVERY_TIMEOUT_MS),
 	),
 	/** Granted when a client registers without naming an expiry */
-	defaultExpiryDays: Config.int("pushDefaultExpiryDays").pipe(
+	defaultExpiryDays: Config.Int("pushDefaultExpiryDays").pipe(
 		Config.withDefault(DEFAULT_PUSH_EXPIRY_DAYS),
 	),
 	/**
@@ -772,7 +772,7 @@ const PushConfig = Config.all({
 	 * the subscription going stale, so this bounds it rather than honouring
 	 * whatever the client asked for.
 	 */
-	maxExpiryDays: Config.int("pushMaxExpiryDays").pipe(
+	maxExpiryDays: Config.Int("pushMaxExpiryDays").pipe(
 		Config.withDefault(DEFAULT_PUSH_MAX_EXPIRY_DAYS),
 	),
 	/**
@@ -780,7 +780,7 @@ const PushConfig = Config.all({
 	 * section 4.4). The tolerance keeps a push service outage from punching a
 	 * hole between removal and the client's next re-registration.
 	 */
-	invalidRetentionDays: Config.int("pushInvalidRetentionDays").pipe(
+	invalidRetentionDays: Config.Int("pushInvalidRetentionDays").pipe(
 		Config.withDefault(DEFAULT_PUSH_INVALID_RETENTION_DAYS),
 	),
 	/**
@@ -788,10 +788,10 @@ const PushConfig = Config.all({
 	 * drains anything whose notification was missed while the listener was
 	 * reconnecting.
 	 */
-	sweepIntervalS: Config.int("pushSweepIntervalS").pipe(
+	sweepIntervalS: Config.Int("pushSweepIntervalS").pipe(
 		Config.withDefault(DEFAULT_PUSH_SWEEP_INTERVAL_S),
 	),
-	maxRedirects: Config.int("pushMaxRedirects").pipe(
+	maxRedirects: Config.Int("pushMaxRedirects").pipe(
 		Config.withDefault(DEFAULT_PUSH_MAX_REDIRECTS),
 	),
 	/**
@@ -800,7 +800,7 @@ const PushConfig = Config.all({
 	 * through the same SSRF guard as external calendar feeds; a self-hosted
 	 * UnifiedPush server on a LAN address has to be named here to be usable.
 	 */
-	allowedPrivateHosts: Config.string("pushAllowedPrivateHosts").pipe(
+	allowedPrivateHosts: Config.String("pushAllowedPrivateHosts").pipe(
 		Config.withDefault(""),
 		Config.map((value) =>
 			value
@@ -828,7 +828,7 @@ const AppConfig = Config.all({
 	embed: EmbedConfig,
 	securityHeaders: SecurityHeadersConfig,
 	push: PushConfig,
-	nodeEnv: Config.string("nodeEnv").pipe(Config.withDefault("production")),
+	nodeEnv: Config.String("nodeEnv").pipe(Config.withDefault("production")),
 });
 
 export type AppConfigType = Config.Success<typeof AppConfig>;

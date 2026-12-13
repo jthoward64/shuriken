@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Option, SchemaIssue } from "effect";
+import { Effect, SchemaIssue } from "effect";
 
 /**
  * Lift a throwing raw/IR conversion into a schema transform.
@@ -16,7 +16,10 @@ export const tryConvert =
 		Effect.try({
 			try: () => convert(value),
 			catch: (e) =>
-				new SchemaIssue.InvalidValue(Option.some(value), {
-					message: String(e),
-				}),
+				new SchemaIssue.InvalidValue(
+					{
+						message: String(e),
+					},
+					value,
+				),
 		});

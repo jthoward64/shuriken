@@ -227,36 +227,30 @@ export const importIcs = (
 
 		const conflictSet = new Set(conflicts);
 
-		let inserted = 0;
-		let skipped = 0;
-		let merged = 0;
+		const conflicting = groups.filter((g) => conflictSet.has(g.uid));
+		// Error mode only gets here without conflicts; skip mode leaves conflicting UIDs alone
+		const writes = [
+			...groups
+				.filter((g) => !conflictSet.has(g.uid))
+				.map((group) => ({ group, replaceExisting: false })),
+			...(mode === "merge"
+				? conflicting.map((group) => ({ group, replaceExisting: true }))
+				: []),
+		];
 
-		const writeGroup = (g: EventGroup, replaceExisting: boolean) =>
-			withTransaction(
-				writeEventGroup({
-					calendarId,
-					group: g,
-					timezones,
-					replaceExisting,
-				}),
-			).pipe(Effect.provideService(DatabaseClient, db));
+		// One transaction for the whole file: it imports entirely or not at all
+		yield* withTransaction(
+			Effect.forEach(
+				writes,
+				({ group, replaceExisting }) =>
+					writeEventGroup({ calendarId, group, timezones, replaceExisting }),
+				{ discard: true },
+			),
+		).pipe(Effect.provideService(DatabaseClient, db));
 
-		for (const g of groups) {
-			const conflict = conflictSet.has(g.uid);
-			if (conflict && mode === "skip") {
-				skipped += 1;
-				continue;
-			}
-			if (conflict && mode === "merge") {
-				yield* writeGroup(g, true);
-				merged += 1;
-				continue;
-			}
-			// New row in all remaining cases (no conflict, or error-mode with no conflicts).
-			yield* writeGroup(g, false);
-			inserted += 1;
-		}
-
+		const inserted = groups.length - conflicting.length;
+		const merged = mode === "merge" ? conflicting.length : 0;
+		const skipped = mode === "skip" ? conflicting.length : 0;
 		return { inserted, skipped, merged, conflicts: [] };
 	});
 

@@ -57,7 +57,7 @@ interface PropertyValueColumns {
 	readonly valueDate?: Temporal.PlainDate | null;
 	readonly valueTstz?: Temporal.Instant | null;
 	readonly valuePlainDatetime?: Temporal.PlainDateTime | null;
-	readonly valueBytes?: Buffer | null;
+	readonly valueBytes?: Uint8Array | null;
 	readonly valueJson?: unknown;
 	readonly valueTextArray?: Array<string> | null;
 	readonly valueDateArray?: Array<Temporal.PlainDate> | null;
@@ -96,7 +96,7 @@ const irValueToDbColumns = (value: IrValue): PropertyValueColumns =>
 			valuePlainDatetime: v.value,
 		})),
 		Match.when({ type: "BINARY" }, (v) => ({
-			valueBytes: Buffer.from(v.value),
+			valueBytes: v.value,
 		})),
 		Match.when({ type: "JSON" }, (v) => ({ valueJson: v.value })),
 		Match.when({ type: "STRUCTURED" }, (v) => ({ valueJson: v.value })),

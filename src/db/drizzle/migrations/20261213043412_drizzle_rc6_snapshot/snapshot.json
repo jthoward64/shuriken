@@ -1,0 +1,36 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "8b4e127e-48aa-4420-a591-78f28ef087df",
+	"prevIds": ["653c4a1e-3a40-488e-bbe5-10c12b3b7c78"],
+	"footprints": [
+		{
+			"statementType": "alter_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"dav_property",
+				"value_datetime_list"
+			],
+			"writes": [
+				"s|colprop|public.dav_property.value_datetime_list.type",
+				"s|colprop|public.dav_property.value_datetime_list.default"
+			],
+			"reads": [
+				"n|tbl|public.dav_property",
+				"n|sch|public",
+				"n|col|public.dav_property.value_datetime_list"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "alter",
+			"key": "columns\u0000[\"public\",\"dav_property\",\"value_datetime_list\"]",
+			"set": {
+				"dimensions": 1
+			}
+		}
+	]
+}

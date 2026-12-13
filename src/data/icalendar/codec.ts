@@ -1,14 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import {
-	Effect,
-	Match,
-	Option,
-	Schema,
-	SchemaGetter,
-	SchemaIssue,
-} from "effect";
+import { Effect, Match, Schema, SchemaGetter, SchemaIssue } from "effect";
 import { type DavError, validCalendarData } from "../../domain/errors.ts";
 import {
 	type RawComponent,
@@ -78,7 +71,7 @@ const ICAL_VALUE_OVERRIDES = new Map<string, IcalValueOverride>([
 // ---------------------------------------------------------------------------
 
 // A JSON-typed value is serialized through the schema rather than raw JSON
-const encodeJson = Schema.encodeSync(Schema.UnknownFromJsonString);
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 // Every date-time list item is independently anchored or floating, so each is
 // formatted by its own shape
@@ -307,8 +300,8 @@ const irToRaw = tryConvert(convertIrToRawComponent);
 
 const ICalPropertyInferrer = RawComponentSchema.pipe(
 	Schema.decodeTo(Schema.toType(IrComponentSchema), {
-		decode: SchemaGetter.transformOrFail(rawToIr),
-		encode: SchemaGetter.transformOrFail(irToRaw),
+		decode: SchemaGetter.transformEffect(rawToIr),
+		encode: SchemaGetter.transformEffect(irToRaw),
 	}),
 );
 
@@ -320,9 +313,12 @@ const ICalPropertyInferrer = RawComponentSchema.pipe(
 const componentToDocument = (component: IrComponent) => {
 	if (component.name !== "VCALENDAR") {
 		return Effect.fail(
-			new SchemaIssue.InvalidValue(Option.some(component), {
-				message: `Expected VCALENDAR root component, got "${component.name}"`,
-			}),
+			new SchemaIssue.InvalidValue(
+				{
+					message: `Expected VCALENDAR root component, got "${component.name}"`,
+				},
+				component,
+			),
 		);
 	}
 	return Effect.succeed({ kind: "icalendar" as const, root: component });
@@ -334,9 +330,12 @@ const documentToComponent = (
 ): Effect.Effect<IrComponent, SchemaIssue.InvalidValue> => {
 	if (doc.kind !== "icalendar") {
 		return Effect.fail(
-			new SchemaIssue.InvalidValue(Option.some(doc), {
-				message: `Expected icalendar document, got kind "${doc.kind}"`,
-			}),
+			new SchemaIssue.InvalidValue(
+				{
+					message: `Expected icalendar document, got kind "${doc.kind}"`,
+				},
+				doc,
+			),
 		);
 	}
 	return Effect.succeed(doc.root);
@@ -344,8 +343,8 @@ const documentToComponent = (
 
 const ICalDocumentCodec = Schema.toType(IrComponentSchema).pipe(
 	Schema.decodeTo(Schema.toType(IrDocumentSchema), {
-		decode: SchemaGetter.transformOrFail(componentToDocument),
-		encode: SchemaGetter.transformOrFail(documentToComponent),
+		decode: SchemaGetter.transformEffect(componentToDocument),
+		encode: SchemaGetter.transformEffect(documentToComponent),
 	}),
 );
 

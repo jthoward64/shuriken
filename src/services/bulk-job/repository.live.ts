@@ -111,9 +111,7 @@ const complete = traced("BulkJobRepository.complete")(
 				.set({
 					status: "succeeded",
 					result: completion.result ?? null,
-					resultBlob: completion.resultBlob
-						? Buffer.from(completion.resultBlob)
-						: null,
+					resultBlob: completion.resultBlob ?? null,
 					resultFilename: completion.resultFilename ?? null,
 					blobExpiresAt: completion.blobExpiresAt,
 					updatedAt: sql`now()`,

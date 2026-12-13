@@ -13,10 +13,10 @@ import { Option, Schema } from "effect";
 
 /** Encodes a value as a JSON string */
 export const encodeJson = Schema.encodeUnknownSync(
-	Schema.UnknownFromJsonString,
+	Schema.fromJsonString(Schema.Unknown),
 );
 
 /** Decodes a JSON string, or none when the text is not valid JSON */
 export const decodeJson = Option.liftThrowable(
-	Schema.decodeUnknownSync(Schema.UnknownFromJsonString),
+	Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown)),
 );

@@ -3,12 +3,10 @@
 
 import { PgClient } from "@effect/sql-pg";
 import { makeWithDefaults } from "drizzle-orm/effect-postgres";
-import { Context, Effect, Layer, Redacted, type Scope } from "effect";
-import { ConnectionError, SqlError } from "effect/unstable/sql/SqlError";
-import pg, { type CustomTypesConfig } from "pg";
+import { Context, Effect, Layer } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { relations } from "./drizzle/relations.ts";
-import { nameStatements } from "./named-statements.ts";
+import { makeTypeRegistry, registerDatabaseTypes } from "./pg-types.ts";
 
 // ---------------------------------------------------------------------------
 // DatabaseClient — Drizzle ORM client as an Effect service, backed by drizzle's
@@ -16,75 +14,42 @@ import { nameStatements } from "./named-statements.ts";
 //
 // Query builders returned by this `db` are themselves `Effect`s (yield them
 // directly — see runDbQuery), so there is no Promise bridging. The underlying
-// PgClient owns a postgres.js connection pool built once when the layer is
-// constructed and shared across all requests through the ManagedRuntime.
+// PgClient owns a connection pool built once when the layer is constructed and
+// shared across all requests through the ManagedRuntime.
 //
 // `relations` (see ./drizzle/relations.ts) powers the `db.query.*` relational
 // API; it carries no runtime FKs of its own, it only describes the join graph.
 //
 // Result decoding goes through effect-postgres's codecs into our custom Temporal
 // column types (schema/types.ts), whose fromDriver handles both string and Date
-// driver values.
+// driver values: the binary protocol decodes `timestamp` to a Date carrying
+// its wall time in UTC fields, and `date` to text.
 // ---------------------------------------------------------------------------
 
-// PgClient (postgres.js pool) built from the configured, Redacted database URL.
-// Exported as well as consumed here: the WebDAV-Push listener needs PgClient
-// itself for `listen`, which Drizzle does not surface. `acquireForStream`
-// defaults to giving LISTEN its own connection, so it never occupies a pool
-// slot that queries need.
-// node-postgres builds a local-zone Date from DATE and TIMESTAMP values, which moves the stored wall time by the process's UTC offset; as text, the schema codecs read it unchanged
-const TEXT_TYPE_OIDS: ReadonlySet<number> = new Set([
-	pg.types.builtins.DATE,
-	pg.types.builtins.TIMESTAMP,
-]);
+// Connections LISTEN holds for the process lifetime: the WebDAV-Push and iMIP outbox workers
+const LISTEN_CONNECTIONS = 2;
+const QUERY_CONNECTIONS = 10;
+// Distinct statements each connection keeps prepared before evicting the least recently used
+const PREPARED_STATEMENTS_PER_CONNECTION = 2048;
 
-export const pgTypeParsers: CustomTypesConfig = {
-	getTypeParser: ((oid: number, format?: "text" | "binary") =>
-		TEXT_TYPE_OIDS.has(oid)
-			? (value: string) => value
-			: pg.types.getTypeParser(
-					oid,
-					format,
-				)) as CustomTypesConfig["getTypeParser"],
-};
-
-// The pool PgClient.make would build, plus named statements (see named-statements.ts)
-const acquirePool = (
-	url: Redacted.Redacted<string>,
-): Effect.Effect<pg.Pool, SqlError, Scope.Scope> =>
-	Effect.tryPromise({
-		try: async () => {
-			const pool = new pg.Pool({
-				connectionString: Redacted.value(url),
-				application_name: "@effect/sql-pg",
-				types: pgTypeParsers,
-			});
-			pool.on("error", () => undefined); // an unhandled idle-client error would crash the process
-			nameStatements(pool);
-			await pool.query("SELECT 1");
-			return pool;
-		},
-		catch: (cause) =>
-			new SqlError({
-				reason: new ConnectionError({
-					cause,
-					message: "PgClient: Failed to connect",
-					operation: "connect",
-				}),
-			}),
-	}).pipe(
-		Effect.tap((pool) =>
-			Effect.addFinalizer(() => Effect.promise(() => pool.end())),
-		),
-	);
-
+// Exported as well as consumed here: the WebDAV-Push listener needs PgClient itself for `listen`, which Drizzle does not surface
 export const PgClientLive = Layer.unwrap(
 	Effect.gen(function* () {
 		const {
 			database: { url },
 		} = yield* AppConfigService;
+		const types = makeTypeRegistry();
 		return PgClient.layerFrom(
-			PgClient.fromPool({ acquire: acquirePool(url), types: pgTypeParsers }),
+			PgClient.make({
+				url,
+				applicationName: "shuriken",
+				maxConnections: QUERY_CONNECTIONS + LISTEN_CONNECTIONS,
+				preparedStatementCacheSize: PREPARED_STATEMENTS_PER_CONNECTION,
+				types,
+			}).pipe(
+				// The pool connects lazily, so this is also what fails startup on an unreachable database
+				Effect.tap((client) => registerDatabaseTypes(client, types)),
+			),
 		);
 	}),
 );

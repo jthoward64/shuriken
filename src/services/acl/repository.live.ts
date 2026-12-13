@@ -303,16 +303,16 @@ const grantedPrivilegeFilter = (
 const accessRows = preparedQuery(PRIVILEGE_PARAMS, (db, p) =>
 	db
 		.selectDistinct({
-			privilege: sql<string | null>`${davAcl.privilege}`,
-			role: sql<string | null>`null::text`,
+			privilege: sql<string | null>`${davAcl.privilege}`.as("privilege"),
+			role: sql<string | null>`null::text`.as("role"),
 		})
 		.from(davAcl)
 		.where(grantedPrivilegeFilter(db, p))
 		.unionAll(
 			db
 				.select({
-					privilege: sql<string | null>`null::text`,
-					role: sql<string | null>`${user.role}`,
+					privilege: sql<string | null>`null::text`.as("privilege"),
+					role: sql<string | null>`${user.role}`.as("role"),
 				})
 				.from(user)
 				.where(eq(user.principalId, p("principalId")))
