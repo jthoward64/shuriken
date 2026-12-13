@@ -7,7 +7,7 @@
 // addressbooks full of events/contacts, groups of varying size, and
 // group/direct/share-link sharing.
 //
-// Assumes a fresh, already-migrated DB (`deno task db:reset && deno task
+// Assumes a fresh, already-migrated DB (`bun run db:reset && bun run
 // migrations:run`) — this script is purely additive. All scale knobs are
 // env vars (see scripts/seed/config.ts); a small SEED_USERS=3-style
 // invocation is a good smoke test before committing to the full run.

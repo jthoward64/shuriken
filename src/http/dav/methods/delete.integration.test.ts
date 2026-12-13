@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import { makeCalEvent, makeVCard } from "#src/testing/data.ts";
 import {
 	del,
@@ -13,7 +12,7 @@ import {
 	put,
 	singleUser,
 } from "#src/testing/script-runner/fixtures.ts";
-import { runScript } from "#src/testing/script-runner/runner.ts";
+import { runScript, stepFailures } from "#src/testing/script-runner/runner.ts";
 
 // ---------------------------------------------------------------------------
 // Shared test data
@@ -30,18 +29,6 @@ const VCARD = makeVCard({
 	uid: "delete-test-001@example.com",
 	fn: "Delete Test Contact",
 });
-
-// Helper: assert all steps passed expectations
-const expectAllPass = (
-	results: ReadonlyArray<{
-		failures: ReadonlyArray<string>;
-		step: { name?: string };
-	}>,
-) => {
-	for (const result of results) {
-		expect(result.failures, result.step.name).toEqual([]);
-	}
-};
 
 // ---------------------------------------------------------------------------
 // DELETE instance
@@ -67,7 +54,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 204 for an existing vCard instance", async () => {
@@ -89,7 +76,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("makes the deleted instance inaccessible (GET returns 404)", async () => {
@@ -115,7 +102,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 404 when the instance does not exist", async () => {
@@ -128,7 +115,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 403 when unauthenticated", async () => {
@@ -150,7 +137,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 405 for the root path", async () => {
@@ -158,7 +145,7 @@ describe("DELETE instance", () => {
 			[del("/dav/", { as: "test", expect: { status: 405 } })],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 405 for the principal path", async () => {
@@ -166,7 +153,7 @@ describe("DELETE instance", () => {
 			[del("/dav/principals/test", { as: "test", expect: { status: 405 } })],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	// RFC 7232 §3.1: If-Match with the correct ETag should allow the DELETE.
@@ -188,7 +175,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	// RFC 7232 §3.1: If-Match with a stale ETag must be rejected with 412.
@@ -209,7 +196,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	// Deleting an already-deleted resource must return 404, not 204 again.
@@ -233,7 +220,7 @@ describe("DELETE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -256,7 +243,7 @@ describe("DELETE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("deletes all instances inside the collection", async () => {
@@ -304,7 +291,7 @@ describe("DELETE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("makes the collection inaccessible via PROPFIND after deletion", async () => {
@@ -325,7 +312,7 @@ describe("DELETE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 403 when unauthenticated", async () => {
@@ -342,6 +329,6 @@ describe("DELETE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });

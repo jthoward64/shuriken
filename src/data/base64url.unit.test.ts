@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Option } from "effect";
+import { describe, expect, it } from "vitest";
 import { fromBase64Url, randomBase64Url, toBase64Url } from "./base64url.ts";
 
 const bytes = (...values: ReadonlyArray<number>): Uint8Array =>

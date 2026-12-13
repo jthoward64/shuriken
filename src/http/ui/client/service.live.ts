@@ -14,7 +14,7 @@ const JS_EXTENSION = /\.js$/u;
 
 // ---------------------------------------------------------------------------
 // ClientJsServiceLive — loads the browser scripts compiled by
-// `deno task ui:js`. Add an entry here to ship a new script; the router maps
+// `bun run ui:js`. Add an entry here to ship a new script; the router maps
 // its `name` to a /static/<name> route.
 //
 // Bundling runs ahead of time rather than at startup for the same reasons as
@@ -57,7 +57,7 @@ const loadAsset = traced("ui.clientJs.loadAsset")(function* (
 			Effect.fail(
 				new InternalError({
 					cause: new Error(
-						`missing compiled client asset at ${assetPath} - run \`deno task ui:js\``,
+						`missing compiled client asset at ${assetPath} - run \`bun run ui:js\``,
 						{ cause },
 					),
 				}),

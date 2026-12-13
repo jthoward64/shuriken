@@ -7,7 +7,7 @@ import { isClientTrusted } from "#src/http/trusted-proxy.ts";
 // ---------------------------------------------------------------------------
 // Externally-visible request URL resolution
 //
-// Behind a TLS-terminating reverse proxy, `Deno.serve` only sees the internal
+// Behind a TLS-terminating reverse proxy, the HTTP listener only sees the internal
 // plaintext hop, so `req.url` carries `http:` and (potentially) the internal
 // host. DAV clients compare the `<href>`s we emit against the URL they actually
 // requested, so every absolute URL must reflect the *public* scheme/host. We

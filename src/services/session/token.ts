@@ -6,7 +6,7 @@
 //
 // `generateSessionToken` mints a 256-bit URL-safe random token (the cookie
 // value). `sha256Hex` derives the stored lookup key. Both use Web Crypto so the
-// same code runs under Deno, Node, and Bun.
+// same code runs under Bun and Node.
 // ---------------------------------------------------------------------------
 
 import { randomBase64Url } from "#src/data/base64url.ts";

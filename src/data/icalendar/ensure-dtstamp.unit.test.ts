@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import { ensureDtstamp } from "#src/data/icalendar/ensure-dtstamp.ts";
 import type { IrComponent, IrDocument, IrProperty } from "#src/data/ir.ts";
 

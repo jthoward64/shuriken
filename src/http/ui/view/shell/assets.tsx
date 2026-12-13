@@ -11,7 +11,7 @@ import type { VNode } from "preact";
 //
 // The preload header lets browsers fetch render-critical assets early; a front
 // proxy/CDN that understands it (Cloudflare, nginx `http_early_hints`, Caddy)
-// promotes it into a real 103 Early Hints interim response. Deno.serve cannot
+// promotes it into a real 103 Early Hints interim response. The listener cannot
 // emit a 103 itself — its handler returns a single Response — so this
 // header-driven approach is how Early Hints is enabled here.
 // ---------------------------------------------------------------------------

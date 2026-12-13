@@ -6,7 +6,7 @@
 //
 // Generated client-side at insert/regenerate time. Pure: deterministic only
 // in its output shape, not its value. Uses Web Crypto so the same call works
-// in Bun, Node, and Deno.
+// in Bun and Node.
 // ---------------------------------------------------------------------------
 
 import { randomBase64Url } from "#src/data/base64url.ts";

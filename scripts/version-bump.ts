@@ -2,25 +2,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // biome-ignore-all lint/plugin: plain CLI script with no Effect; the linteffect rules flag its try/catch and JSON use regardless
-import { readTextFile } from "@std/fs/unstable-read-text-file";
-import { writeTextFile } from "@std/fs/unstable-write-text-file";
-import { fromFileUrl } from "@std/path";
+import { readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 
-const denoJson = await readTextFile(
-	fromFileUrl(import.meta.resolve("../deno.json")),
-);
-const chartYaml = await readTextFile(
-	fromFileUrl(import.meta.resolve("../helm/shuriken/Chart.yaml")),
-);
+const PACKAGE_JSON = new URL("../package.json", import.meta.url);
+const CHART_YAML = new URL("../helm/shuriken/Chart.yaml", import.meta.url);
 
-const denoJsonVersion = JSON.parse(denoJson).version;
+const packageJson = await readFile(PACKAGE_JSON, "utf8");
+const chartYaml = await readFile(CHART_YAML, "utf8");
+
+const packageJsonVersion = JSON.parse(packageJson).version;
 const chartYamlVersion = chartYaml.match(/version:\s*(\d+\.\d+\.\d+)/u)?.[1];
 
 const bumpType = prompt(
 	"Bump type (major = 1, minor = 2, patch = 3, custom = 4): ",
 );
 
-const [major, minor, patch] = denoJsonVersion.split(".").map(Number);
+const [major, minor, patch] = packageJsonVersion.split(".").map(Number);
 let newVersion: string;
 
 switch (bumpType) {
@@ -39,16 +37,16 @@ switch (bumpType) {
 			newVersion = response;
 		} else {
 			console.error("Invalid custom version format. Expected format: x.y.z");
-			Deno.exit(1);
+			process.exit(1);
 		}
 		break;
 	}
 	default:
 		console.error("Invalid bump type. Please enter 1, 2, 3, or 4.");
-		Deno.exit(1);
+		process.exit(1);
 }
 
-const newDenoJson = denoJson.replace(
+const newPackageJson = packageJson.replace(
 	/version":\s*"\d+\.\d+\.\d+"/u,
 	`version": "${newVersion}"`,
 );
@@ -71,7 +69,7 @@ if (chartYamlVersion) {
 		Number.isNaN(chartPatch)
 	) {
 		console.error("Invalid chart version format. Expected format: x.y.z");
-		Deno.exit(1);
+		process.exit(1);
 	}
 
 	const newChartVersion = `${chartMajor}.${chartMinor}.${chartPatch + 1}`;
@@ -80,17 +78,8 @@ if (chartYamlVersion) {
 		`version: ${newChartVersion}`,
 	);
 
-	await writeTextFile(
-		fromFileUrl(import.meta.resolve("../helm/shuriken/Chart.yaml")),
-		newChartYaml,
-	);
+	await writeFile(CHART_YAML, newChartYaml);
 }
 
-await writeTextFile(
-	fromFileUrl(import.meta.resolve("../deno.json")),
-	newDenoJson,
-);
-await writeTextFile(
-	fromFileUrl(import.meta.resolve("../helm/shuriken/Chart.yaml")),
-	newChartYaml,
-);
+await writeFile(PACKAGE_JSON, newPackageJson);
+await writeFile(CHART_YAML, newChartYaml);

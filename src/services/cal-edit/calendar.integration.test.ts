@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect, ManagedRuntime, Option, Redacted, Schema } from "effect";
+import { describe, expect, it } from "vitest";
 import { editTargetOf, seriesOf } from "#src/data/icalendar/series.ts";
 import {
 	type CollectionId,

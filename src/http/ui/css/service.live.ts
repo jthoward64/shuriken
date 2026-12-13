@@ -10,7 +10,7 @@ import { uiAssetPath } from "../asset-root.ts";
 import { CssService } from "./service.ts";
 
 // ---------------------------------------------------------------------------
-// CssServiceLive — loads the stylesheet compiled by `deno task ui:css`.
+// CssServiceLive — loads the stylesheet compiled by `bun run ui:css`.
 //
 // Compilation happens ahead of time rather than at startup: the
 // Tailwind/PostCSS/cssnano toolchain costs ~36 MB of heap (~74 MB RSS) and is
@@ -32,7 +32,7 @@ export const CssServiceLive = Layer.effect(
 				Effect.fail(
 					new InternalError({
 						cause: new Error(
-							`missing compiled stylesheet at ${appCss} — run \`deno task ui:css\``,
+							`missing compiled stylesheet at ${appCss} — run \`bun run ui:css\``,
 							{ cause },
 						),
 					}),

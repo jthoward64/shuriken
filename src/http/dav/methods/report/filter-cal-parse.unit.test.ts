@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
 import { parseCalFilter } from "./filter-cal.ts";
 
 // Parsing of the CALDAV:filter element. Evaluation of a parsed filter against a

@@ -16,8 +16,8 @@ import {
 
 // ---------------------------------------------------------------------------
 // Application configuration — all env vars read through Effect's Config API.
-// The `deno task` definitions pass `--env-file=.env`, so Deno loads .env into
-// the environment before the program starts.
+// `bun run` loads .env into the environment before the program starts; under
+// Node, `start:node` passes it with `--env-file-if-exists`.
 //
 // AppConfigService is the single source of truth for runtime configuration.
 // All services that need configuration must depend on this service rather

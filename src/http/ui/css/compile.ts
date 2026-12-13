@@ -7,7 +7,7 @@ import tailwindcss from "tailwindcss";
 
 // ---------------------------------------------------------------------------
 // Tailwind compilation — shared by the runtime CssService (startup, in-memory)
-// and the `deno task ui:css` debug script. Kept framework-agnostic (a plain
+// and the `bun run ui:css` debug script. Kept framework-agnostic (a plain
 // async function); the Effect wrapper lives in service.live.ts.
 // ---------------------------------------------------------------------------
 
@@ -174,8 +174,8 @@ export const compileCss = async ({
 	uiDir,
 	minify = true,
 }: CompileOptions): Promise<string> => {
-	// tailwindcss ships as CommonJS; under Deno npm-compat the callable is on
-	// `.default`. Fall back to the namespace itself for safety.
+	// tailwindcss ships as CommonJS, so depending on the loader the callable is
+	// the namespace or its `.default`
 	const tw =
 		(tailwindcss as unknown as { default?: unknown }).default ?? tailwindcss;
 

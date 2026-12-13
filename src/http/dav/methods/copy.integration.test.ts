@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import { makeCalEvent, makeVCard } from "#src/testing/data.ts";
 import {
 	copy,
@@ -13,7 +12,7 @@ import {
 	put,
 	singleUser,
 } from "#src/testing/script-runner/fixtures.ts";
-import { runScript } from "#src/testing/script-runner/runner.ts";
+import { runScript, stepFailures } from "#src/testing/script-runner/runner.ts";
 
 // ---------------------------------------------------------------------------
 // Shared test data
@@ -30,18 +29,6 @@ const VCARD = makeVCard({
 	uid: "copy-test-001@example.com",
 	fn: "Copy Test Contact",
 });
-
-// Helper: assert all steps passed expectations
-const expectAllPass = (
-	results: ReadonlyArray<{
-		failures: ReadonlyArray<string>;
-		step: { name?: string };
-	}>,
-) => {
-	for (const result of results) {
-		expect(result.failures, result.step.name).toEqual([]);
-	}
-};
 
 // ---------------------------------------------------------------------------
 // COPY instance
@@ -73,7 +60,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("copies a vCard instance to a new location (201)", async () => {
@@ -99,7 +86,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("source is still accessible after copy", async () => {
@@ -128,7 +115,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("destination is accessible after copy", async () => {
@@ -158,7 +145,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("copy produces an independent ETag from the source", async () => {
@@ -183,7 +170,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 		// The COPY response itself contains the new ETag
 		const copyResult = results[2];
 		expect(copyResult?.headers.etag).toBeTruthy();
@@ -225,7 +212,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Overwrite:F returns 412 when destination exists", async () => {
@@ -256,7 +243,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 403 when source and destination are the same", async () => {
@@ -276,7 +263,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 404 when source does not exist", async () => {
@@ -290,7 +277,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 401 when unauthenticated", async () => {
@@ -311,7 +298,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 400 when Destination header is missing", async () => {
@@ -333,7 +320,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 502 when Destination is on a different server", async () => {
@@ -359,7 +346,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 405 when copying the root path", async () => {
@@ -372,7 +359,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("copies an instance cross-collection", async () => {
@@ -405,7 +392,7 @@ describe("COPY instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -429,7 +416,7 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("source collection is still accessible after copy", async () => {
@@ -451,7 +438,7 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Depth:infinity copies all instances into destination collection", async () => {
@@ -505,7 +492,7 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Depth:0 copies only the collection itself (no instances)", async () => {
@@ -539,7 +526,7 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Overwrite:T replaces existing destination collection (204)", async () => {
@@ -561,7 +548,7 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Overwrite:F returns 412 when destination collection exists", async () => {
@@ -583,7 +570,7 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 403 when source and destination collection are the same", async () => {
@@ -601,7 +588,7 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 401 when unauthenticated", async () => {
@@ -620,6 +607,6 @@ describe("COPY collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import { makeCalEvent, makeVCard } from "#src/testing/data.ts";
 import {
 	get,
@@ -13,7 +12,7 @@ import {
 	put,
 	singleUser,
 } from "#src/testing/script-runner/fixtures.ts";
-import { runScript } from "#src/testing/script-runner/runner.ts";
+import { runScript, stepFailures } from "#src/testing/script-runner/runner.ts";
 
 // ---------------------------------------------------------------------------
 // Shared test data
@@ -30,18 +29,6 @@ const VCARD = makeVCard({
 	uid: "move-test-001@example.com",
 	fn: "Move Test Contact",
 });
-
-// Helper: assert all steps passed expectations
-const expectAllPass = (
-	results: ReadonlyArray<{
-		failures: ReadonlyArray<string>;
-		step: { name?: string };
-	}>,
-) => {
-	for (const result of results) {
-		expect(result.failures, result.step.name).toEqual([]);
-	}
-};
 
 // ---------------------------------------------------------------------------
 // MOVE instance
@@ -65,7 +52,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("renames a vCard instance within the same collection (201)", async () => {
@@ -85,7 +72,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("source is inaccessible after MOVE", async () => {
@@ -109,7 +96,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("destination is accessible with original content after MOVE", async () => {
@@ -136,7 +123,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("MOVE preserves the ETag (in-place relocation)", async () => {
@@ -160,7 +147,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 		// Source PUT ETag and destination GET ETag should match (preserved identity)
 		const sourceEtag = results[0]?.headers.etag;
 		const destEtag = results[2]?.headers.etag;
@@ -200,7 +187,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Overwrite:T replaces existing destination (204)", async () => {
@@ -241,7 +228,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Overwrite:F returns 412 when destination exists", async () => {
@@ -277,7 +264,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 403 when source and destination are the same", async () => {
@@ -297,7 +284,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 404 when source does not exist", async () => {
@@ -311,7 +298,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 401 when unauthenticated", async () => {
@@ -332,7 +319,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 400 when Destination header is missing", async () => {
@@ -354,7 +341,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 502 when Destination is on a different server", async () => {
@@ -380,7 +367,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 405 for the root path", async () => {
@@ -393,7 +380,7 @@ describe("MOVE instance", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -417,7 +404,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("source collection is inaccessible after MOVE", async () => {
@@ -439,7 +426,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("destination collection is accessible after MOVE", async () => {
@@ -461,7 +448,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("instances follow the collection to the new path", async () => {
@@ -515,7 +502,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Overwrite:T replaces existing destination collection (204)", async () => {
@@ -547,7 +534,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("Overwrite:F returns 412 when destination collection exists", async () => {
@@ -574,7 +561,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 400 when Depth header is not infinity", async () => {
@@ -598,7 +585,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 403 when source and destination are the same", async () => {
@@ -616,7 +603,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 401 when unauthenticated", async () => {
@@ -635,7 +622,7 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("returns 400 when Destination header is missing", async () => {
@@ -655,6 +642,6 @@ describe("MOVE collection", () => {
 			],
 			singleUser(),
 		);
-		expectAllPass(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });

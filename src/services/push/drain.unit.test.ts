@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Option } from "effect";
+import { describe, expect, it } from "vitest";
 import { PushSubscriptionId, type UuidString } from "#src/domain/ids.ts";
 import { mergeOutbox } from "./drain.ts";
 import type { PushOutboxRow } from "./repository.ts";

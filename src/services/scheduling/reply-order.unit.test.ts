@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Option } from "effect";
+import { describe, expect, it } from "vitest";
 import { isNewerReply } from "./reply-order.ts";
 import type { ReplyStamp } from "./types.ts";
 

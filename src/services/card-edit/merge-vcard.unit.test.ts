@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import type { IrComponent, IrParameter, IrProperty } from "#src/data/ir.ts";
 import { baseName, getFields, getText } from "#src/data/vcard/prop.ts";
 import { mergeFormIntoVcard } from "./merge-vcard.ts";

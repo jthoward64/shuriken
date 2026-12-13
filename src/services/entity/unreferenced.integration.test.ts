@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { beforeAll, describe, it } from "@std/testing/bdd";
 import { count, eq } from "drizzle-orm";
 import { Effect, Layer } from "effect";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { IrComponent } from "#src/data/ir.ts";
 import type { DatabaseClient } from "#src/db/client.ts";
 import {

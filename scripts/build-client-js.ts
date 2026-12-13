@@ -7,7 +7,7 @@
 // esbuild here rather than at server startup keeps its ~24 MB of
 // native allocations out of the long-lived server process, and avoids needing
 // the client sources (or a writable filesystem) at runtime. Run with:
-// `deno task ui:js` — the Docker build and the `dev` task both do.
+// `bun run ui:js` — the Docker build and the `dev` task both do.
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";

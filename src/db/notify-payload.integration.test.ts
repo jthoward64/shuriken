@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { PgClient } from "@effect/sql-pg";
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect, ManagedRuntime, Queue } from "effect";
+import { describe, expect, it } from "vitest";
 import { makePgliteDatabaseLayer } from "#src/testing/pglite.ts";
 
 // @effect/sql-pg's listen drops a notification with an empty payload, so a worker woken by one would only ever run on its sweep; PGlite delivers either, which is why this asserts on the payload itself

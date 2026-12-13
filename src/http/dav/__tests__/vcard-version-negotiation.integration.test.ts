@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import {
 	get,
 	propfind,
@@ -10,7 +9,7 @@ import {
 	report,
 	singleUser,
 } from "#src/testing/script-runner/fixtures.ts";
-import { runScript } from "#src/testing/script-runner/runner.ts";
+import { runScript, stepFailures } from "#src/testing/script-runner/runner.ts";
 
 // ---------------------------------------------------------------------------
 // End-to-end vCard version canonicalization + negotiation (RFC 6352):
@@ -65,14 +64,6 @@ const propfindSupportedData = `<?xml version="1.0" encoding="utf-8"?>
   </D:prop>
 </D:propfind>`;
 
-const assertNoFailures = (
-	results: Awaited<ReturnType<typeof runScript>>,
-): void => {
-	for (const result of results) {
-		expect(result.failures, result.step.name).toEqual([]);
-	}
-};
-
 describe("vCard version negotiation", () => {
 	it("upgrades a 3.0 card to canonical 4.0 on ingest (GET without Accept)", async () => {
 		const results = await runScript(
@@ -89,7 +80,7 @@ describe("vCard version negotiation", () => {
 			],
 			singleUser(),
 		);
-		assertNoFailures(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("downgrades to 3.0 when the client sends Accept: version=3.0", async () => {
@@ -108,7 +99,7 @@ describe("vCard version negotiation", () => {
 			],
 			singleUser(),
 		);
-		assertNoFailures(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("serves 4.0 by default and 3.0 via the address-data version attr in a query", async () => {
@@ -126,7 +117,7 @@ describe("vCard version negotiation", () => {
 			],
 			singleUser(),
 		);
-		assertNoFailures(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 
 	it("advertises CARDDAV:supported-address-data on the address book", async () => {
@@ -149,6 +140,6 @@ describe("vCard version negotiation", () => {
 			],
 			singleUser(),
 		);
-		assertNoFailures(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });

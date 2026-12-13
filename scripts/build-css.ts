@@ -6,7 +6,7 @@
 // input.css or the classes used in src/http/ui change. Running compilation here
 // rather than at server startup keeps the Tailwind/PostCSS/cssnano toolchain
 // (~36 MB of heap) out of the long-lived server process. Run with:
-// `deno task ui:css` — the Docker build and the `dev` task both do.
+// `bun run ui:css` — the Docker build and the `dev` task both do.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";

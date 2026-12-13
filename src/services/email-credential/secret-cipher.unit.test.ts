@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect, Redacted } from "effect";
+import { describe, expect, it } from "vitest";
 import { decryptSecret, encryptSecret } from "./secret-cipher.ts";
 
 describe("secret-cipher", () => {

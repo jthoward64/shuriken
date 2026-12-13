@@ -5,7 +5,7 @@
 
 const ANGLE_BRACKETED = /<([^>]*)>/u;
 // ---------------------------------------------------------------------------
-// LMTP protocol state machine (RFC 2033). Pure — no I/O. The Deno listener
+// LMTP protocol state machine (RFC 2033). Pure — no I/O. The TCP listener
 // glue in `lmtp-server.ts` feeds bytes in, gets back command results +
 // reply lines, and ships them to the socket / inbound processor.
 //

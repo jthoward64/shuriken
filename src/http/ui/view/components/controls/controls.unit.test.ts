@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { h } from "preact";
 import { render } from "preact-render-to-string";
+import { describe, expect, it } from "vitest";
 import { Select } from "../form/select.tsx";
 import { DateField } from "./date-picker.tsx";
 import { RichTextField } from "./rich-text.tsx";

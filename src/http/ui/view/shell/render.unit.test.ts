@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
 import { h } from "preact";
+import { describe, expect, it } from "vitest";
 import { CALENDAR_ASSETS } from "./assets.tsx";
 import { renderPage } from "./render.tsx";
 

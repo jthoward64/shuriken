@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect, Layer, ManagedRuntime, Option, Redacted } from "effect";
+import { describe, expect, it } from "vitest";
 import { AppConfigService, type AppConfigType } from "#src/config.ts";
 import { toBase64Url } from "#src/data/base64url.ts";
 import { PrincipalId } from "#src/domain/ids.ts";

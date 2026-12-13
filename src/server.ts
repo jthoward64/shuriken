@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { NodeRuntime } from "@effect/platform-node";
 import { Effect, Layer, Logger, ManagedRuntime } from "effect";
 import { AppConfigLive, AppConfigService, LogLevelLive } from "#src/config.ts";
 import { metricsHandler } from "#src/http/metrics/handler.ts";
 import { handleRequest } from "#src/http/router.ts";
 import { AppLayer } from "#src/layers.ts";
+import { HttpListener } from "#src/platform/http-listener.ts";
 import {
 	autoLoginStartup,
 	basicAuthStartup,
@@ -26,14 +26,18 @@ const defectResponse = (
 	});
 };
 
-NodeRuntime.runMain(
+/** The whole server: startup tasks, then the HTTP and metrics listeners; launched, it runs until interrupted */
+export const ServerLayer = Layer.effectDiscard(
 	Effect.gen(function* () {
 		const {
 			server: { port, host },
 			metrics,
 		} = yield* AppConfigService;
+		const listener = yield* HttpListener;
 
+		// Released after the listeners, which close first, so no request outlives the services
 		const runtime = ManagedRuntime.make(AppLayer);
+		yield* Effect.addFinalizer(() => Effect.promise(() => runtime.dispose()));
 
 		yield* Effect.promise(() =>
 			runtime.runPromise(
@@ -45,51 +49,43 @@ NodeRuntime.runMain(
 			),
 		);
 
-		const server = Deno.serve(
-			{ port, hostname: host, automaticCompression: true },
-			(req, info) => {
-				const clientAddress =
-					info.remoteAddr.transport === "tcp"
-						? info.remoteAddr.hostname
-						: undefined;
-				return (
-					runtime
-						.runPromise(handleRequest(req, clientAddress))
-						// Safety net: handleRequest is typed as never-failing, so this only
-						// fires on defects (bugs in Effect itself, OOM, etc.)
-						.catch((error) =>
-							defectResponse(runtime, "unhandled request defect", error),
-						)
-				);
-			},
-		);
-
+		yield* listener.serve({
+			hostname: host,
+			port,
+			handler: (req, clientAddress) =>
+				runtime
+					.runPromise(handleRequest(req, clientAddress))
+					// Safety net: handleRequest is typed as never-failing, so this only
+					// fires on defects (bugs in Effect itself, OOM, etc.)
+					.catch((error) =>
+						defectResponse(runtime, "unhandled request defect", error),
+					),
+		});
 		yield* Effect.log(`shuriken-ts listening on :${port}`);
 
 		// Dedicated metrics listener — separate port keeps the Prometheus endpoint
 		// off the public HTTP surface (and thus off the ingress). Runs under the
 		// same runtime so its snapshot reflects metrics recorded by request handling.
 		if (metrics.enabled) {
-			Deno.serve({ port: metrics.port, hostname: host }, (req) =>
-				runtime
-					.runPromise(metricsHandler(req, new URL(req.url)))
-					.catch((error) =>
-						defectResponse(runtime, "metrics endpoint defect", error),
-					),
-			);
+			yield* listener.serve({
+				hostname: host,
+				port: metrics.port,
+				handler: (req) =>
+					runtime
+						.runPromise(metricsHandler(req, new URL(req.url)))
+						.catch((error) =>
+							defectResponse(runtime, "metrics endpoint defect", error),
+						),
+			});
 			yield* Effect.log(`shuriken-ts metrics on :${metrics.port}/metrics`);
 		}
-
-		// The listener owns the process lifetime: the main effect stays suspended
-		// until the server stops accepting connections.
-		return yield* Effect.promise(() => server.finished);
-	}).pipe(
-		Effect.provide(
-			Layer.mergeAll(
-				Logger.layer([Logger.consolePretty()]),
-				LogLevelLive,
-				AppConfigLive,
-			),
+	}),
+).pipe(
+	Layer.provide(
+		Layer.mergeAll(
+			Logger.layer([Logger.consolePretty()]),
+			LogLevelLive,
+			AppConfigLive,
 		),
 	),
 );

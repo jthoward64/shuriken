@@ -7,7 +7,7 @@
 // The URL-safe alphabet with the `=` padding stripped, which is the form every
 // opaque token in this codebase uses and the form Web Push carries its keys in
 // (RFC 8291, RFC 8292). Built on `btoa`/`atob` so the same code runs under
-// Deno, Node, and Bun.
+// Bun and Node.
 // ---------------------------------------------------------------------------
 
 import { Option } from "effect";

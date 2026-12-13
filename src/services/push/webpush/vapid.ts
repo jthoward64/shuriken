@@ -155,13 +155,17 @@ export const makeVapidSigner = traced("push.vapid.makeSigner")(function* (
 	});
 
 	return {
-		authorizationFor: (audience: string) => {
-			const cached = cache.get(audience);
-			return cached !== undefined &&
-				Temporal.Instant.compare(Temporal.Now.instant(), cached.refreshAfter) <
-					0
-				? Effect.succeed(cached.header)
-				: mint(audience);
-		},
+		// Suspended so the cache is consulted when the effect runs, not when it is built
+		authorizationFor: (audience: string) =>
+			Effect.suspend(() => {
+				const cached = cache.get(audience);
+				return cached !== undefined &&
+					Temporal.Instant.compare(
+						Temporal.Now.instant(),
+						cached.refreshAfter,
+					) < 0
+					? Effect.succeed(cached.header)
+					: mint(audience);
+			}),
 	} satisfies VapidSigner;
 });

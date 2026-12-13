@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** biome-ignore-all lint/style/useNamingConvention: tagged-union discriminants use _tag */
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+
 import { Result } from "effect";
+import { describe, expect, it } from "vitest";
 import type { IrComponent, IrParameter, IrProperty } from "#src/data/ir.ts";
 import { getFields, getText, getTypeTokens } from "#src/data/vcard/prop.ts";
 import { applyFix } from "./apply-fix.ts";

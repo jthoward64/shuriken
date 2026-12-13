@@ -5,8 +5,7 @@
 // Unit tests for hasOccurrenceInRange
 // ---------------------------------------------------------------------------
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import type { IrComponent } from "#src/data/ir.ts";
 import { UTC } from "../resolve-floating.ts";
 import {

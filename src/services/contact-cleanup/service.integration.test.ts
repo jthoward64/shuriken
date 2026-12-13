@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** biome-ignore-all lint/style/useNamingConvention: tagged-union discriminants use _tag */
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+
 import { Effect, ManagedRuntime, Option } from "effect";
+import { describe, expect, it } from "vitest";
 import { makeEtag } from "#src/data/etag.ts";
 import { decodeVCard, encodeVCard } from "#src/data/vcard/codec.ts";
 import { baseName, getText } from "#src/data/vcard/prop.ts";
@@ -130,7 +130,7 @@ describe("ContactCleanupService (integration)", () => {
 	});
 
 	it("fixes an Apple X-ABLabel and preserves grouping + X- extensions", async () => {
-		const APPLE_CARD = [
+		const AppleCard = [
 			"BEGIN:VCARD",
 			"VERSION:3.0",
 			"PRODID:-//Apple Inc.//iPhone OS 26.5//EN",
@@ -162,7 +162,7 @@ describe("ContactCleanupService (integration)", () => {
 
 					// Seed the raw Apple card straight into the store (mirrors the PUT
 					// path: decode → persist entity + tree + instance).
-					const doc = yield* decodeVCard(APPLE_CARD);
+					const doc = yield* decodeVCard(AppleCard);
 					const canonical = yield* encodeVCard(doc);
 					const etag = ETag(yield* makeEtag(canonical));
 					const entityRepo = yield* EntityRepository;

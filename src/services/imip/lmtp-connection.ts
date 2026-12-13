@@ -142,10 +142,14 @@ export const serveConnection = (
 	let closed = false;
 	let writeChain: Promise<unknown> = Promise.resolve();
 
+	// Replies queued before a close still flush ahead of it; once closed, later ones are dropped
 	const write = (reply: LmtpReply): void => {
+		if (closed) {
+			return;
+		}
 		const bytes = encoder.encode(formatReply(reply));
 		writeChain = writeChain
-			.then(() => (closed ? undefined : conn.write(bytes)))
+			.then(() => conn.write(bytes))
 			.catch(() => {
 				closed = true;
 			});

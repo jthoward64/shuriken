@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect, Layer, Option } from "effect";
+import { describe, expect, it } from "vitest";
 import { DatabaseClient, type DbClient } from "#src/db/client.ts";
 import type { UserId, UuidString } from "#src/domain/ids.ts";
 import {

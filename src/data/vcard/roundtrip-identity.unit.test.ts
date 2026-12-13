@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
 import type { IrDocument } from "#src/data/ir.ts";
 import { decodeVCard, encodeVCard } from "./codec.ts";
 import { downgradeToV3 } from "./downgrade-v3.ts";
@@ -148,10 +147,6 @@ const normalize = (text: string): Array<string> => {
 		.sort(byString);
 };
 
-const expectEquivalent = (a: string, b: string): void => {
-	expect(normalize(a)).toEqual(normalize(b));
-};
-
 // --- fixtures --------------------------------------------------------------
 
 const SIMPLE_V4 = vcard(
@@ -261,7 +256,7 @@ describe("upgrade(downgrade(x)) ≡ x for canonical 4.0", () => {
 			// x is the codec+transform-canonical 4.0 form; assert down→up is a fixpoint on it.
 			const x = await up(fixture);
 			const roundTripped = await up(await down(x));
-			expectEquivalent(roundTripped, x);
+			expect(normalize(roundTripped)).toEqual(normalize(x));
 		});
 	}
 });
@@ -271,7 +266,7 @@ describe("downgrade(upgrade(y)) ≡ y for 3.0", () => {
 		// y is the canonical 3.0 form; assert up→down is a fixpoint on it.
 		const y = await down(await up(KITCHEN_SINK_V3));
 		const roundTripped = await down(await up(y));
-		expectEquivalent(roundTripped, y);
+		expect(normalize(roundTripped)).toEqual(normalize(y));
 	});
 });
 

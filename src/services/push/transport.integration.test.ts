@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { createServer } from "node:http";
 import { Effect, Layer, ManagedRuntime } from "effect";
+import { describe, expect, it } from "vitest";
 import { AppConfigService, type AppConfigType } from "#src/config.ts";
 import { allocBytes } from "#src/data/bytes.ts";
 import { NetworkGuardServiceLive } from "#src/platform/network-guard.ts";
@@ -27,21 +27,32 @@ interface Stub {
 	readonly requests: Array<string>;
 }
 
-const startStub = (
+const startStub = async (
 	respond: (req: Request) => Response | Promise<Response>,
-): Stub => {
+): Promise<Stub> => {
 	const requests: Array<string> = [];
-	const server = Deno.serve(
-		{ port: 0, hostname: "127.0.0.1", onListen: () => undefined },
-		(req) => {
-			requests.push(new URL(req.url).pathname);
-			return respond(req);
-		},
+	const server = createServer(async (incoming, outgoing) => {
+		const req = new Request(`http://127.0.0.1${incoming.url ?? "/"}`, {
+			method: incoming.method ?? "GET",
+		});
+		requests.push(new URL(req.url).pathname);
+		const res = await respond(req);
+		outgoing.writeHead(res.status, Object.fromEntries(res.headers));
+		outgoing.end();
+	});
+	await new Promise<void>((resolve) =>
+		server.listen(0, "127.0.0.1", () => resolve()),
 	);
+	const address = server.address();
+	const port =
+		typeof address === "object" && address !== null ? address.port : 0;
 	return {
-		url: (path = "/endpoint") =>
-			new URL(`http://127.0.0.1:${server.addr.port}${path}`),
-		close: () => server.shutdown(),
+		url: (path = "/endpoint") => new URL(`http://127.0.0.1:${port}${path}`),
+		close: () =>
+			new Promise<void>((resolve) => {
+				server.closeAllConnections();
+				server.close(() => resolve());
+			}),
 		requests,
 	};
 };
@@ -82,7 +93,7 @@ const send = async (
 
 describe("PushTransportLive", () => {
 	it("treats a 2xx as delivered", async () => {
-		const stub = startStub(() => new Response(null, { status: 201 }));
+		const stub = await startStub(() => new Response(null, { status: 201 }));
 		try {
 			expect(await send(stub.url())).toEqual({ kind: "delivered" });
 		} finally {
@@ -94,7 +105,7 @@ describe("PushTransportLive", () => {
 		// Draft section 4.4: the push service is telling us the subscription
 		// is gone, so it is removed rather than retried
 		for (const status of [404, 410]) {
-			const stub = startStub(() => new Response(null, { status }));
+			const stub = await startStub(() => new Response(null, { status }));
 			try {
 				expect(await send(stub.url())).toEqual({ kind: "gone", status });
 			} finally {
@@ -105,7 +116,7 @@ describe("PushTransportLive", () => {
 
 	it("treats throttling and server errors as retryable", async () => {
 		for (const status of [429, 500, 503]) {
-			const stub = startStub(() => new Response(null, { status }));
+			const stub = await startStub(() => new Response(null, { status }));
 			try {
 				const outcome = await send(stub.url());
 				expect(outcome.kind).toBe("retry");
@@ -118,7 +129,7 @@ describe("PushTransportLive", () => {
 	it("refuses a loopback endpoint that is not allow-listed", async () => {
 		// The default SSRF posture: a client-supplied URL must not reach a
 		// private address unless an operator opted in
-		const stub = startStub(() => new Response(null, { status: 201 }));
+		const stub = await startStub(() => new Response(null, { status: 201 }));
 		try {
 			expect(await send(stub.url(), { allowedPrivateHosts: [] })).toEqual({
 				kind: "error",
@@ -134,7 +145,7 @@ describe("PushTransportLive", () => {
 		// never resolves would wedge the runner's shutdown instead of
 		// exercising the timeout.
 		const respondAfterMs = 1500;
-		const stub = startStub(
+		const stub = await startStub(
 			() =>
 				new Promise<Response>((resolve) => {
 					setTimeout(
@@ -157,7 +168,7 @@ describe("PushTransportLive", () => {
 	it("refuses to follow a redirect that leaves TLS", async () => {
 		// RFC 8030 section 8 requires TLS for every Web Push exchange, so a
 		// push service cannot bounce a notification onto plain HTTP
-		const stub = startStub(
+		const stub = await startStub(
 			(req) =>
 				new Response(null, {
 					status: 302,

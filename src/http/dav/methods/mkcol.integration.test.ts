@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import { mkcol, singleUser } from "#src/testing/script-runner/fixtures.ts";
 import { runScript } from "#src/testing/script-runner/runner.ts";
 
@@ -107,9 +106,7 @@ describe("MKADDRESSBOOK", () => {
 	});
 
 	// RFC 5689 §5.1 and RFC 6352 §6.3.2: MKADDRESSBOOK may carry a body to set
-	// initial properties, analogous to MKCALENDAR with a body. (Deno's Request
-	// preserves the custom MKADDRESSBOOK method, so this runs end-to-end; Bun used
-	// to normalize it to GET, which forced this test to be skipped.)
+	// initial properties, analogous to MKCALENDAR with a body.
 	it("creates an addressbook with extended body (displayname + description)", async () => {
 		const results = await runScript(
 			[

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import {
 	del,
 	get,
@@ -15,8 +14,7 @@ import {
 	report,
 	twoUsers,
 } from "#src/testing/script-runner/fixtures.ts";
-import { runScript } from "#src/testing/script-runner/runner.ts";
-import type { ScriptStepResult } from "#src/testing/script-runner/types.ts";
+import { runScript, stepFailures } from "#src/testing/script-runner/runner.ts";
 
 const EVENT_UID = /UID:[^@]+@example/u;
 
@@ -28,12 +26,6 @@ const EVENT_UID = /UID:[^@]+@example/u;
 // They run end-to-end against handleRequest with the in-memory PGlite layer,
 // so they catch regressions in the same path a real client takes.
 // ---------------------------------------------------------------------------
-
-const expectAllPassed = (results: ReadonlyArray<ScriptStepResult>) => {
-	for (const r of results) {
-		expect(r.failures, r.step.name).toEqual([]);
-	}
-};
 
 const SIMPLE_EVENT = `BEGIN:VCALENDAR
 VERSION:2.0
@@ -214,7 +206,7 @@ describe("User flow: calendar discovery + CRUD", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -240,7 +232,7 @@ describe("User flow: privacy enforcement", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -285,7 +277,7 @@ describe("User flow: vCard CRUD on addressbook", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -330,7 +322,7 @@ describe("User flow: DAV bulk PUT round-trip via WebDAV", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -397,7 +389,7 @@ describe("User flow: sync-collection (RFC 6578)", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 		// Three responses (a, b, c) in the calendar-query body.
 		const responses = (results[4]?.body.match(/<D:response>/gu) ?? []).length;
 		expect(responses).toBe(3);
@@ -481,7 +473,7 @@ describe("User flow: COPY + MOVE between calendars", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -520,7 +512,7 @@ describe("User flow: calendar-multiget", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -556,7 +548,7 @@ describe("User flow: PROPPATCH dead property round-trip", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -573,7 +565,7 @@ describe("User flow: ETag conditional update (If-Match)", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(initialPut);
+		expect(stepFailures(initialPut)).toEqual([]);
 
 		// Run a fresh script that captures the ETag and tests both branches.
 		const results = await runScript(
@@ -609,7 +601,7 @@ describe("User flow: ETag conditional update (If-Match)", () => {
 			],
 			twoUsers(),
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });
 
@@ -665,6 +657,6 @@ describe("User flow: group management (admin)", () => {
 				],
 			},
 		);
-		expectAllPassed(results);
+		expect(stepFailures(results)).toEqual([]);
 	});
 });

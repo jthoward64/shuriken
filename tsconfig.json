@@ -1,22 +1,26 @@
 {
 	"compilerOptions": {
 		"target": "esnext",
+		"lib": ["ESNext", "DOM", "DOM.Iterable"],
 		"module": "preserve",
 		"moduleResolution": "bundler",
 		"allowImportingTsExtensions": true,
 		"noEmit": true,
 		"strict": true,
+		"noFallthroughCasesInSwitch": true,
+		"noUncheckedIndexedAccess": true,
+		"noImplicitOverride": true,
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true,
 		"jsx": "react-jsx",
 		"jsxImportSource": "preact",
-		"types": [],
-		"paths": {
-			"#src/*": ["./src/*"]
-		}
+		"types": ["bun", "node"]
 	},
 	"include": [
 		"src/**/*.ts",
 		"src/**/*.tsx",
 		"scripts/**/*.ts",
-		"drizzle.config.ts"
+		"drizzle.config.ts",
+		"vitest.config.ts"
 	]
 }

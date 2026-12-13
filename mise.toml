@@ -4,3 +4,5 @@
 [tools]
 python = ["3.14", "3.10"]
 "pypi:reuse" = { version = "6.2.0", python = "3.10" }
+"github:oven-sh/bun" = { version = "canary", asset_pattern = "bun-linux-x64.zip" }
+node = "26"

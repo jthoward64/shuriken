@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { PgTypes } from "@effect/sql-pg";
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Result } from "effect";
+import { describe, expect, it } from "vitest";
 import { makeTypeRegistry, registerDatetimeRecord } from "./pg-types.ts";
 
 const BINARY = 1;

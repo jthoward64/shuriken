@@ -104,7 +104,11 @@
 				"noUnsafePlusOperands": "error",
 				// too broad at 812 sites; the no-model-overlay-cast plugin covers assertions on decoded models
 				"noUnsafeTypeAssertion": "off",
-				"noUntrustedLicenses": "error",
+				// htmx.org declares the 0BSD license under this non-SPDX name
+				"noUntrustedLicenses": {
+					"level": "error",
+					"options": { "allow": ["BSD-0-Clause"] }
+				},
 				// classes reached only from client JS or cx() helpers read as unused
 				"noUnusedClasses": "off",
 				"noUselessTypeConversion": "error",
@@ -190,9 +194,8 @@
 				"noNextAsyncClientComponent": "off",
 				"noQwikUseVisibleTask": "off",
 				"noSolidDestructuredProps": "off",
-				// dependencies live in deno.json, not a package.json
-				"noUndeclaredDependencies": "off",
-				// Deno resolves npm:/jsr: specifiers and the deno.json imports map; Biome sees neither
+				"noUndeclaredDependencies": "error",
+				// false positives on preact's JSX namespace and nodemailer's default export, both of which tsc resolves
 				"noUnresolvedImports": "off",
 				"noVueDataObjectDeclaration": "off",
 				"noVueDuplicateKeys": "off",
@@ -391,7 +394,7 @@
 			"quoteStyle": "double",
 			"semicolons": "always"
 		},
-		"globals": ["Deno"]
+		"globals": ["Bun"]
 	},
 	"css": {
 		"parser": {
@@ -543,7 +546,7 @@
 			}
 		},
 		{
-			"includes": ["drizzle.config.ts", "docs-site/**"],
+			"includes": ["drizzle.config.ts", "vitest.config.ts", "docs-site/**"],
 			"linter": {
 				"rules": {
 					"style": {

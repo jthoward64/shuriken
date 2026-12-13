@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // biome-ignore-all lint/nursery/useBetterDomTraversing: RawComponent.children is a domain array, not a DOM NodeList
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+
 import { Schema } from "effect";
+import { describe, expect, it } from "vitest";
 import { runFailure } from "#src/testing/effect.ts";
 import {
 	RawComponentCodec,

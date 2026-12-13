@@ -7,13 +7,13 @@
 //
 // Why this exists: drizzle-kit records applied migrations in its own
 // `drizzle` schema. Dropping just `public` (the obvious thing to do during
-// dev) leaves that journal intact, so the next `deno task migrations:run`
+// dev) leaves that journal intact, so the next `bun run migrations:run`
 // happily reports "all migrations applied" without creating any tables, and
 // the server then crashes on the first query against a non-existent
 // `principal`/`dav_collection`/etc. table.
 //
 // This script drops BOTH schemas, recreates `public`, and is invoked as
-// `deno task db:reset`. Pair with `deno task migrations:run` for a fresh DB.
+// `bun run db:reset`. Pair with `bun run migrations:run` for a fresh DB.
 // ---------------------------------------------------------------------------
 
 import process from "node:process";

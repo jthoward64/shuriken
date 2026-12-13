@@ -4,9 +4,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect, ManagedRuntime } from "effect";
+import { describe, expect, it } from "vitest";
 import type { CollectionId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { Email } from "#src/domain/types/strings.ts";

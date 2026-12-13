@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect } from "effect";
+import { describe, expect, it } from "vitest";
 import { DavError } from "#src/domain/errors.ts";
 import { CollectionId, InstanceId, PrincipalId } from "#src/domain/ids.ts";
 import { HTTP_FORBIDDEN } from "#src/http/status.ts";

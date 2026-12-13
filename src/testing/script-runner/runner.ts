@@ -259,3 +259,16 @@ export const runScript = async (
 		await runtime.dispose();
 	}
 };
+
+/** Every expectation the steps failed, each prefixed with its step's name; empty when all passed */
+export const stepFailures = (
+	results: ReadonlyArray<{
+		readonly failures: ReadonlyArray<string>;
+		readonly step: { readonly name?: string };
+	}>,
+): ReadonlyArray<string> =>
+	results.flatMap((result) =>
+		result.failures.map(
+			(failure) => `${result.step.name ?? "step"}: ${failure}`,
+		),
+	);

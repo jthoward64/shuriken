@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Temporal } from "temporal-polyfill";
+import { describe, expect, it } from "vitest";
 import { monthName } from "./date-picker.ts";
 
 // Regression cover for the calendar-heading formatter. Calling

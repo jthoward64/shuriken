@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import type {
 	DatabaseError,
@@ -69,7 +69,10 @@ const parseNotice = (params: URLSearchParams): ImportNotice | undefined => {
 
 // One card_index summary projected into a list row
 const toContactRow = (summary: CardSummaryRow): ContactRow => {
-	const fn = summary.fn || "(no name)";
+	const fn = Option.fromNullishOr(summary.fn).pipe(
+		Option.filter((name) => name !== ""),
+		Option.getOrElse(() => "(no name)"),
+	);
 	const first = fn.trim().charAt(0).toUpperCase();
 	// Subtitle prefers the primary email; falls back to "Title, Org".
 	const orgLine = [summary.title, summary.org]

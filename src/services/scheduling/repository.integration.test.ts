@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Duration, Effect, Layer, ManagedRuntime, Option } from "effect";
+import { describe, expect, it } from "vitest";
 import { davScheduleMessage } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import { CollectionId, EntityId, UserId } from "#src/domain/ids.ts";

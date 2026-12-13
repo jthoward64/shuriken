@@ -369,7 +369,7 @@ export const handleRequest = (
 		// Externally-visible URL — corrects scheme/host from a trusted proxy's
 		// X-Forwarded-* headers so every absolute href we emit (DAV responses,
 		// timezone service, Location headers, web UI) matches the public URL
-		// rather than the internal http hop Deno.serve sees.
+		// rather than the internal http hop the listener sees.
 		const publicUrl = resolveForwardedUrl(
 			url,
 			req.headers,

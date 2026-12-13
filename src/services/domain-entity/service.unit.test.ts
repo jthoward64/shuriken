@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import { Effect, Layer, Option } from "effect";
+import { describe, expect, it } from "vitest";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import { ComponentId, EntityId } from "#src/domain/ids.ts";
 import type { ComponentRepositoryShape } from "#src/services/component/repository.ts";

@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
 import {
 	Effect,
 	Layer,
@@ -11,6 +9,7 @@ import {
 	Redacted,
 	References,
 } from "effect";
+import { describe, expect, it } from "vitest";
 import { CompositeAuthLayer } from "#src/auth/layers/composite.ts";
 import { AuthService } from "#src/auth/service.ts";
 import { AppConfigService } from "#src/config.ts";

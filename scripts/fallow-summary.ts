@@ -3,13 +3,17 @@
 
 // biome-ignore-all lint/plugin: plain CLI script with no Effect; the linteffect rules flag its try/catch and JSON use regardless
 
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { existsSync } from "@std/fs/exists";
 
 const FALLOW_VERSION = "3.27.0";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const TOOLING_TSCONFIG = "tsconfig.tooling.json";
+const TOOLING_TSCONFIG = "tsconfig.json";
+// Room for fallow's largest JSON report
+const MAX_REPORT_BYTES = 268_435_456; // 256 MiB
 const TOP_N = 5;
 const TOP_PENALTIES = 3;
 const LABEL_WIDTH = 13;
@@ -130,29 +134,25 @@ function step(label: string): void {
 
 /// Runs one fallow subcommand and returns its report with camelCase keys
 async function runFallow<T>(args: Array<string>): Promise<T> {
-	const command = new Deno.Command("deno", {
-		args: [
-			"run",
-			"-A",
-			"--unstable-detect-cjs",
-			`npm:fallow@${FALLOW_VERSION}`,
-			...args,
-			"--format",
-			"json",
-		],
-		cwd: ROOT,
-		stdout: "piped",
-		stderr: "piped",
+	const { stdout, stderr } = await new Promise<{
+		stdout: string;
+		stderr: string;
+	}>((resolve) => {
+		execFile(
+			"bunx",
+			[`fallow@${FALLOW_VERSION}`, ...args, "--format", "json"],
+			{ cwd: ROOT, maxBuffer: MAX_REPORT_BYTES },
+			// dead-code and health exit 1 merely because findings exist, so the exit status is ignored
+			(_error, out, err) => resolve({ stdout: out, stderr: err }),
+		);
 	});
-	const { stdout, stderr } = await command.output();
-	const text = new TextDecoder().decode(stdout);
 	try {
-		// dead-code and health exit 1 merely because findings exist, so a parseable report is the success signal
-		return camelizeKeys(JSON.parse(text)) as T;
+		// a parseable report is the success signal
+		return camelizeKeys(JSON.parse(stdout)) as T;
 	} catch {
 		console.error(`\nfallow ${args.join(" ")} produced no report:\n`);
-		console.error(new TextDecoder().decode(stderr).trimEnd());
-		Deno.exit(1);
+		console.error(stderr.trimEnd());
+		process.exit(1);
 	}
 }
 
@@ -192,7 +192,7 @@ function tally(values: Array<string>, order: Array<string>): string {
 		.join(" · ");
 }
 
-const withSimilar = Deno.args.includes("--similar");
+const withSimilar = process.argv.slice(2).includes("--similar");
 const typeAwareArgs = existsSync(path.join(ROOT, TOOLING_TSCONFIG))
 	? ["--type-aware", "--type-aware-project", TOOLING_TSCONFIG]
 	: [];

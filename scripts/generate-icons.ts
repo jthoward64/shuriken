@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Rasterizes assets/logo/logo.svg into the favicon/PNG set the web UI and
-// docs site link to. Re-run this whenever logo.svg changes: `deno task icons`.
+// docs site link to. Re-run this whenever logo.svg changes: `bun run icons`.
 
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";

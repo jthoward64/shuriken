@@ -14,7 +14,7 @@ const V6_GROUP = /^[0-9a-f]{1,4}$/iu;
 // NetworkGuardService — SSRF defense for outbound fetches driven by
 // user-supplied URLs (external calendar subscriptions today). Resolves a
 // hostname to its concrete IP addresses via `node:dns` (portable across
-// Deno/Node, unlike `Deno.resolveDns`) so callers can reject loopback/
+// Bun/Node) so callers can reject loopback/
 // private/link-local/metadata targets *before* connecting — and must
 // re-resolve on every redirect hop, since the first hop's address says
 // nothing about where a 3xx points next (DNS rebinding, redirect-to-metadata).

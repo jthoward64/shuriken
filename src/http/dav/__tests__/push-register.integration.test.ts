@@ -1,15 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { expect } from "@std/expect";
-import { describe, it } from "@std/testing/bdd";
+import { describe, expect, it } from "vitest";
 import {
 	del,
 	post,
 	put,
 	singleUser,
 } from "#src/testing/script-runner/fixtures.ts";
-import { runScript } from "#src/testing/script-runner/runner.ts";
+import { runScript, stepFailures } from "#src/testing/script-runner/runner.ts";
 import type {
 	ScriptStepOrFactory,
 	ScriptStepResult,
@@ -73,12 +72,6 @@ const pushRegister = (
 		expect: expected,
 	});
 
-const expectNoFailures = (results: ReadonlyArray<ScriptStepResult>): void => {
-	for (const result of results) {
-		expect(result.failures, result.step.name).toEqual([]);
-	}
-};
-
 const locationOf = (
 	prev: ReadonlyArray<ScriptStepResult>,
 	index: number,
@@ -94,7 +87,7 @@ describe("WebDAV-Push registration", () => {
 			],
 			singleUser(),
 		);
-		expectNoFailures(results);
+		expect(stepFailures(results)).toEqual([]);
 		const headers = results[0]?.headers ?? {};
 		// Section 3.1.3: an absolute registration URL, and the server's own
 		// expiry in IMF-fixdate
@@ -114,7 +107,7 @@ describe("WebDAV-Push registration", () => {
 			}),
 		];
 		const results = await runScript(steps, singleUser());
-		expectNoFailures(results);
+		expect(stepFailures(results)).toEqual([]);
 		expect(locationOf(results, 1)).toBe(locationOf(results, 0));
 	});
 
@@ -130,7 +123,7 @@ describe("WebDAV-Push registration", () => {
 			],
 			singleUser(),
 		);
-		expectNoFailures(results);
+		expect(stepFailures(results)).toEqual([]);
 		expect(locationOf(results, 1)).not.toBe(locationOf(results, 0));
 	});
 
@@ -152,53 +145,63 @@ describe("WebDAV-Push registration", () => {
 					expect: { status: 404 },
 				}),
 		];
-		expectNoFailures(await runScript(steps, singleUser()));
+		expect(stepFailures(await runScript(steps, singleUser()))).toEqual([]);
 	});
 
 	it("registers against a collection home", async () => {
-		expectNoFailures(
-			await runScript(
-				[
-					pushRegister(CAL_HOME, registerBody("https://up.example.net/home"), {
-						status: 204,
-					}),
-				],
-				singleUser(),
+		expect(
+			stepFailures(
+				await runScript(
+					[
+						pushRegister(
+							CAL_HOME,
+							registerBody("https://up.example.net/home"),
+							{
+								status: 204,
+							},
+						),
+					],
+					singleUser(),
+				),
 			),
-		);
+		).toEqual([]);
 	});
 
 	it("rejects a property-update-only registration on a home", async () => {
 		// Draft section 3.1.3 example 3: every requested trigger is unsupported
-		expectNoFailures(
-			await runScript(
-				[
-					pushRegister(
-						CAL_HOME,
-						registerBody(
-							"https://up.example.net/x",
-							"<property-update><D:depth>0</D:depth></property-update>",
+		expect(
+			stepFailures(
+				await runScript(
+					[
+						pushRegister(
+							CAL_HOME,
+							registerBody(
+								"https://up.example.net/x",
+								"<property-update><D:depth>0</D:depth></property-update>",
+							),
+							{ status: 403, bodyContains: "no-supported-trigger" },
 						),
-						{ status: 403, bodyContains: "no-supported-trigger" },
-					),
-				],
-				singleUser(),
+					],
+					singleUser(),
+				),
 			),
-		);
+		).toEqual([]);
 	});
 
 	it("rejects a push resource that is not https", async () => {
-		expectNoFailures(
-			await runScript(
-				[
-					pushRegister(CALENDAR, registerBody("http://up.example.net/a"), {
-						status: 403,
-						bodyContains: "invalid-subscription",
-					}),
-				],
-				singleUser(),
+		expect(
+			stepFailures(
+				await runScript(
+					[
+						pushRegister(CALENDAR, registerBody("http://up.example.net/a"), {
+							status: 403,
+							bodyContains: "invalid-subscription",
+						}),
+					],
+					singleUser(),
+				),
 			),
-		);
+		).toEqual([]);
 	});
 
 	it("accepts the header without disturbing the request", async () => {
@@ -224,36 +227,38 @@ describe("WebDAV-Push registration", () => {
 					},
 				),
 		];
-		expectNoFailures(await runScript(steps, singleUser()));
+		expect(stepFailures(await runScript(steps, singleUser()))).toEqual([]);
 	});
 
 	it("still serves an outbox free-busy POST", async () => {
 		// The two POST bodies share a verb; only the media type tells them apart
-		expectNoFailures(
-			await runScript(
-				[
-					post(
-						"/dav/principals/test/outbox/outbox/",
-						[
-							"BEGIN:VCALENDAR",
-							"VERSION:2.0",
-							"PRODID:-//test//EN",
-							"METHOD:REQUEST",
-							"BEGIN:VFREEBUSY",
-							"UID:fb@test",
-							"DTSTAMP:20260101T000000Z",
-							"DTSTART:20260601T000000Z",
-							"DTEND:20260602T000000Z",
-							"ORGANIZER:mailto:test@example.com",
-							"ATTENDEE:mailto:test@example.com",
-							"END:VFREEBUSY",
-							"END:VCALENDAR",
-						].join("\r\n"),
-						{ as: "test", expect: { status: 200 } },
-					),
-				],
-				singleUser(),
+		expect(
+			stepFailures(
+				await runScript(
+					[
+						post(
+							"/dav/principals/test/outbox/outbox/",
+							[
+								"BEGIN:VCALENDAR",
+								"VERSION:2.0",
+								"PRODID:-//test//EN",
+								"METHOD:REQUEST",
+								"BEGIN:VFREEBUSY",
+								"UID:fb@test",
+								"DTSTAMP:20260101T000000Z",
+								"DTSTART:20260601T000000Z",
+								"DTEND:20260602T000000Z",
+								"ORGANIZER:mailto:test@example.com",
+								"ATTENDEE:mailto:test@example.com",
+								"END:VFREEBUSY",
+								"END:VCALENDAR",
+							].join("\r\n"),
+							{ as: "test", expect: { status: 200 } },
+						),
+					],
+					singleUser(),
+				),
 			),
-		);
+		).toEqual([]);
 	});
 });
