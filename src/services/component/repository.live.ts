@@ -22,7 +22,8 @@ import {
 	type EntityType,
 } from "#src/db/drizzle/schema/index.ts";
 import { preparedQuery, runDbQuery } from "#src/db/query.ts";
-import { DatabaseError } from "#src/domain/errors.ts";
+import { uuidv7At } from "#src/db/uuidv7.ts";
+import type { DatabaseError } from "#src/domain/errors.ts";
 import {
 	ComponentId,
 	type EntityId,
@@ -219,94 +220,91 @@ const dbColumnsToIrValue = (
 	);
 };
 
-// ---------------------------------------------------------------------------
-// insertComponentEffect — recursive tree walk, one runDbQuery per insert.
-//
-// getActiveDb is cheap (a FiberRef read) so calling it per-insert via runDbQuery is fine.
-// ---------------------------------------------------------------------------
+// Rows of a tree in insertion order, ids assigned up front
+interface TreeRows {
+	readonly components: Array<typeof davComponent.$inferInsert>;
+	readonly properties: Array<typeof davProperty.$inferInsert>;
+	readonly parameters: Array<typeof davParameter.$inferInsert>;
+}
 
-/** Inserts one property plus its parameters under a component. */
-const insertPropertyEffect = (
-	componentId: UuidString,
-	prop: IrProperty,
-	ordinal: number,
-): Effect.Effect<void, DatabaseError, DatabaseClient> =>
-	Effect.gen(function* () {
-		const valueColumns = irValueToDbColumns(prop.value);
-		const propRows = yield* runDbQuery((db) =>
-			db
-				.insert(davProperty)
-				.values({
-					componentId,
-					name: prop.name,
-					valueType: prop.value.type,
-					ordinal,
-					...valueColumns,
-				})
-				.returning(),
-		);
-		const propRow = propRows[0];
-		if (!propRow) {
-			return yield* Effect.fail(
-				new DatabaseError({
-					cause: new Error("Property insert returned no rows"),
-				}),
-			);
-		}
-		for (let j = 0; j < prop.parameters.length; j++) {
-			const param = prop.parameters[j];
-			if (param !== undefined) {
-				yield* runDbQuery((db) =>
-					db.insert(davParameter).values({
-						propertyId: propRow.id,
-						name: param.name,
-						value: param.value,
-						ordinal: j,
-					}),
-				).pipe(Effect.asVoid);
-			}
-		}
-	});
-
-const insertComponentEffect = (
+/** A tree's rows with ids from `newId`, and the root component's id */
+const collectTreeRows = (
 	entityId: EntityId,
-	component: IrComponent,
-	parentComponentId: UuidString | null,
-	ordinal: number,
-): Effect.Effect<UuidString, DatabaseError, DatabaseClient> =>
-	Effect.gen(function* () {
-		const compRows = yield* runDbQuery((db) =>
-			db
-				.insert(davComponent)
-				.values({ entityId, parentComponentId, name: component.name, ordinal })
-				.returning(),
-		);
-		const compRow = compRows[0];
-		if (!compRow) {
-			return yield* Effect.fail(
-				new DatabaseError({
-					cause: new Error("Component insert returned no rows"),
-				}),
-			);
-		}
-		const componentId = compRow.id;
+	root: IrComponent,
+	newId: () => UuidString,
+): { readonly rows: TreeRows; readonly rootId: UuidString } => {
+	const rows: TreeRows = { components: [], properties: [], parameters: [] };
+	const collect = (
+		component: IrComponent,
+		parentComponentId: UuidString | null,
+		ordinal: number,
+	): UuidString => {
+		const id = newId();
+		rows.components.push({
+			id,
+			entityId,
+			parentComponentId,
+			name: component.name,
+			ordinal,
+		});
+		component.properties.forEach((prop, propOrdinal) => {
+			const propertyId = newId();
+			const valueColumns = irValueToDbColumns(prop.value);
+			rows.properties.push({
+				id: propertyId,
+				componentId: id,
+				name: prop.name,
+				valueType: prop.value.type,
+				ordinal: propOrdinal,
+				...valueColumns,
+			});
+			prop.parameters.forEach((param, paramOrdinal) => {
+				rows.parameters.push({
+					propertyId,
+					name: param.name,
+					value: param.value,
+					ordinal: paramOrdinal,
+				});
+			});
+		});
+		component.components.forEach((child, childOrdinal) => {
+			collect(child, id, childOrdinal);
+		});
+		return id;
+	};
+	return { rows, rootId: collect(root, null, 0) };
+};
 
-		for (let i = 0; i < component.properties.length; i++) {
-			const prop = component.properties[i];
-			if (prop !== undefined) {
-				yield* insertPropertyEffect(componentId, prop, i);
-			}
-		}
+// Rows per multi-row INSERT, well under Postgres's 65535 bind parameters
+const INSERT_CHUNK_ROWS = 500;
 
-		for (let i = 0; i < component.components.length; i++) {
-			const child = component.components[i];
-			if (child !== undefined) {
-				yield* insertComponentEffect(entityId, child, componentId, i);
-			}
-		}
+const chunks = <A>(rows: ReadonlyArray<A>): Array<ReadonlyArray<A>> => {
+	const out: Array<ReadonlyArray<A>> = [];
+	for (let i = 0; i < rows.length; i += INSERT_CHUNK_ROWS) {
+		out.push(rows.slice(i, i + INSERT_CHUNK_ROWS));
+	}
+	return out;
+};
 
-		return componentId;
-	});
+/** Writes a tree's rows with one multi-row INSERT per table, parents first */
+const insertTreeRows = (
+	rows: TreeRows,
+): Effect.Effect<void, DatabaseError, DatabaseClient> =>
+	Effect.forEach(
+		[
+			...chunks(rows.components).map((chunk) =>
+				runDbQuery((db) => db.insert(davComponent).values([...chunk])),
+			),
+			...chunks(rows.properties).map((chunk) =>
+				runDbQuery((db) => db.insert(davProperty).values([...chunk])),
+			),
+			...chunks(rows.parameters).map((chunk) =>
+				runDbQuery((db) => db.insert(davParameter).values([...chunk])),
+			),
+		],
+		(insert) => insert,
+		{ discard: true },
+	);
 
 const compDuration = repoQueryDurationMs.pipe(
 	Metric.withAttributes({ "repo.entity": "component" }),
@@ -320,8 +318,12 @@ const insertTree = traced("ComponentRepository.insertTree")(
 	function* (entityId: EntityId, root: IrComponent) {
 		yield* Effect.annotateCurrentSpan({ "entity.id": entityId });
 		yield* Effect.logTrace("repo.component.insertTree", { entityId });
-		return yield* insertComponentEffect(entityId, root, null, 0).pipe(
-			Effect.map(ComponentId),
+		const epochMs = Temporal.Now.instant().epochMilliseconds;
+		const { rows, rootId } = collectTreeRows(entityId, root, () =>
+			uuidv7At(epochMs),
+		);
+		return yield* insertTreeRows(rows).pipe(
+			Effect.map(() => ComponentId(rootId)),
 			trackDuration(opDuration("insertTree")),
 		);
 	},
