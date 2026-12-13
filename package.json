@@ -9,6 +9,7 @@
 	},
 	"scripts": {
 		"start": "bun src/main.bun.ts",
+		"dev": "bun run ui:assets && bun scripts/dev.ts",
 		"start:node": "node --env-file-if-exists=.env dist/server.node.mjs",
 		"build": "bun build --compile --bytecode --format=esm --minify --sourcemap --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/main.bun.ts --outfile dist/shuriken",
 		"bundle:node": "esbuild src/main.node.ts --bundle --platform=node --format=esm --target=node26 --minify --sourcemap --outfile=dist/server.node.mjs --banner:js=\"import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);\"",
