@@ -5,14 +5,15 @@
 // One LMTP connection (RFC 2033), driven by the pure state machine in
 // lmtp-protocol.ts.
 //
-// Deno's socket API is stream-shaped (async read loop + Promise-returning
-// writes), so per-connection state lives in a closure and all writes are
+// The socket is stream-shaped (async read loop + Promise-returning writes), so
+// per-connection state lives in a closure and all writes are
 // serialized through `writeChain` to keep protocol replies in byte order even
 // when async delivery replies race with synchronous command replies.
 // ---------------------------------------------------------------------------
 
 import { Effect } from "effect";
 import { traced } from "#src/observability/traced.ts";
+import type { TcpConnection } from "#src/platform/tcp.ts";
 import type { ImipInboundOutcome } from "./inbound.ts";
 import {
 	apply,
@@ -106,7 +107,7 @@ export const bytesOf = (text: string): Uint8Array =>
 
 /** Read the socket until it closes or the handler stops, feeding its bytes on as a byteString */
 const readSocket = traced("imip.lmtp.readSocket")(function* (
-	conn: Deno.Conn,
+	conn: TcpConnection,
 	onText: (text: string) => void,
 	isClosed: () => boolean,
 ) {
@@ -128,7 +129,7 @@ const readSocket = traced("imip.lmtp.readSocket")(function* (
  * per-recipient deliveries run detached so the accept loop is never blocked.
  */
 export const serveConnection = (
-	conn: Deno.Conn,
+	conn: TcpConnection,
 	options: ConnectionOptions,
 ): void => {
 	const encoder = new TextEncoder();

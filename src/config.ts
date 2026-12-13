@@ -497,7 +497,7 @@ const MailConfig = Config.all({
 		Config.withDefault(Redacted.make("")),
 	),
 	/**
-	 * iMIP LMTP listener. When `lmtpEnabled` is true a Deno TCP listener is
+	 * iMIP LMTP listener. When `lmtpEnabled` is true a TCP listener is
 	 * spawned on `lmtpPort` (default 2400) accepting LMTP delivery from a
 	 * front-end MTA (postfix `lmtp:` transport, dovecot, etc). Disabled by
 	 * default — incoming iMIP isn't useful without a configured upstream.

@@ -19,6 +19,7 @@ import { SpanTracingLive } from "#src/observability/traced.ts";
 import { type CryptoService, CryptoServiceLive } from "#src/platform/crypto.ts";
 import { FileServiceLive } from "#src/platform/file.ts";
 import { NetworkGuardServiceLive } from "#src/platform/network-guard.ts";
+import { TcpServerLive } from "#src/platform/tcp.ts";
 import { AclDomainLayer } from "#src/services/acl/index.ts";
 import { AppPasswordRepositoryLive } from "#src/services/app-password/repository.live.ts";
 import { AppPasswordServiceLive } from "#src/services/app-password/service.live.ts";
@@ -271,7 +272,7 @@ export const AppLayer = Layer.mergeAll(
 	MailerFull,
 	ImipInboundFull,
 	LmtpServerLayer.pipe(
-		Layer.provide(Layer.mergeAll(BaseAppLayer, ImipInboundFull)),
+		Layer.provide(Layer.mergeAll(BaseAppLayer, ImipInboundFull, TcpServerLive)),
 	),
 	BirthdayServiceFull,
 	ExternalCalendarSchedulerLayer.pipe(
