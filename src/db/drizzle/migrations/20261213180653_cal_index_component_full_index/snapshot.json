@@ -1,0 +1,79 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "12ece0e6-b440-467e-aae9-c54922d9b469",
+	"prevIds": ["8b4e127e-48aa-4420-a591-78f28ef087df"],
+	"footprints": [
+		{
+			"statementType": "drop_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"cal_index",
+				"idx_cal_index_component_active"
+			],
+			"writes": [
+				"s|idx|public.idx_cal_index_component_active",
+				"n|idx|public.idx_cal_index_component_active",
+				"e|idx|public.idx_cal_index_component_active",
+				"n|rel|public.idx_cal_index_component_active"
+			],
+			"reads": [
+				"e|tbl|public.cal_index",
+				"n|sch|public",
+				"e|col|public.cal_index.component_id"
+			],
+			"sharedWrites": []
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"cal_index",
+				"idx_cal_index_component"
+			],
+			"writes": [
+				"s|idx|public.idx_cal_index_component",
+				"n|idx|public.idx_cal_index_component",
+				"e|idx|public.idx_cal_index_component",
+				"n|rel|public.idx_cal_index_component"
+			],
+			"reads": [
+				"n|tbl|public.cal_index",
+				"n|sch|public",
+				"n|col|public.cal_index.component_id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "cal_index",
+				"name": "idx_cal_index_component",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "component_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "drop",
+			"key": "indexes\u0000[\"public\",\"idx_cal_index_component_active\"]"
+		}
+	]
+}

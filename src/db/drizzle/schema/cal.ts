@@ -94,9 +94,10 @@ export const calIndex = pgTable(
 			columns: [table.entityId, table.componentId],
 			name: "cal_index_pkey",
 		}),
-		index("idx_cal_index_component_active")
-			.using("btree", table.componentId.asc().nullsLast())
-			.where(sql`(deleted_at IS NULL)`),
+		index("idx_cal_index_component").using(
+			"btree",
+			table.componentId.asc().nullsLast(),
+		),
 		index("idx_cal_index_deleted_at").using(
 			"btree",
 			table.deletedAt.asc().nullsLast(),
