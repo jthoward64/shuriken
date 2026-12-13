@@ -55,9 +55,8 @@ ENV
 		podman exec "$(cat "$state/pg.cid")" pg_isready -U shuriken -d shuriken >/dev/null 2>&1 && break
 		sleep 1
 	done
-	(cd "$repo" && deno run -A --env-file="$state/server.env" drizzle-kit migrate) >"$state/migrate.log" 2>&1
-	(cd "$repo" && exec deno run --allow-net --allow-env --allow-read --allow-sys \
-		--env-file="$state/server.env" src/index.ts) >"$state/server.log" 2>&1 &
+	(cd "$repo" && bun --env-file="$state/server.env" src/main.bun.ts migrate) >"$state/migrate.log" 2>&1
+	(cd "$repo" && exec bun --env-file="$state/server.env" src/main.bun.ts) >"$state/server.log" 2>&1 &
 	echo $! >"$state/server.pid"
 
 	for _ in $(seq 1 120); do

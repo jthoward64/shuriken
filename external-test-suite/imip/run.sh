@@ -66,10 +66,9 @@ up() {
 		sleep 1
 	done
 
-	(cd "$repo" && deno run -A --env-file="$state/server.env" drizzle-kit migrate) >"$state/migrate.log" 2>&1
+	(cd "$repo" && bun --env-file="$state/server.env" src/main.bun.ts migrate) >"$state/migrate.log" 2>&1
 
-	(cd "$repo" && exec deno run --allow-net --allow-env --allow-read --allow-sys \
-		--env-file="$state/server.env" src/index.ts) >"$state/server.log" 2>&1 &
+	(cd "$repo" && exec bun --env-file="$state/server.env" src/main.bun.ts) >"$state/server.log" 2>&1 &
 	echo $! >"$state/server.pid"
 
 	for _ in $(seq 1 60); do
@@ -92,9 +91,8 @@ down() {
 # Migrate and restart only the server, keeping the databases
 restart() {
 	[ -f "$state/server.pid" ] && kill "$(cat "$state/server.pid")" 2>/dev/null || true
-	(cd "$repo" && deno run -A --env-file="$state/server.env" drizzle-kit migrate) >"$state/migrate.log" 2>&1
-	(cd "$repo" && exec deno run --allow-net --allow-env --allow-read --allow-sys \
-		--env-file="$state/server.env" src/index.ts) >"$state/server.log" 2>&1 &
+	(cd "$repo" && bun --env-file="$state/server.env" src/main.bun.ts migrate) >"$state/migrate.log" 2>&1
+	(cd "$repo" && exec bun --env-file="$state/server.env" src/main.bun.ts) >"$state/server.log" 2>&1 &
 	echo $! >"$state/server.pid"
 	for _ in $(seq 1 60); do
 		curl -s -o /dev/null "http://127.0.0.1:${HTTP_PORT}/dav/" && return 0

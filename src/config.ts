@@ -67,6 +67,8 @@ const DatabaseConfig = Config.all({
 	queryTracing: Config.Boolean("dbQueryTracing").pipe(
 		Config.withDefault(false),
 	),
+	/** Directory of drizzle migrations; a compiled binary has no source tree to find them in */
+	migrationsDir: Config.String("migrationsDir").pipe(Config.option),
 });
 
 const TracingConfig = Config.all({

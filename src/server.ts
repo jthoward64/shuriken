@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Layer, Logger, ManagedRuntime } from "effect";
-import { AppConfigLive, AppConfigService, LogLevelLive } from "#src/config.ts";
+import { Effect, Layer, ManagedRuntime } from "effect";
+import { AppConfigService } from "#src/config.ts";
 import { metricsHandler } from "#src/http/metrics/handler.ts";
 import { handleRequest } from "#src/http/router.ts";
 import { AppLayer } from "#src/layers.ts";
@@ -80,12 +80,4 @@ export const ServerLayer = Layer.effectDiscard(
 			yield* Effect.log(`shuriken-ts metrics on :${metrics.port}/metrics`);
 		}
 	}),
-).pipe(
-	Layer.provide(
-		Layer.mergeAll(
-			Logger.layer([Logger.consolePretty()]),
-			LogLevelLive,
-			AppConfigLive,
-		),
-	),
 );

@@ -49,16 +49,11 @@ services:
       LOG_LEVEL: Info
     depends_on:
       # Wait for Postgres to pass its healthcheck before booting — the server
-      # entrypoint runs migrations immediately, which races a not-yet-ready DB.
+      # applies migrations as it starts, which races a not-yet-ready DB.
       database:
         condition: service_healthy
-    healthcheck:
-      # `fetch` resolves even on a 401, so this just proves the HTTP server is
-      # accepting connections and routing. deno is already in the image.
-      test: ["CMD", "deno", "eval", "--allow-net", "fetch('http://localhost:3000/dav/').then(()=>Deno.exit(0)).catch(()=>Deno.exit(1))"]
-      interval: 2s
-      timeout: 5s
-      retries: 60
+    # No healthcheck: the image is distroless (no shell or HTTP client), and
+    # run.sh polls the server from the host before starting a suite.
     ports:
       # Host-side debugging port (curl/clients). 3737 avoids clashing with a
       # dev server on 3000. The suites reach the server over the compose network

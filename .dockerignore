@@ -10,3 +10,4 @@ node_modules
 src/testing
 docker/docker-compose.example.yaml
 docker/Dockerfile
+dist

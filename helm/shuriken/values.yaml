@@ -411,8 +411,8 @@ startupProbe:
   failureThreshold: 30
 
 # ---------------------------------------------------------------------------
-# Pod-level security context. Image runs as the deno user (UID 1000); these
-# defaults make it strictly non-root with a read-only rootfs.
+# Pod-level security context. The image runs as UID 1000; these defaults make
+# it strictly non-root with a read-only rootfs.
 # ---------------------------------------------------------------------------
 
 podSecurityContext:
@@ -430,9 +430,7 @@ containerSecurityContext:
     drop:
       - ALL
 
-# Volume mounts for the writable scratch + cache the app needs even with
-# read-only rootfs (Deno writes to /tmp; the timezone polyfill loads zone
-# data at startup).
+# A writable /tmp under the read-only root filesystem.
 extraVolumes:
   - name: tmp
     emptyDir: {}

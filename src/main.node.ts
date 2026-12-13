@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { NodeRuntime } from "@effect/platform-node";
-import { Layer } from "effect";
+import { program } from "#src/cli.ts";
 import { HttpListenerNode } from "#src/platform/http-listener.node.ts";
-import { ServerLayer } from "#src/server.ts";
+import { commandLineArgs } from "#src/platform/process.ts";
 
-NodeRuntime.runMain(
-	Layer.launch(ServerLayer.pipe(Layer.provide(HttpListenerNode))),
-);
+NodeRuntime.runMain(program(commandLineArgs(), HttpListenerNode));

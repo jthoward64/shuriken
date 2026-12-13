@@ -1,49 +1,37 @@
 # SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-FROM denoland/deno:alpine AS deps
+FROM docker.io/library/node:26-bookworm-slim AS deps
 WORKDIR /app
-# Cache dependencies first for better layer reuse.
-COPY deno.json deno.lock* ./
-RUN deno install
+COPY package.json package-lock.json ./
+RUN npm ci
 
-FROM denoland/deno:alpine AS build
+FROM docker.io/oven/bun:canary AS build
 WORKDIR /app
-# Carry the npm cache (tarballs from `deno install`) and node_modules so nothing
-# is fetched at runtime — including the migration tooling (drizzle-kit/esbuild),
-# which is invoked via a task and isn't part of the src/index.ts module graph.
-COPY --from=deps /deno-dir /deno-dir
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Pre-compile/cache the entrypoint module graph into DENO_DIR.
-RUN deno cache src/index.ts
-# Compile the UI assets that CssService and ClientJsService serve at runtime:
-# the Tailwind stylesheet and the bundled browser scripts. Done here so the
-# server process never imports the Tailwind/PostCSS/cssnano toolchain and never
-# runs Deno.bundle(), and because the runtime root filesystem is read-only.
-RUN deno task ui:assets
-# Bundle the server into a single self-contained server.js. Tree-shaking and
-# minification cut the module graph's heap roughly in half (notably dropping
-# fast-check and Effect's JSDoc, which the `effect` barrel would otherwise
-# load in full) and collapse ~1500 module records into one script.
-RUN deno task bundle
+# The server reads the compiled stylesheet and browser scripts from disk; it
+# never compiles them itself, and the runtime root filesystem is read-only.
+RUN bun run ui:assets
+# One self-contained executable with the runtime and the server's bytecode
+RUN bun run build
+# The favicons are symlinks into assets/; dereference them so the copy stands alone
+RUN mkdir -p /out && cp -rL src/http/ui/static /out/static \
+	&& cp -r src/db/drizzle/migrations /out/migrations
 
-# Distroless has no shell, so the entrypoint is a Deno task (run via Deno's
-# built-in task shell) rather than entrypoint.sh. node_modules and the Deno
-# module cache (/deno-dir) are carried over from the build stage so nothing
-# needs to be fetched at runtime — the bundle covers the server itself, but
-# `migrations:run` still shells out to drizzle-kit.
-FROM denoland/deno:distroless
+# Distroless with glibc, which the executable links against; no shell
+FROM gcr.io/distroless/cc-debian12
 WORKDIR /app
-COPY --from=build /deno-dir /deno-dir
-COPY --from=build /app /app
+COPY --from=build /app/dist/shuriken /app/shuriken
+COPY --from=build /out/static /app/static
+COPY --from=build /out/migrations /app/migrations
 
-# A bundle has no source-tree location to resolve assets against, so the UI
-# asset directory is named explicitly rather than derived from import.meta.url.
-ENV UI_ASSET_ROOT=/app/src/http/ui/static
+# A compiled executable has no source tree to resolve these against
+ENV UI_ASSET_ROOT=/app/static
+ENV MIGRATIONS_DIR=/app/migrations
 
+USER 1000:1000
 EXPOSE 3000
 
-# The base image ENTRYPOINT is ["/tini","--","/bin/deno"]; CMD supplies deno's
-# args. `docker:start` runs migrations then starts the server.
-CMD ["task", "docker:start"]
+# With no command the server applies pending migrations, then serves
+ENTRYPOINT ["/app/shuriken"]
