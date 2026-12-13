@@ -15,6 +15,7 @@ import {
 	parseCollectionNamespace,
 } from "#src/domain/types/collection-namespace.ts";
 import { type ResolvedDavPath, Slug } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import { GroupRepository } from "#src/services/group/index.ts";
 import { PrincipalRepository } from "#src/services/principal/index.ts";
 import { UserRepository } from "#src/services/user/index.ts";
@@ -61,7 +62,7 @@ const SEGMENTS_GROUP_MEMBERS = 3; // ["groups", ":slug", "members"]
 // ---------------------------------------------------------------------------
 
 /** Resolve /dav/groups/:slug[/members[/:member]] */
-const parseGroupPath = Effect.fn("dav.parsePath.group")(function* (
+const parseGroupPath = traced("dav.parsePath.group")(function* (
 	segments: ReadonlyArray<string>,
 	groupSeg: string,
 	path: string,
@@ -126,7 +127,7 @@ interface GroupContext {
 }
 
 /** Resolve the member segment of /dav/groups/:slug/members/:member */
-const parseGroupMember = Effect.fn("dav.parsePath.groupMember")(function* (
+const parseGroupMember = traced("dav.parsePath.groupMember")(function* (
 	memberSeg: string,
 	group: GroupContext,
 ) {
@@ -305,7 +306,7 @@ const resolveSegments = (
 // ---------------------------------------------------------------------------
 
 /** Resolve /dav/principals/:slug[/:ns[/:coll[/:instance]]] in one lookup */
-const parsePrincipalPath = Effect.fn("dav.parsePath.principal")(function* (
+const parsePrincipalPath = traced("dav.parsePath.principal")(function* (
 	segments: ReadonlyArray<string>,
 	principalSeg: string,
 ) {

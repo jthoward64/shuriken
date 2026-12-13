@@ -8,6 +8,7 @@ import type { UuidString } from "#src/domain/ids.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { encodeJson } from "#src/http/ui/helpers/json.ts";
+import { traced } from "#src/observability/traced.ts";
 import { BulkJobRepository } from "#src/services/bulk-job/index.ts";
 
 // ---------------------------------------------------------------------------
@@ -68,7 +69,7 @@ const heartbeatTick = (
 };
 
 // Poll the job row until it reaches a terminal status or the client goes away
-const pollJob = Effect.fn("ui.bulkJobEvents.poll")(function* (
+const pollJob = traced("ui.bulkJobEvents.poll")(function* (
 	controller: ReadableStreamDefaultController<Uint8Array>,
 	jobId: UuidString,
 	isOpen: () => boolean,

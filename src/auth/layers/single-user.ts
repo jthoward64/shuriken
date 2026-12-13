@@ -13,6 +13,7 @@ import type { AuthenticatedPrincipal } from "#src/domain/types/dav.ts";
 import { Authenticated } from "#src/domain/types/dav.ts";
 import { Email } from "#src/domain/types/strings.ts";
 import { authAttemptsTotal } from "#src/observability/metrics.ts";
+import { traced } from "#src/observability/traced.ts";
 
 // ---------------------------------------------------------------------------
 // Single-user auth layer
@@ -96,7 +97,7 @@ export const SingleUserAuthLayer = Layer.effect(
 		return {
 			// Resolve per-request: layer build is infallible, user row changes
 			// are reflected immediately without restarting the server.
-			authenticate: Effect.fn("auth.single-user.authenticate")(
+			authenticate: traced("auth.single-user.authenticate")(
 				function* (_headers, _clientIp) {
 					yield* Effect.annotateCurrentSpan({ "auth.mode": "single-user" });
 					yield* Effect.logTrace("auth.single-user: authenticating");

@@ -18,6 +18,7 @@ import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
 import { BulkJobProgress } from "#src/http/ui/view/pages/contacts/list.tsx";
 import { renderFragment } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/service.ts";
 import {
 	type BulkJobRepository,
@@ -45,7 +46,7 @@ import { contactsRedirect, parseBulkSelection } from "./bulk-shared.ts";
 const BLOB_TTL_MINUTES = 10;
 
 // The selected ids the caller may read; selections that no longer exist are dropped
-const authorizeSelection = Effect.fn("ui.contacts.bulkDownload.authorize")(
+const authorizeSelection = traced("ui.contacts.bulkDownload.authorize")(
 	function* (principalId: PrincipalId, ids: ReadonlyArray<InstanceId>) {
 		const instanceRepo = yield* InstanceRepository;
 		const acl = yield* AclService;

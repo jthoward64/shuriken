@@ -6,12 +6,13 @@ import { Effect, Layer, Option } from "effect";
 import { DatabaseClient } from "#src/db/client.ts";
 import { oidcLogin } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type NewOidcLogin,
 	OidcLoginRepository,
 } from "./oidc-login-repository.ts";
 
-const create = Effect.fn("OidcLoginRepository.create")(
+const create = traced("OidcLoginRepository.create")(
 	function* (input: NewOidcLogin) {
 		yield* runDbQuery((db) =>
 			db.insert(oidcLogin).values({
@@ -28,7 +29,7 @@ const create = Effect.fn("OidcLoginRepository.create")(
 	),
 );
 
-const consume = Effect.fn("OidcLoginRepository.consume")(
+const consume = traced("OidcLoginRepository.consume")(
 	function* (state: string) {
 		const rows = yield* runDbQuery((db) =>
 			db.delete(oidcLogin).where(eq(oidcLogin.state, state)).returning({
@@ -45,7 +46,7 @@ const consume = Effect.fn("OidcLoginRepository.consume")(
 	),
 );
 
-const deleteExpired = Effect.fn("OidcLoginRepository.deleteExpired")(
+const deleteExpired = traced("OidcLoginRepository.deleteExpired")(
 	function* (now: Temporal.Instant) {
 		yield* runDbQuery((db) =>
 			db.delete(oidcLogin).where(lt(oidcLogin.expiresAt, now)),

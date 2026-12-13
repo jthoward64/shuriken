@@ -69,6 +69,11 @@ const DatabaseConfig = Config.all({
 	),
 });
 
+const TracingConfig = Config.all({
+	/** Opens a span and records a stack frame for every `traced` function call */
+	spans: Config.boolean("traceSpans").pipe(Config.withDefault(false)),
+});
+
 const DEFAULT_SESSION_TTL_DAYS = 7;
 const DEFAULT_AUTH_RATE_LIMIT_MAX_ATTEMPTS = 10;
 const DEFAULT_AUTH_RATE_LIMIT_WINDOW_S = 60;
@@ -811,6 +816,7 @@ const AppConfig = Config.all({
 	ui: UiAssetConfig,
 	metrics: MetricsConfig,
 	database: DatabaseConfig,
+	tracing: TracingConfig,
 	auth: AuthConfig,
 	sharing: SharingConfig,
 	log: LogConfig,

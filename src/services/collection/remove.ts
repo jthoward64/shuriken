@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { forbidden } from "#src/domain/errors.ts";
 import { CollectionId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ExternalCalendarRepository } from "#src/services/external-calendar/repository.ts";
 import {
 	isAutoManagedCollection,
@@ -14,7 +15,7 @@ import type { CollectionRow } from "./repository.ts";
 import { CollectionService } from "./service.ts";
 
 /** Drop a subscribed collection's claim; the last claim on a feed soft-deletes it so the scheduler stops polling, otherwise its interval is recomputed */
-const releaseExternalClaim = Effect.fn("collection.releaseExternalClaim")(
+const releaseExternalClaim = traced("collection.releaseExternalClaim")(
 	function* (collectionId: CollectionId) {
 		const extRepo = yield* ExternalCalendarRepository;
 		const claimOpt = yield* extRepo.findClaimByCollection(collectionId);
@@ -38,7 +39,7 @@ const releaseExternalClaim = Effect.fn("collection.releaseExternalClaim")(
  * the schedule-default-calendar (RFC 6638 §4.3). Its members stay with it in
  * the trash, so a restore brings them back; without trash it is purged now.
  */
-export const removeCollection = Effect.fn("collection.remove")(function* (
+export const removeCollection = traced("collection.remove")(function* (
 	collection: CollectionRow,
 ) {
 	const id = CollectionId(collection.id);

@@ -16,6 +16,7 @@ import {
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import { analyzeCard } from "./analyze.ts";
@@ -107,7 +108,7 @@ const applyFix = (
 	});
 
 /** Rewrites a contact's stored tree after a cleanup fix and bumps its etag. */
-const rewriteCleanedCard = Effect.fn("ContactCleanup.rewriteCard")(
+const rewriteCleanedCard = traced("ContactCleanup.rewriteCard")(
 	function* (input: {
 		readonly collectionId: CollectionId;
 		readonly entityId: EntityId;

@@ -5,6 +5,7 @@ import { Effect, Option, type Semaphore } from "effect";
 import { UserId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { parseEmail } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	randomSlugSuffix,
 	slugFromEmail,
@@ -17,9 +18,7 @@ import { UserRepository } from "#src/services/user/repository.ts";
 export const REMOTE_USER_SOURCE = "remote_user";
 
 /** The user already holding this remote identity */
-const findKnown = Effect.fn("auth.remoteUser.findKnown")(function* (
-	name: string,
-) {
+const findKnown = traced("auth.remoteUser.findKnown")(function* (name: string) {
 	const users = yield* UserRepository;
 	const credential = yield* users.findCredential(REMOTE_USER_SOURCE, name);
 	return yield* Option.match(credential, {
@@ -29,7 +28,7 @@ const findKnown = Effect.fn("auth.remoteUser.findKnown")(function* (
 });
 
 /** Create the user for a remote identity, with its credential, calendar and address book; the proxy supplies no email, so its address is `<name>@<emailDomain>` */
-const provisionRemoteUser = Effect.fn("auth.remoteUser.provision")(function* (
+const provisionRemoteUser = traced("auth.remoteUser.provision")(function* (
 	name: string,
 	emailDomain: string,
 ) {
@@ -66,25 +65,23 @@ const provisionRemoteUser = Effect.fn("auth.remoteUser.provision")(function* (
  * give a first-time user. A client's first requests often arrive together, so
  * provisioning runs under `lock` and looks again once it holds it.
  */
-export const resolveRemoteUser = Effect.fn("auth.remoteUser.resolve")(
-	function* (
-		name: string,
-		opts: {
-			readonly autoProvision: boolean;
-			readonly emailDomain: string;
-			readonly lock: Semaphore.Semaphore;
-		},
-	) {
-		const known = yield* findKnown(name);
-		if (Option.isSome(known) || !opts.autoProvision) {
-			return Option.map(known, toPrincipal);
-		}
-		const user = yield* Effect.flatMap(findKnown(name), (again) =>
-			Option.match(again, {
-				onSome: Effect.succeed,
-				onNone: () => provisionRemoteUser(name, opts.emailDomain),
-			}),
-		).pipe(opts.lock.withPermits(1));
-		return Option.some(toPrincipal(user));
+export const resolveRemoteUser = traced("auth.remoteUser.resolve")(function* (
+	name: string,
+	opts: {
+		readonly autoProvision: boolean;
+		readonly emailDomain: string;
+		readonly lock: Semaphore.Semaphore;
 	},
-);
+) {
+	const known = yield* findKnown(name);
+	if (Option.isSome(known) || !opts.autoProvision) {
+		return Option.map(known, toPrincipal);
+	}
+	const user = yield* Effect.flatMap(findKnown(name), (again) =>
+		Option.match(again, {
+			onSome: Effect.succeed,
+			onNone: () => provisionRemoteUser(name, opts.emailDomain),
+		}),
+	).pipe(opts.lock.withPermits(1));
+	return Option.some(toPrincipal(user));
+});

@@ -17,6 +17,7 @@ import {
 	type PrincipalId,
 } from "#src/domain/ids.ts";
 import { slugFromUid } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import {
@@ -114,7 +115,7 @@ const toEditResult = (result: ObjectPutResult) => ({
 	uid: result.uid,
 });
 
-const create = Effect.fn("CalEditService.create")(function* (
+const create = traced("CalEditService.create")(function* (
 	actingPrincipalId: PrincipalId,
 	calendarId: CollectionId,
 	form: EventFormData,
@@ -138,7 +139,7 @@ const create = Effect.fn("CalEditService.create")(function* (
 	return toEditResult(result);
 });
 
-const update = Effect.fn("CalEditService.update")(function* (
+const update = traced("CalEditService.update")(function* (
 	actingPrincipalId: PrincipalId,
 	instanceId: InstanceId,
 	form: EventFormData,
@@ -162,7 +163,7 @@ const update = Effect.fn("CalEditService.update")(function* (
 	return toEditResult(result);
 });
 
-const del = Effect.fn("CalEditService.delete")(function* (
+const del = traced("CalEditService.delete")(function* (
 	actingPrincipalId: PrincipalId,
 	instanceId: InstanceId,
 ) {

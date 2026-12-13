@@ -4,6 +4,7 @@
 import { Duration, Effect, Layer, Schedule } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { CollectionId, InstanceId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	CollectionRepository,
 	type CollectionRepositoryShape,
@@ -34,7 +35,7 @@ const PURGE_INTERVAL_DAYS = 1;
 const HOURS_PER_DAY = 24;
 
 /** One purge tick: hard-delete every collection and instance past its retention. */
-const sweepOnce = Effect.fn("scheduler.trash-purge.tick")(function* (
+const sweepOnce = traced("scheduler.trash-purge.tick")(function* (
 	repos: {
 		readonly collectionRepo: CollectionRepositoryShape;
 		readonly instanceRepo: InstanceRepositoryShape;
@@ -68,7 +69,7 @@ const sweepOnce = Effect.fn("scheduler.trash-purge.tick")(function* (
 });
 
 /** Forks the purge sweep on the configured interval, logging and continuing past a crash. */
-const startPurgeFiber = Effect.fn("scheduler.trash-purge.start")(function* (
+const startPurgeFiber = traced("scheduler.trash-purge.start")(function* (
 	retentionDays: number,
 ) {
 	const collectionRepo = yield* CollectionRepository;

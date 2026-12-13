@@ -15,6 +15,7 @@ import {
 } from "#src/domain/errors.ts";
 import { PrincipalId } from "#src/domain/ids.ts";
 import { parseEmail } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { SchedulingService } from "#src/services/scheduling/service.ts";
 import { UserRepository } from "#src/services/user/repository.ts";
 import { originatorsAuthenticated } from "./authentication-results.ts";
@@ -55,36 +56,36 @@ const decodeContentType = Schema.decodeUnknownOption(
 );
 
 /** The calendar text of an inbound message, decoded in the charset its part declares (UTF-8 when it names none or one the platform lacks) */
-const findVCalendarPart = Effect.fn("imip.inbound.findVCalendarPart")(
-	function* (parsed: Awaited<ReturnType<typeof simpleParser>>) {
-		if (parsed.text && VCALENDAR_MARKER.test(parsed.text)) {
-			return Option.some(parsed.text);
-		}
-		const found = Option.flatMap(
-			decodeAttachments(parsed.attachments),
-			(attachments) =>
-				Option.fromNullishOr(
-					attachments.find((a) =>
-						(a.contentType ?? "").toLowerCase().startsWith("text/calendar"),
-					),
+const findVCalendarPart = traced("imip.inbound.findVCalendarPart")(function* (
+	parsed: Awaited<ReturnType<typeof simpleParser>>,
+) {
+	if (parsed.text && VCALENDAR_MARKER.test(parsed.text)) {
+		return Option.some(parsed.text);
+	}
+	const found = Option.flatMap(
+		decodeAttachments(parsed.attachments),
+		(attachments) =>
+			Option.fromNullishOr(
+				attachments.find((a) =>
+					(a.contentType ?? "").toLowerCase().startsWith("text/calendar"),
 				),
-		);
-		if (Option.isNone(found)) {
-			return Option.none<string>();
-		}
-		const att = found.value;
-		const charset = Option.getOrElse(
-			Option.flatMap(decodeContentType(att.headers.get("content-type")), (ct) =>
-				Option.fromNullishOr(ct.params.charset),
 			),
-			() => "utf-8",
-		);
-		const decoder = yield* Effect.try(() => new TextDecoder(charset)).pipe(
-			Effect.catch(() => Effect.succeed(new TextDecoder())),
-		);
-		return Option.some(decoder.decode(att.content));
-	},
-);
+	);
+	if (Option.isNone(found)) {
+		return Option.none<string>();
+	}
+	const att = found.value;
+	const charset = Option.getOrElse(
+		Option.flatMap(decodeContentType(att.headers.get("content-type")), (ct) =>
+			Option.fromNullishOr(ct.params.charset),
+		),
+		() => "utf-8",
+	);
+	const decoder = yield* Effect.try(() => new TextDecoder(charset)).pipe(
+		Effect.catch(() => Effect.succeed(new TextDecoder())),
+	);
+	return Option.some(decoder.decode(att.content));
+});
 
 /** The VEVENT an invitation describes: the series master, else its only occurrence */
 const veventOf = (root: IrComponent): Option.Option<IrComponent> =>
@@ -150,7 +151,7 @@ interface ImipPayload {
 }
 
 /** Decode the MIME message down to its iMIP payload, or say why it is unusable */
-const decodeImipMessage = Effect.fn("imip.inbound.decodeMessage")(function* (
+const decodeImipMessage = traced("imip.inbound.decodeMessage")(function* (
 	rawMessage: Uint8Array,
 ) {
 	const parsed = yield* Effect.tryPromise({
@@ -202,7 +203,7 @@ const isReplyToOrganizer = (
 	);
 
 /** Hand the message to scheduling as an on-server one would be; REQUEST and CANCEL are refused there unless they come from the organizer of the recipient's copy */
-const deliver = Effect.fn("imip.inbound.deliver")(function* (
+const deliver = traced("imip.inbound.deliver")(function* (
 	recipientPrincipalId: PrincipalId,
 	recipientEmail: string,
 	payload: ImipPayload,

@@ -15,6 +15,7 @@ import { QueryTracerLive } from "#src/db/query-tracer.ts";
 import { ClientJsServiceLive } from "#src/http/ui/client/index.ts";
 import { CssServiceLive } from "#src/http/ui/css/index.ts";
 import { PageCacheServiceLive } from "#src/http/ui/page-cache/index.ts";
+import { SpanTracingLive } from "#src/observability/traced.ts";
 import { type CryptoService, CryptoServiceLive } from "#src/platform/crypto.ts";
 import { FileServiceLive } from "#src/platform/file.ts";
 import { NetworkGuardServiceLive } from "#src/platform/network-guard.ts";
@@ -89,6 +90,7 @@ export const InfraLayer = Layer.mergeAll(
 	PgClientFull,
 	DatabaseClientLive.pipe(Layer.provide(PgClientFull)),
 	QueryTracerLive.pipe(Layer.provide(AppConfigLive)),
+	SpanTracingLive.pipe(Layer.provide(AppConfigLive)),
 	CryptoServiceLive,
 );
 

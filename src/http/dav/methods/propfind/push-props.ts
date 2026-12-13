@@ -21,6 +21,7 @@ import { PUSH_DEPTH_INFINITY } from "#src/db/drizzle/schema/push.ts";
 import { davError } from "#src/domain/errors.ts";
 import type { PropfindKind } from "#src/http/dav/methods/instance-props.ts";
 import { HTTP_INTERNAL_SERVER_ERROR } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	PUSH_CONTENT_UPDATE,
 	PUSH_PROPERTY_UPDATE,
@@ -62,7 +63,7 @@ const isRequested = (request: PropfindKind): boolean => {
  * request asks for them. A no-op otherwise, so no topic is derived and no
  * VAPID key is serialized for the majority of requests that never look.
  */
-export const addPushProps = Effect.fn("dav.propfind.pushProps")(function* (
+export const addPushProps = traced("dav.propfind.pushProps")(function* (
 	props: Record<ClarkName, unknown>,
 	resource: PushResource,
 	request: PropfindKind,

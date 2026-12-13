@@ -14,12 +14,13 @@ import { withTransaction } from "#src/db/transaction.ts";
 import { CollectionId, EntityId, InstanceId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { applyScheduleStatus } from "./sor-patch.ts";
 
 /** Swap an entity's whole component tree; the caller supplies the transaction */
-const replaceTree = Effect.fn("SchedulingService.replaceTree")(function* (
+const replaceTree = traced("SchedulingService.replaceTree")(function* (
 	deps: SchedulingDeps,
 	entityId: EntityId,
 	root: IrComponent,
@@ -41,7 +42,7 @@ export interface ScheduleStatusPatch {
  * skipped, as is the whole write when the object or its instance is gone. The
  * Schedule-Tag stays (§3.2.10); the ETag follows the content.
  */
-export const patchScheduleStatuses = Effect.fn(
+export const patchScheduleStatuses = traced(
 	"SchedulingService.patchScheduleStatuses",
 )(function* (
 	deps: SchedulingDeps,
@@ -83,7 +84,7 @@ export interface ItipPlacement {
 }
 
 /** Write one iTIP document into a collection as a new instance */
-export const persistItipToCollection = Effect.fn(
+export const persistItipToCollection = traced(
 	"SchedulingService.persistItipToCollection",
 )(function* (deps: SchedulingDeps, placement: ItipPlacement) {
 	const canonical = yield* encodeICalendar(placement.itipDoc);
@@ -112,35 +113,35 @@ export const persistItipToCollection = Effect.fn(
  * (content changed) and, when `scheduleTag` is given, updates the Schedule-Tag;
  * omit it to keep the tag stable (RFC 6638 §3.2.10).
  */
-export const updateExistingSor = Effect.fn(
-	"SchedulingService.updateExistingSor",
-)(function* (
-	deps: SchedulingDeps,
-	instance: InstanceRow,
-	newRoot: IrComponent,
-	scheduleTag?: string,
-) {
-	const entityId = EntityId(instance.entityId);
-	const canonical = yield* encodeICalendar({
-		kind: "icalendar",
-		root: newRoot,
-	});
-	const etag = ETag(yield* makeEtag(canonical));
-	yield* withTransaction(replaceTree(deps, entityId, newRoot)).pipe(
-		Effect.provideService(DatabaseClient, deps.db),
-	);
-	yield* deps.instanceSvc.put(
-		{
-			collectionId: CollectionId(instance.collectionId),
-			entityId,
-			contentType: "text/calendar",
-			etag,
-			slug: Slug(instance.slug),
-			contentLength: new TextEncoder().encode(canonical).byteLength,
-		},
-		InstanceId(instance.id),
-	);
-	if (scheduleTag !== undefined) {
-		yield* deps.repo.updateScheduleTag(InstanceId(instance.id), scheduleTag);
-	}
-});
+export const updateExistingSor = traced("SchedulingService.updateExistingSor")(
+	function* (
+		deps: SchedulingDeps,
+		instance: InstanceRow,
+		newRoot: IrComponent,
+		scheduleTag?: string,
+	) {
+		const entityId = EntityId(instance.entityId);
+		const canonical = yield* encodeICalendar({
+			kind: "icalendar",
+			root: newRoot,
+		});
+		const etag = ETag(yield* makeEtag(canonical));
+		yield* withTransaction(replaceTree(deps, entityId, newRoot)).pipe(
+			Effect.provideService(DatabaseClient, deps.db),
+		);
+		yield* deps.instanceSvc.put(
+			{
+				collectionId: CollectionId(instance.collectionId),
+				entityId,
+				contentType: "text/calendar",
+				etag,
+				slug: Slug(instance.slug),
+				contentLength: new TextEncoder().encode(canonical).byteLength,
+			},
+			InstanceId(instance.id),
+		);
+		if (scheduleTag !== undefined) {
+			yield* deps.repo.updateScheduleTag(InstanceId(instance.id), scheduleTag);
+		}
+	},
+);

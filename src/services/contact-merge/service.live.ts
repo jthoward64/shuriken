@@ -16,6 +16,7 @@ import {
 import { CollectionId, EntityId, InstanceId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import { mergeVcards, pickPrimaryIndex } from "./merge-vcard.ts";
@@ -44,7 +45,7 @@ const wrapInDoc = (vcard: IrComponent): IrDocument => ({
 });
 
 /** Replaces the primary card's tree and soft-deletes the cards merged into it. */
-const commitMerge = Effect.fn("ContactMergeService.commit")(function* (input: {
+const commitMerge = traced("ContactMergeService.commit")(function* (input: {
 	readonly collectionId: CollectionId;
 	readonly entityId: EntityId;
 	readonly instanceId: InstanceId;

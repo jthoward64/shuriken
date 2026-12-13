@@ -5,9 +5,9 @@
 // Depth:1 collection members, shared by the principal and collection-home branches
 // ---------------------------------------------------------------------------
 
-import { Effect } from "effect";
 import { CollectionId } from "#src/domain/ids.ts";
 import { COLLECTION_TYPE_TO_NAMESPACE } from "#src/domain/types/collection-namespace.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import {
 	applyReadOnlyPrivileges,
@@ -27,7 +27,7 @@ export const namespaceOf = (collectionType: string): string =>
  * Builds the depth:1 member response for one collection. Member hrefs use the
  * stored slug so they match the URL the client created the collection at.
  */
-export const collectionMemberResponse = Effect.fn("dav.propfind.member")(
+export const collectionMemberResponse = traced("dav.propfind.member")(
 	function* (coll: CollectionRow, principalSeg: string, ctx: PropfindContext) {
 		const href = collectionHref(
 			ctx.davRoot,

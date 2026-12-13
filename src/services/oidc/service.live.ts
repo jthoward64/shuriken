@@ -5,6 +5,7 @@ import { Effect, Layer, Option, Redacted, SynchronizedRef } from "effect";
 // biome-ignore lint/performance/noNamespaceImport: openid-client is used as a protocol namespace across a dozen calls
 import * as client from "openid-client";
 import { AppConfigService } from "#src/config.ts";
+import { traced } from "#src/observability/traced.ts";
 import { OidcError } from "#src/services/oidc/error.ts";
 import {
 	type OidcClaims,
@@ -85,7 +86,7 @@ const groupsClaim = (
 	});
 
 /** Fetch the provider's metadata document */
-const discover = Effect.fn("auth.oidc.discover")(function* (
+const discover = traced("auth.oidc.discover")(function* (
 	settings: OidcSettings,
 ) {
 	const issuer = yield* requireConfigValue(settings.issuer, "OIDC_ISSUER");
@@ -112,9 +113,7 @@ const discover = Effect.fn("auth.oidc.discover")(function* (
 });
 
 /** The discovered Configuration, memoized after the first success */
-const getConfig = Effect.fn("auth.oidc.getConfig")(function* (
-	ctx: OidcContext,
-) {
+const getConfig = traced("auth.oidc.getConfig")(function* (ctx: OidcContext) {
 	return yield* SynchronizedRef.modifyEffect(ctx.configRef, (current) =>
 		Effect.map(
 			Option.match(current, {
@@ -127,7 +126,7 @@ const getConfig = Effect.fn("auth.oidc.getConfig")(function* (
 });
 
 /** Build the provider authorization URL plus the PKCE/nonce/state secrets */
-const beginLogin = Effect.fn("auth.oidc.beginLogin")(function* (
+const beginLogin = traced("auth.oidc.beginLogin")(function* (
 	ctx: OidcContext,
 	redirectUri: string,
 ) {
@@ -170,7 +169,7 @@ interface PartialClaims {
 }
 
 /** A userinfo failure is logged and ignored rather than blocking login */
-const logUserInfoFailure = Effect.fn("auth.oidc.logUserInfoFailure")(function* (
+const logUserInfoFailure = traced("auth.oidc.logUserInfoFailure")(function* (
 	error: OidcError,
 ) {
 	yield* Effect.logWarning("auth.oidc: userinfo fetch failed", {
@@ -180,7 +179,7 @@ const logUserInfoFailure = Effect.fn("auth.oidc.logUserInfoFailure")(function* (
 });
 
 /** Call the userinfo endpoint, reporting a failure as absence */
-const fetchUserInfo = Effect.fn("auth.oidc.fetchUserInfo")(function* (
+const fetchUserInfo = traced("auth.oidc.fetchUserInfo")(function* (
 	config: client.Configuration,
 	accessToken: string,
 	subject: string,
@@ -220,7 +219,7 @@ const mergeUserInfo = (
  * email / name / groups only via the userinfo endpoint. Fetch it once to fill
  * anything the ID token omitted.
  */
-const completeFromUserInfo = Effect.fn("auth.oidc.completeFromUserInfo")(
+const completeFromUserInfo = traced("auth.oidc.completeFromUserInfo")(
 	function* (
 		ctx: OidcContext,
 		config: client.Configuration,
@@ -251,7 +250,7 @@ const completeFromUserInfo = Effect.fn("auth.oidc.completeFromUserInfo")(
 );
 
 /** Exchange the authorization code and return the verified identity claims */
-const completeLogin = Effect.fn("auth.oidc.completeLogin")(function* (
+const completeLogin = traced("auth.oidc.completeLogin")(function* (
 	ctx: OidcContext,
 	input: OidcCompleteInput,
 ) {

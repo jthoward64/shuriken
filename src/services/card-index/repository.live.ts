@@ -7,6 +7,7 @@ import { DatabaseClient } from "#src/db/client.ts";
 import { cardIndex, davInstance } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import type { CollectionId, EntityId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type CardCollation,
 	CardIndexRepository,
@@ -55,7 +56,7 @@ const likePattern = (foldedText: string, matchType: CardMatchType): string => {
 	);
 };
 
-const findByText = Effect.fn("CardIndexRepository.findByText")(
+const findByText = traced("CardIndexRepository.findByText")(
 	function* (collectionId: CollectionId, text: string, match: CardTextMatch) {
 		const { field, collation, matchType } = match;
 		yield* Effect.annotateCurrentSpan({
@@ -141,7 +142,7 @@ const fnFilterCondition = (
 			)} ESCAPE '\\'`
 		: undefined;
 
-const listForCollection = Effect.fn("CardIndexRepository.listForCollection")(
+const listForCollection = traced("CardIndexRepository.listForCollection")(
 	function* (
 		collectionId: CollectionId,
 		fnFilter?: string,
@@ -189,7 +190,7 @@ const listForCollection = Effect.fn("CardIndexRepository.listForCollection")(
 	),
 );
 
-const countForCollection = Effect.fn("CardIndexRepository.countForCollection")(
+const countForCollection = traced("CardIndexRepository.countForCollection")(
 	function* (collectionId: CollectionId, fnFilter?: string) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": collectionId });
 
@@ -222,7 +223,7 @@ const asStringArray = (raw: unknown): ReadonlyArray<string> =>
 		? raw.filter((v): v is string => typeof v === "string")
 		: [];
 
-const listForDedup = Effect.fn("CardIndexRepository.listForDedup")(
+const listForDedup = traced("CardIndexRepository.listForDedup")(
 	function* (collectionIds: ReadonlyArray<CollectionId>) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.count": collectionIds.length,
@@ -267,7 +268,7 @@ const listForDedup = Effect.fn("CardIndexRepository.listForDedup")(
 	),
 );
 
-const listWithBday = Effect.fn("CardIndexRepository.listWithBday")(
+const listWithBday = traced("CardIndexRepository.listWithBday")(
 	function* (collectionId: CollectionId) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": collectionId });
 		const rows = yield* runDbQuery((db) =>
@@ -308,7 +309,7 @@ const listWithBday = Effect.fn("CardIndexRepository.listWithBday")(
 	),
 );
 
-const findByUids = Effect.fn("CardIndexRepository.findByUids")(
+const findByUids = traced("CardIndexRepository.findByUids")(
 	function* (collectionId: CollectionId, uids: ReadonlyArray<string>) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": collectionId,

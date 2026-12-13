@@ -25,6 +25,7 @@ import { withTransaction } from "#src/db/transaction.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type CollectionPropertyChanges,
 	CollectionRepository,
@@ -37,7 +38,7 @@ import { DEFAULT_SORT_ORDER } from "./sort-order.ts";
 // CollectionRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-const findById = Effect.fn("CollectionRepository.findById")(
+const findById = traced("CollectionRepository.findById")(
 	function* (id: CollectionId) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": id });
 		yield* Effect.logTrace("repo.collection.findById", { id });
@@ -54,7 +55,7 @@ const findById = Effect.fn("CollectionRepository.findById")(
 	),
 );
 
-const findByIds = Effect.fn("CollectionRepository.findByIds")(
+const findByIds = traced("CollectionRepository.findByIds")(
 	function* (ids: ReadonlyArray<CollectionId>) {
 		yield* Effect.annotateCurrentSpan({ "collection.count": ids.length });
 		yield* Effect.logTrace("repo.collection.findByIds", { count: ids.length });
@@ -83,7 +84,7 @@ const findByIds = Effect.fn("CollectionRepository.findByIds")(
 	),
 );
 
-const findDeletedById = Effect.fn("CollectionRepository.findDeletedById")(
+const findDeletedById = traced("CollectionRepository.findDeletedById")(
 	function* (id: CollectionId) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": id });
 		yield* Effect.logTrace("repo.collection.findDeletedById", { id });
@@ -120,7 +121,7 @@ const collectionBySlug = preparedQuery(
 			.prepare(),
 );
 
-const findBySlug = Effect.fn("CollectionRepository.findBySlug")(
+const findBySlug = traced("CollectionRepository.findBySlug")(
 	function* (
 		ownerPrincipalId: PrincipalId,
 		collectionType: CollectionType,
@@ -147,7 +148,7 @@ const findBySlug = Effect.fn("CollectionRepository.findBySlug")(
 	),
 );
 
-const listByOwner = Effect.fn("CollectionRepository.listByOwner")(
+const listByOwner = traced("CollectionRepository.listByOwner")(
 	function* (ownerPrincipalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": ownerPrincipalId });
 		yield* Effect.logTrace("repo.collection.listByOwner", { ownerPrincipalId });
@@ -169,7 +170,7 @@ const listByOwner = Effect.fn("CollectionRepository.listByOwner")(
 	),
 );
 
-const listDeletedByOwner = Effect.fn("CollectionRepository.listDeletedByOwner")(
+const listDeletedByOwner = traced("CollectionRepository.listDeletedByOwner")(
 	function* (ownerPrincipalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": ownerPrincipalId });
 		yield* Effect.logTrace("repo.collection.listDeletedByOwner", {
@@ -192,7 +193,7 @@ const listDeletedByOwner = Effect.fn("CollectionRepository.listDeletedByOwner")(
 	),
 );
 
-const listDeletedOlderThan = Effect.fn(
+const listDeletedOlderThan = traced(
 	"CollectionRepository.listDeletedOlderThan",
 )(
 	function* (cutoff: Temporal.Instant) {
@@ -217,7 +218,7 @@ const listDeletedOlderThan = Effect.fn(
 	),
 );
 
-const listByAutoManagedKind = Effect.fn(
+const listByAutoManagedKind = traced(
 	"CollectionRepository.listByAutoManagedKind",
 )(
 	function* (kind: string) {
@@ -239,7 +240,7 @@ const listByAutoManagedKind = Effect.fn(
 	),
 );
 
-const listSharedWithPrincipals = Effect.fn(
+const listSharedWithPrincipals = traced(
 	"CollectionRepository.listSharedWithPrincipals",
 )(
 	function* (
@@ -284,7 +285,7 @@ const listSharedWithPrincipals = Effect.fn(
 	),
 );
 
-const insert = Effect.fn("CollectionRepository.insert")(
+const insert = traced("CollectionRepository.insert")(
 	function* (input: NewCollection) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.owner": input.ownerPrincipalId,
@@ -336,7 +337,7 @@ const insert = Effect.fn("CollectionRepository.insert")(
 	),
 );
 
-const relocate = Effect.fn("CollectionRepository.relocate")(
+const relocate = traced("CollectionRepository.relocate")(
 	function* (
 		id: CollectionId,
 		targetOwnerPrincipalId: PrincipalId,
@@ -381,7 +382,7 @@ const relocate = Effect.fn("CollectionRepository.relocate")(
 	),
 );
 
-const softDelete = Effect.fn("CollectionRepository.softDelete")(
+const softDelete = traced("CollectionRepository.softDelete")(
 	function* (id: CollectionId) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": id });
 		yield* Effect.logTrace("repo.collection.softDelete", { id });
@@ -410,7 +411,7 @@ const softDelete = Effect.fn("CollectionRepository.softDelete")(
 	),
 );
 
-const restore = Effect.fn("CollectionRepository.restore")(
+const restore = traced("CollectionRepository.restore")(
 	function* (id: CollectionId) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": id });
 		yield* Effect.logTrace("repo.collection.restore", { id });
@@ -441,7 +442,7 @@ const restore = Effect.fn("CollectionRepository.restore")(
 	),
 );
 
-const hardDelete = Effect.fn("CollectionRepository.hardDelete")(
+const hardDelete = traced("CollectionRepository.hardDelete")(
 	function* (id: CollectionId) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": id });
 		yield* Effect.logTrace("repo.collection.hardDelete", { id });
@@ -469,7 +470,7 @@ const hardDelete = Effect.fn("CollectionRepository.hardDelete")(
 	),
 );
 
-const updateProperties = Effect.fn("CollectionRepository.updateProperties")(
+const updateProperties = traced("CollectionRepository.updateProperties")(
 	function* (id: CollectionId, changes: CollectionPropertyChanges) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": id });
 		yield* Effect.logTrace("repo.collection.updateProperties", { id });
@@ -522,7 +523,7 @@ const updateProperties = Effect.fn("CollectionRepository.updateProperties")(
 	),
 );
 
-const reorder = Effect.fn("CollectionRepository.reorder")(
+const reorder = traced("CollectionRepository.reorder")(
 	function* (changes: ReadonlyMap<CollectionId, number>) {
 		if (changes.size === 0) {
 			return;

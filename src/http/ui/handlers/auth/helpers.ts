@@ -3,6 +3,7 @@
 
 import { Effect, Option } from "effect";
 import type { AppConfigType } from "#src/config.ts";
+import { traced } from "#src/observability/traced.ts";
 
 // ---------------------------------------------------------------------------
 // Shared helpers for the OIDC web-login routes.
@@ -37,7 +38,7 @@ export const isSecureRequest = (url: URL): boolean => url.protocol === "https:";
  * The provider's own failure detail stays in the log; the route turns the empty
  * result into the user-facing response.
  */
-export const oidcStepFailed = Effect.fn("ui.auth.oidcStepFailed")(function* (
+export const oidcStepFailed = traced("ui.auth.oidcStepFailed")(function* (
 	step: string,
 	reason: string,
 ) {

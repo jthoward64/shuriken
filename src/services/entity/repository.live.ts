@@ -22,6 +22,7 @@ import {
 	repoQueryDurationMs,
 	trackDuration,
 } from "#src/observability/metrics.ts";
+import { traced } from "#src/observability/traced.ts";
 import { EntityRepository } from "./repository.ts";
 
 // ---------------------------------------------------------------------------
@@ -36,7 +37,7 @@ const entityDuration = repoQueryDurationMs.pipe(
 const opDuration = (operation: string) =>
 	entityDuration.pipe(Metric.withAttributes({ "repo.operation": operation }));
 
-const insertEntity = Effect.fn("EntityRepository.insert")(
+const insertEntity = traced("EntityRepository.insert")(
 	function* (input: { entityType: EntityType; logicalUid: string | null }) {
 		yield* Effect.annotateCurrentSpan({ "entity.type": input.entityType });
 		yield* Effect.logTrace("repo.entity.insert", {
@@ -71,7 +72,7 @@ const insertEntity = Effect.fn("EntityRepository.insert")(
 	),
 );
 
-const findById = Effect.fn("EntityRepository.findById")(
+const findById = traced("EntityRepository.findById")(
 	function* (id: EntityId) {
 		yield* Effect.annotateCurrentSpan({ "entity.id": id });
 		yield* Effect.logTrace("repo.entity.findById", { id });
@@ -91,7 +92,7 @@ const findById = Effect.fn("EntityRepository.findById")(
 	),
 );
 
-const updateLogicalUid = Effect.fn("EntityRepository.updateLogicalUid")(
+const updateLogicalUid = traced("EntityRepository.updateLogicalUid")(
 	function* (id: EntityId, logicalUid: string | null) {
 		yield* Effect.annotateCurrentSpan({
 			"entity.id": id,
@@ -113,7 +114,7 @@ const updateLogicalUid = Effect.fn("EntityRepository.updateLogicalUid")(
 	),
 );
 
-const softDelete = Effect.fn("EntityRepository.softDelete")(
+const softDelete = traced("EntityRepository.softDelete")(
 	function* (id: EntityId) {
 		yield* Effect.annotateCurrentSpan({ "entity.id": id });
 		yield* Effect.logTrace("repo.entity.softDelete", { id });
@@ -129,7 +130,7 @@ const softDelete = Effect.fn("EntityRepository.softDelete")(
 	),
 );
 
-const existsByUid = Effect.fn("EntityRepository.existsByUid")(
+const existsByUid = traced("EntityRepository.existsByUid")(
 	function* (collectionId: CollectionId, logicalUid: string) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": collectionId,
@@ -163,7 +164,7 @@ const existsByUid = Effect.fn("EntityRepository.existsByUid")(
 	),
 );
 
-const existsByUidForPrincipal = Effect.fn(
+const existsByUidForPrincipal = traced(
 	"EntityRepository.existsByUidForPrincipal",
 )(
 	function* (principalId: PrincipalId, logicalUid: string) {
@@ -205,7 +206,7 @@ const existsByUidForPrincipal = Effect.fn(
 	),
 );
 
-const listActiveInstancesWithUid = Effect.fn(
+const listActiveInstancesWithUid = traced(
 	"EntityRepository.listActiveInstancesWithUid",
 )(
 	function* (collectionId: CollectionId) {

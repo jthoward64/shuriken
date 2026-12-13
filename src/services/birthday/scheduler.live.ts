@@ -4,6 +4,7 @@
 import { Duration, Effect, Layer, Random, Schedule } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { CollectionId, type PrincipalId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import { CollectionRepository } from "#src/services/collection/repository.ts";
 import { BirthdayService } from "./service.ts";
@@ -42,7 +43,7 @@ const regenerateOne =
 			);
 
 /** One sweep: regenerate every auto-managed birthdays collection, spread over time. */
-const sweepAll = Effect.fn("scheduler.birthday.sweep")(function* () {
+const sweepAll = traced("scheduler.birthday.sweep")(function* () {
 	const collRepo = yield* CollectionRepository;
 	const birthdays = yield* BirthdayService;
 	const config = yield* AppConfigService;
@@ -87,7 +88,7 @@ const sweepAll = Effect.fn("scheduler.birthday.sweep")(function* () {
 });
 
 /** Repeats the sweep on the configured tick, logging and continuing past a crash. */
-const sweepForever = Effect.fn("scheduler.birthday.loop")(function* (
+const sweepForever = traced("scheduler.birthday.loop")(function* (
 	tickS: number,
 ) {
 	yield* sweepAll().pipe(

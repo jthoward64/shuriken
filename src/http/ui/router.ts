@@ -28,6 +28,7 @@ import {
 	renderNotFound,
 	renderServerError,
 } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 
 // ---------------------------------------------------------------------------
 // Error → Response mapping for UI errors
@@ -120,7 +121,7 @@ const getUiPath = (pathname: string): Option.Option<string> => {
 };
 
 // Run a UI handler, mapping its typed failures onto response pages
-const handleUiErrors = Effect.fn("ui.handleErrors")(function* (
+const handleUiErrors = traced("ui.handleErrors")(function* (
 	eff: Effect.Effect<Response, UiError, UiServices>,
 	ctx: HttpRequestContext,
 ) {

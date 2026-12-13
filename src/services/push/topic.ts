@@ -22,6 +22,7 @@
 import { Effect } from "effect";
 import { toBase64Url } from "#src/data/base64url.ts";
 import { type CryptoBytes, utf8Bytes } from "#src/data/bytes.ts";
+import { traced } from "#src/observability/traced.ts";
 import { PushCryptoError } from "#src/services/push/errors.ts";
 import type { PushResourceRow } from "#src/services/push/resource.ts";
 
@@ -31,7 +32,7 @@ const TOPIC_BYTES = 16;
 /** Bytes of entropy in the derivation key */
 export const TOPIC_KEY_BYTES = 32;
 
-export const deriveTopic = Effect.fn("push.deriveTopic")(function* (
+export const deriveTopic = traced("push.deriveTopic")(function* (
 	topicKey: CryptoBytes,
 	resource: PushResourceRow,
 ) {

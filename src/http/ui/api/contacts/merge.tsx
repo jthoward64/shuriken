@@ -21,6 +21,7 @@ import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
 import { MergeResult } from "#src/http/ui/view/pages/contacts/merge.tsx";
 import { renderFragment } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/service.ts";
 import { ContactMergeService } from "#src/services/contact-merge/service.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
@@ -37,28 +38,26 @@ const MIN_MERGE_MEMBERS = 2;
 
 // The primary is rewritten and the rest unbound, so both privileges are
 // required on every collection whose contacts are involved
-const checkMergePrivileges = Effect.fn("ui.contacts.merge.authorize")(
-	function* (
-		principalId: PrincipalId,
-		collectionIds: ReadonlyArray<UuidString>,
-	) {
-		const acl = yield* AclService;
-		for (const cid of collectionIds) {
-			yield* acl.check(
-				principalId,
-				CollectionId(cid),
-				"collection",
-				"DAV:write-content",
-			);
-			yield* acl.check(
-				principalId,
-				CollectionId(cid),
-				"collection",
-				"DAV:unbind",
-			);
-		}
-	},
-);
+const checkMergePrivileges = traced("ui.contacts.merge.authorize")(function* (
+	principalId: PrincipalId,
+	collectionIds: ReadonlyArray<UuidString>,
+) {
+	const acl = yield* AclService;
+	for (const cid of collectionIds) {
+		yield* acl.check(
+			principalId,
+			CollectionId(cid),
+			"collection",
+			"DAV:write-content",
+		);
+		yield* acl.check(
+			principalId,
+			CollectionId(cid),
+			"collection",
+			"DAV:unbind",
+		);
+	}
+});
 
 export const contactsMergeExecuteHandler = (
 	req: Request,

@@ -10,6 +10,7 @@ import {
 	GROUPS_VIRTUAL_RESOURCE_ID,
 	USERS_VIRTUAL_RESOURCE_ID,
 } from "#src/domain/virtual-resources.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	AclRepository,
 	type AclRepositoryShape,
@@ -30,7 +31,7 @@ import { ProvisioningService, type ProvisionUserInput } from "./service.ts";
 // ---------------------------------------------------------------------------
 
 /** Creates a user plus the collections and ACEs every principal must have. */
-const provisionUserTree = Effect.fn("ProvisioningService.provisionTree")(
+const provisionUserTree = traced("ProvisioningService.provisionTree")(
 	function* (
 		services: {
 			readonly users: UserServiceShape;
@@ -143,7 +144,7 @@ export const ProvisioningServiceLive = Layer.effect(
 		const db = yield* DatabaseClient;
 
 		return {
-			provisionUser: Effect.fn("ProvisioningService.provisionUser")(function* (
+			provisionUser: traced("ProvisioningService.provisionUser")(function* (
 				input: ProvisionUserInput,
 			) {
 				yield* Effect.annotateCurrentSpan({
@@ -164,40 +165,40 @@ export const ProvisioningServiceLive = Layer.effect(
 				return result;
 			}),
 
-			ensureAdminAces: Effect.fn("ProvisioningService.ensureAdminAces")(
-				function* (principalId: PrincipalId) {
-					yield* Effect.logDebug("ensuring admin virtual resource ACEs", {
-						principalId,
-					});
-					for (const resourceId of [
-						USERS_VIRTUAL_RESOURCE_ID,
-						GROUPS_VIRTUAL_RESOURCE_ID,
-					]) {
-						const has = yield* acl.hasPrivilege(
-							[principalId],
-							{ resourceId, resourceType: "virtual" },
-							["DAV:all"],
-							true,
-						);
-						if (!has) {
-							yield* acl.grantAce({
-								resourceType: "virtual",
-								resourceId,
-								principalType: "principal",
-								principalId,
-								privilege: "DAV:all",
-								grantDeny: "grant",
-								protected: true,
-								ordinal: 0,
-							});
-							yield* Effect.logInfo("granted DAV:all on virtual resource", {
-								principalId,
-								resourceId,
-							});
-						}
+			ensureAdminAces: traced("ProvisioningService.ensureAdminAces")(function* (
+				principalId: PrincipalId,
+			) {
+				yield* Effect.logDebug("ensuring admin virtual resource ACEs", {
+					principalId,
+				});
+				for (const resourceId of [
+					USERS_VIRTUAL_RESOURCE_ID,
+					GROUPS_VIRTUAL_RESOURCE_ID,
+				]) {
+					const has = yield* acl.hasPrivilege(
+						[principalId],
+						{ resourceId, resourceType: "virtual" },
+						["DAV:all"],
+						true,
+					);
+					if (!has) {
+						yield* acl.grantAce({
+							resourceType: "virtual",
+							resourceId,
+							principalType: "principal",
+							principalId,
+							privilege: "DAV:all",
+							grantDeny: "grant",
+							protected: true,
+							ordinal: 0,
+						});
+						yield* Effect.logInfo("granted DAV:all on virtual resource", {
+							principalId,
+							resourceId,
+						});
 					}
-				},
-			),
+				}
+			}),
 		};
 	}),
 );

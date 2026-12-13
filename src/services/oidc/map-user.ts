@@ -12,6 +12,7 @@ import { PrincipalId, UserId } from "#src/domain/ids.ts";
 import type { AuthenticatedPrincipal } from "#src/domain/types/dav.ts";
 import { isValidSlug, Slug } from "#src/domain/types/path.ts";
 import { parseEmail } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { GroupService } from "#src/services/group/index.ts";
 import { resolveRoleFromGroups } from "#src/services/oidc/role-mapping.ts";
 import type { OidcClaims } from "#src/services/oidc/service.ts";
@@ -44,7 +45,7 @@ const HEX_RADIX = 16;
 const HEX_BYTE_WIDTH = 2;
 
 /** Write the IdP-derived role onto the user and record the change */
-const applyRole = Effect.fn("auth.oidc.applyRole")(function* (
+const applyRole = traced("auth.oidc.applyRole")(function* (
 	repo: UserRepositoryShape,
 	userId: UserId,
 	role: string,

@@ -13,6 +13,7 @@ import { DatabaseClient } from "#src/db/client.ts";
 import { calIndex, davInstance } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import type { CollectionId, EntityId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type CalComponentType,
 	CalIndexRepository,
@@ -248,15 +249,16 @@ const sampleOccurrences = (
 	});
 
 /** Records a skipped occurrence-hint pass so the drop is never silent. */
-const logMalformedRrule = Effect.fn("repo.cal-index.logMalformedRrule")(
-	function* (rruleText: string, cause: Cause.Cause<unknown>) {
-		yield* Effect.logWarning(
-			"repo.cal-index: skipping occurrence-hint indexing for a malformed RRULE",
-			{ rruleText, cause },
-		);
-		return Option.none<RruleSample>();
-	},
-);
+const logMalformedRrule = traced("repo.cal-index.logMalformedRrule")(function* (
+	rruleText: string,
+	cause: Cause.Cause<unknown>,
+) {
+	yield* Effect.logWarning(
+		"repo.cal-index: skipping occurrence-hint indexing for a malformed RRULE",
+		{ rruleText, cause },
+	);
+	return Option.none<RruleSample>();
+});
 
 /**
  * Exact dtstart/dtend overlap clause for non-recurring (no RRULE) rows.
@@ -307,7 +309,7 @@ const rruleRangeClause = (
 			: undefined,
 	);
 
-const findByTimeRange = Effect.fn("CalIndexRepository.findByTimeRange")(
+const findByTimeRange = traced("CalIndexRepository.findByTimeRange")(
 	function* (
 		collectionId: CollectionId,
 		componentType: CalComponentType,
@@ -354,7 +356,7 @@ const findByTimeRange = Effect.fn("CalIndexRepository.findByTimeRange")(
 	),
 );
 
-const findByComponentType = Effect.fn("CalIndexRepository.findByComponentType")(
+const findByComponentType = traced("CalIndexRepository.findByComponentType")(
 	function* (collectionId: CollectionId, componentType: CalComponentType) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": collectionId,
@@ -389,9 +391,7 @@ const findByComponentType = Effect.fn("CalIndexRepository.findByComponentType")(
 	),
 );
 
-const findOverlappingRange = Effect.fn(
-	"CalIndexRepository.findOverlappingRange",
-)(
+const findOverlappingRange = traced("CalIndexRepository.findOverlappingRange")(
 	function* (
 		collectionId: CollectionId,
 		componentType: CalComponentType,
@@ -436,7 +436,7 @@ const findOverlappingRange = Effect.fn(
 	),
 );
 
-const indexRruleOccurrences = Effect.fn(
+const indexRruleOccurrences = traced(
 	"CalIndexRepository.indexRruleOccurrences",
 )(
 	function* (entityId: EntityId) {

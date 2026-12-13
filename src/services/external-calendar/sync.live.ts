@@ -24,6 +24,7 @@ import {
 	HTTP_NOT_MODIFIED,
 	HTTP_OK,
 } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	isBlockedAddress,
 	NetworkGuardService,
@@ -203,7 +204,7 @@ interface FeedEventWrite {
 }
 
 /** Insert a new feed event's entity, component tree and instance */
-const insertFeedEvent = Effect.fn("sync.external.insertFeedEvent")(function* (
+const insertFeedEvent = traced("sync.external.insertFeedEvent")(function* (
 	deps: SyncDependencies,
 	write: FeedEventWrite,
 ) {
@@ -223,7 +224,7 @@ const insertFeedEvent = Effect.fn("sync.external.insertFeedEvent")(function* (
 });
 
 /** Replace an existing feed event's component tree and instance in place */
-const replaceFeedEvent = Effect.fn("sync.external.replaceFeedEvent")(function* (
+const replaceFeedEvent = traced("sync.external.replaceFeedEvent")(function* (
 	deps: SyncDependencies,
 	write: FeedEventWrite,
 	prev: { readonly entityId: EntityId; readonly instanceId: InstanceId },
@@ -361,19 +362,19 @@ interface ConditionalHeaders {
 }
 
 /** Reject a host that resolves to no address, or to a blocked one */
-const assertHostAllowed = Effect.fn("sync.external.assertHostAllowed")(
-	function* (hostname: string) {
-		const guard = yield* NetworkGuardService;
-		const addresses = yield* guard.resolveAddresses(hostname);
-		if (addresses.length === 0 || addresses.some(isBlockedAddress)) {
-			return yield* Effect.fail(
-				new InternalError({
-					cause: new Error(`URL host is not allowed: ${hostname}`),
-				}),
-			);
-		}
-	},
-);
+const assertHostAllowed = traced("sync.external.assertHostAllowed")(function* (
+	hostname: string,
+) {
+	const guard = yield* NetworkGuardService;
+	const addresses = yield* guard.resolveAddresses(hostname);
+	if (addresses.length === 0 || addresses.some(isBlockedAddress)) {
+		return yield* Effect.fail(
+			new InternalError({
+				cause: new Error(`URL host is not allowed: ${hostname}`),
+			}),
+		);
+	}
+});
 
 /** Request headers for one hop; the conditional headers ride only on the first */
 const requestHeaders = (
@@ -397,7 +398,7 @@ const requestHeaders = (
 };
 
 /** Validate a 3xx Location and resolve it against the URL that produced it */
-const nextRedirectUrl = Effect.fn("sync.external.nextRedirectUrl")(function* (
+const nextRedirectUrl = traced("sync.external.nextRedirectUrl")(function* (
 	response: Response,
 	url: URL,
 	hop: number,
@@ -514,7 +515,7 @@ interface LoadedFeed {
  * Fetch and parse the feed. Every failure mode is recorded on the row and
  * reported as `None`, so the caller simply stops.
  */
-const loadFeed = Effect.fn("sync.external.loadFeed")(function* (
+const loadFeed = traced("sync.external.loadFeed")(function* (
 	repo: SyncDependencies["repo"],
 	external: ExternalCalendarRow,
 	now: Temporal.Instant,
@@ -589,7 +590,7 @@ const loadFeed = Effect.fn("sync.external.loadFeed")(function* (
  * Per-claim failures don't abort the rest of the sync; they are logged so one
  * user's broken collection doesn't starve the others.
  */
-const syncClaim = Effect.fn("sync.external.syncClaim")(function* (
+const syncClaim = traced("sync.external.syncClaim")(function* (
 	deps: SyncDependencies,
 	feed: {
 		readonly id: UuidString;
@@ -632,7 +633,7 @@ const syncClaim = Effect.fn("sync.external.syncClaim")(function* (
 });
 
 /** Sync failures are surfaced on the row and in the log, never raised upward */
-const logUnexpected = Effect.fn("sync.external.logUnexpected")(function* (
+const logUnexpected = traced("sync.external.logUnexpected")(function* (
 	id: UuidString,
 	cause: unknown,
 ) {

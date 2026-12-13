@@ -12,6 +12,7 @@ import { isUuid, type UuidString } from "#src/domain/ids.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_SEE_OTHER } from "#src/http/status.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { AclService } from "#src/services/acl/index.ts";
 import {
 	type ShareLinkCaller,
@@ -65,7 +66,7 @@ const currentCalendars = (
 	);
 
 // Add, update, and remove entries so the feed matches what the form asked for
-const reconcileCalendars = Effect.fn("ui.feeds.update.reconcile")(function* (
+const reconcileCalendars = traced("ui.feeds.update.reconcile")(function* (
 	id: UuidString,
 	caller: ShareLinkCaller,
 	desired: ReadonlyMap<UuidString, FeedCalendarState>,

@@ -32,6 +32,7 @@ import {
 import { Email } from "#src/domain/types/strings.ts";
 import { getCookie, SESSION_COOKIE } from "#src/http/cookie.ts";
 import { isClientTrusted } from "#src/http/trusted-proxy.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	CryptoService,
 	type CryptoServiceShape,
@@ -86,37 +87,33 @@ interface RemoteUserConfig {
 }
 
 /** Step 3: the user a trusted proxy names in its remote-user header */
-const authenticateRemoteUser = Effect.fn("auth.composite.remoteUser")(
-	function* (
-		config: RemoteUserConfig,
-		headers: Headers,
-		clientIp: Option.Option<string>,
-	) {
-		const name = headers.get(config.header)?.trim() ?? "";
-		if (name === "" || !isClientTrusted(clientIp, config.trustedProxies)) {
-			return Option.none<AuthResult>();
-		}
-		yield* Effect.annotateCurrentSpan({ "auth.mode": "remote-user" });
-		const resolved = yield* Effect.result(
-			resolveRemoteUser(name, config).pipe(
-				Effect.provideContext(config.context),
-			),
-		);
-		if (Result.isFailure(resolved)) {
-			yield* Effect.logWarning("auth.composite: remote user unresolved", {
-				cause: resolved.failure,
-			});
-			return Option.none<AuthResult>();
-		}
-		return Option.map(
-			resolved.success,
-			(p): AuthResult => new Authenticated({ principal: p }),
-		);
-	},
-);
+const authenticateRemoteUser = traced("auth.composite.remoteUser")(function* (
+	config: RemoteUserConfig,
+	headers: Headers,
+	clientIp: Option.Option<string>,
+) {
+	const name = headers.get(config.header)?.trim() ?? "";
+	if (name === "" || !isClientTrusted(clientIp, config.trustedProxies)) {
+		return Option.none<AuthResult>();
+	}
+	yield* Effect.annotateCurrentSpan({ "auth.mode": "remote-user" });
+	const resolved = yield* Effect.result(
+		resolveRemoteUser(name, config).pipe(Effect.provideContext(config.context)),
+	);
+	if (Result.isFailure(resolved)) {
+		yield* Effect.logWarning("auth.composite: remote user unresolved", {
+			cause: resolved.failure,
+		});
+		return Option.none<AuthResult>();
+	}
+	return Option.map(
+		resolved.success,
+		(p): AuthResult => new Authenticated({ principal: p }),
+	);
+});
 
 /** Step 2: resolve a web-UI session cookie, when the request carries one */
-const authenticateSession = Effect.fn("auth.composite.session")(function* (
+const authenticateSession = traced("auth.composite.session")(function* (
 	deps: CompositeDeps,
 	headers: Headers,
 ) {
@@ -145,7 +142,7 @@ const authenticateSession = Effect.fn("auth.composite.session")(function* (
  * clients) always probe unauthenticated first, and counting those probes would
  * let such a client lock its own IP out before it ever sends a password.
  */
-const authenticateBasicStep = Effect.fn("auth.composite.basic")(function* (
+const authenticateBasicStep = traced("auth.composite.basic")(function* (
 	deps: CompositeDeps,
 	headers: Headers,
 	clientIp: Option.Option<string>,
@@ -186,50 +183,48 @@ const authenticateBasicStep = Effect.fn("auth.composite.basic")(function* (
 });
 
 /** Run every enabled method in priority order; the first Authenticated wins */
-const authenticateComposite = Effect.fn("auth.composite.authenticate")(
-	function* (
-		deps: CompositeDeps,
-		headers: Headers,
-		clientIp: Option.Option<string>,
-	) {
-		yield* Effect.annotateCurrentSpan({ "auth.mode": "composite" });
+const authenticateComposite = traced("auth.composite.authenticate")(function* (
+	deps: CompositeDeps,
+	headers: Headers,
+	clientIp: Option.Option<string>,
+) {
+	yield* Effect.annotateCurrentSpan({ "auth.mode": "composite" });
 
-		// 1. AUTO_LOGIN — short-circuit when configured
-		if (Option.isSome(deps.autoLoginEmail)) {
-			yield* Effect.logTrace("auth.composite: auto-login");
-			const principal = yield* resolveAutoLoginPrincipal(
-				deps.db,
-				deps.autoLoginEmail,
-			);
-			return new Authenticated({ principal });
+	// 1. AUTO_LOGIN — short-circuit when configured
+	if (Option.isSome(deps.autoLoginEmail)) {
+		yield* Effect.logTrace("auth.composite: auto-login");
+		const principal = yield* resolveAutoLoginPrincipal(
+			deps.db,
+			deps.autoLoginEmail,
+		);
+		return new Authenticated({ principal });
+	}
+
+	// 2. Session cookie — only when one is present
+	const session = yield* authenticateSession(deps, headers);
+	if (Option.isSome(session)) {
+		return session.value;
+	}
+
+	// 3. A trusted proxy's remote-user header - when configured
+	const remote = yield* Option.match(deps.remoteUser, {
+		onNone: () => Effect.succeed(Option.none<AuthResult>()),
+		onSome: (config) => authenticateRemoteUser(config, headers, clientIp),
+	});
+	if (Option.isSome(remote)) {
+		return remote.value;
+	}
+
+	// 4. Basic auth - when enabled
+	if (deps.basicAuthEnabled) {
+		const basic = yield* authenticateBasicStep(deps, headers, clientIp);
+		if (Option.isSome(basic)) {
+			return basic.value;
 		}
+	}
 
-		// 2. Session cookie — only when one is present
-		const session = yield* authenticateSession(deps, headers);
-		if (Option.isSome(session)) {
-			return session.value;
-		}
-
-		// 3. A trusted proxy's remote-user header - when configured
-		const remote = yield* Option.match(deps.remoteUser, {
-			onNone: () => Effect.succeed(Option.none<AuthResult>()),
-			onSome: (config) => authenticateRemoteUser(config, headers, clientIp),
-		});
-		if (Option.isSome(remote)) {
-			return remote.value;
-		}
-
-		// 4. Basic auth - when enabled
-		if (deps.basicAuthEnabled) {
-			const basic = yield* authenticateBasicStep(deps, headers, clientIp);
-			if (Option.isSome(basic)) {
-				return basic.value;
-			}
-		}
-
-		return new Unauthenticated();
-	},
-);
+	return new Unauthenticated();
+});
 
 export const CompositeAuthLayer = Layer.effect(
 	AuthService,

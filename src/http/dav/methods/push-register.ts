@@ -25,6 +25,7 @@ import type { HttpRequestContext } from "#src/http/context.ts";
 import { normalizeClarkNames } from "#src/http/dav/xml/clark.ts";
 import { parseXml, readXmlBody } from "#src/http/dav/xml/parser.ts";
 import { HTTP_FORBIDDEN, HTTP_NO_CONTENT } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 import {
@@ -54,7 +55,7 @@ export const isPushRegisterPost = (ctx: HttpRequestContext): boolean => {
  * The push resource a path addresses, absent for one that is not push-capable
  * (an object resource, the principal collection, the root).
  */
-const pushResourceFor = Effect.fn("dav.push.resolveResource")(function* (
+const pushResourceFor = traced("dav.push.resolveResource")(function* (
 	path: ResolvedDavPath,
 ) {
 	if (path.kind === "principal") {

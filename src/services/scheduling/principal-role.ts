@@ -5,12 +5,13 @@
 // Resolving the acting principal's cal-address and scheduling role
 // ---------------------------------------------------------------------------
 
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import type { PrincipalId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { SchedulingDeps } from "./deps.ts";
 
 /** The acting principal's own cal-address ("mailto:<email>"), if the principal exists */
-export const actingCalAddress = Effect.fn("SchedulingService.actingCalAddress")(
+export const actingCalAddress = traced("SchedulingService.actingCalAddress")(
 	function* (deps: SchedulingDeps, principalId: PrincipalId) {
 		const pwuOpt = yield* deps.principalRepo.findById(principalId);
 		return Option.map(pwuOpt, (pwu) => `mailto:${pwu.user.email}`);
@@ -18,7 +19,7 @@ export const actingCalAddress = Effect.fn("SchedulingService.actingCalAddress")(
 );
 
 /** Whether the acting principal is the event's organizer, an attendee, or unrelated */
-export const determineRole = Effect.fn("SchedulingService.determineRole")(
+export const determineRole = traced("SchedulingService.determineRole")(
 	function* (
 		deps: SchedulingDeps,
 		principalId: PrincipalId,

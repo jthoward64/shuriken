@@ -22,6 +22,7 @@ import {
 } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import type { Email } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type PrincipalPropertyChanges,
 	PrincipalRepository,
@@ -35,7 +36,7 @@ import {
 // PrincipalRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-const findById = Effect.fn("PrincipalRepository.findById")(
+const findById = traced("PrincipalRepository.findById")(
 	function* (id: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": id });
 		yield* Effect.logTrace("repo.principal.findById", { id });
@@ -59,7 +60,7 @@ const findById = Effect.fn("PrincipalRepository.findById")(
 	),
 );
 
-const findBySlug = Effect.fn("PrincipalRepository.findBySlug")(
+const findBySlug = traced("PrincipalRepository.findBySlug")(
 	function* (slug: Slug) {
 		yield* Effect.annotateCurrentSpan({ "principal.slug": slug });
 		yield* Effect.logTrace("repo.principal.findBySlug", { slug });
@@ -145,7 +146,7 @@ const principalTree = preparedQuery(
 const uuidOrNull = (segment: string | null): string | null =>
 	segment !== null && isUuid(segment) ? segment : null;
 
-const resolveTree = Effect.fn("PrincipalRepository.resolveTree")(
+const resolveTree = traced("PrincipalRepository.resolveTree")(
 	function* (segments: PrincipalTreeSegments) {
 		const collection = Option.getOrNull(segments.collection);
 		const instanceSegment =
@@ -179,7 +180,7 @@ const resolveTree = Effect.fn("PrincipalRepository.resolveTree")(
 	),
 );
 
-const findPrincipalById = Effect.fn("PrincipalRepository.findPrincipalById")(
+const findPrincipalById = traced("PrincipalRepository.findPrincipalById")(
 	function* (id: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": id });
 		yield* Effect.logTrace("repo.principal.findPrincipalById", { id });
@@ -192,7 +193,7 @@ const findPrincipalById = Effect.fn("PrincipalRepository.findPrincipalById")(
 	),
 );
 
-const findPrincipalByIds = Effect.fn("PrincipalRepository.findPrincipalByIds")(
+const findPrincipalByIds = traced("PrincipalRepository.findPrincipalByIds")(
 	function* (ids: ReadonlyArray<PrincipalId>) {
 		yield* Effect.annotateCurrentSpan({ "principal.count": ids.length });
 		yield* Effect.logTrace("repo.principal.findPrincipalByIds", {
@@ -223,9 +224,7 @@ const findPrincipalByIds = Effect.fn("PrincipalRepository.findPrincipalByIds")(
 	),
 );
 
-const findPrincipalBySlug = Effect.fn(
-	"PrincipalRepository.findPrincipalBySlug",
-)(
+const findPrincipalBySlug = traced("PrincipalRepository.findPrincipalBySlug")(
 	function* (slug: Slug) {
 		yield* Effect.annotateCurrentSpan({ "principal.slug": slug });
 		yield* Effect.logTrace("repo.principal.findPrincipalBySlug", { slug });
@@ -242,7 +241,7 @@ const findPrincipalBySlug = Effect.fn(
 	),
 );
 
-const findByEmail = Effect.fn("PrincipalRepository.findByEmail")(
+const findByEmail = traced("PrincipalRepository.findByEmail")(
 	function* (email: Email) {
 		yield* Effect.logTrace("repo.principal.findByEmail");
 		return yield* runDbQuery((db) =>
@@ -265,7 +264,7 @@ const findByEmail = Effect.fn("PrincipalRepository.findByEmail")(
 	),
 );
 
-const findUserByUserId = Effect.fn("PrincipalRepository.findUserByUserId")(
+const findUserByUserId = traced("PrincipalRepository.findUserByUserId")(
 	function* (id: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": id });
 		yield* Effect.logTrace("repo.principal.findUserByUserId", { id });
@@ -280,7 +279,7 @@ const findUserByUserId = Effect.fn("PrincipalRepository.findUserByUserId")(
 	),
 );
 
-const updateProperties = Effect.fn("PrincipalRepository.updateProperties")(
+const updateProperties = traced("PrincipalRepository.updateProperties")(
 	function* (id: PrincipalId, changes: PrincipalPropertyChanges) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": id });
 		yield* Effect.logTrace("repo.principal.updateProperties", { id });
@@ -321,7 +320,7 @@ const updateProperties = Effect.fn("PrincipalRepository.updateProperties")(
 	),
 );
 
-const listAll = Effect.fn("PrincipalRepository.listAll")(
+const listAll = traced("PrincipalRepository.listAll")(
 	function* () {
 		yield* Effect.logTrace("repo.principal.listAll");
 		return yield* runDbQuery((db) =>
@@ -341,9 +340,7 @@ const listAll = Effect.fn("PrincipalRepository.listAll")(
 	),
 );
 
-const searchByDisplayName = Effect.fn(
-	"PrincipalRepository.searchByDisplayName",
-)(
+const searchByDisplayName = traced("PrincipalRepository.searchByDisplayName")(
 	function* (query: string, limit: number) {
 		yield* Effect.annotateCurrentSpan({ "search.query_len": query.length });
 		yield* Effect.logTrace("repo.principal.searchByDisplayName", { query });

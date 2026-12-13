@@ -4,6 +4,7 @@
 import { Effect, Layer } from "effect";
 import { someOrNotFound } from "#src/domain/errors.ts";
 import type { GroupId, PrincipalId, UserId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { AutoAssignedBySource } from "./repository.ts";
 import { GroupRepository } from "./repository.ts";
 import { GroupService, type NewGroup, type UpdateGroup } from "./service.ts";
@@ -20,7 +21,7 @@ export const GroupServiceLive = Layer.effect(
 		const repo = yield* GroupRepository;
 
 		return {
-			create: Effect.fn("GroupService.create")(function* (input: NewGroup) {
+			create: traced("GroupService.create")(function* (input: NewGroup) {
 				yield* Effect.annotateCurrentSpan({ "group.slug": input.slug });
 				yield* Effect.logTrace("group.create", { slug: input.slug });
 				const result = yield* repo.create(input);
@@ -30,7 +31,7 @@ export const GroupServiceLive = Layer.effect(
 				return result;
 			}),
 
-			findById: Effect.fn("GroupService.findById")(function* (id: GroupId) {
+			findById: traced("GroupService.findById")(function* (id: GroupId) {
 				yield* Effect.annotateCurrentSpan({ "group.id": id });
 				yield* Effect.logTrace("group.findById", { id });
 				const result = yield* repo
@@ -42,7 +43,7 @@ export const GroupServiceLive = Layer.effect(
 				return result;
 			}),
 
-			findByPrincipalId: Effect.fn("GroupService.findByPrincipalId")(function* (
+			findByPrincipalId: traced("GroupService.findByPrincipalId")(function* (
 				principalId: PrincipalId,
 			) {
 				yield* Effect.annotateCurrentSpan({ "group.principalId": principalId });
@@ -58,7 +59,7 @@ export const GroupServiceLive = Layer.effect(
 				return result;
 			}),
 
-			findBySlug: Effect.fn("GroupService.findBySlug")(function* (slug) {
+			findBySlug: traced("GroupService.findBySlug")(function* (slug) {
 				yield* Effect.annotateCurrentSpan({ "group.slug": slug });
 				yield* Effect.logTrace("group.findBySlug", { slug });
 				const result = yield* repo
@@ -70,14 +71,14 @@ export const GroupServiceLive = Layer.effect(
 				return result;
 			}),
 
-			list: Effect.fn("GroupService.list")(function* () {
+			list: traced("GroupService.list")(function* () {
 				yield* Effect.logTrace("group.list");
 				const results = yield* repo.list();
 				yield* Effect.logTrace("group.list result", { count: results.length });
 				return results;
 			}),
 
-			listMembers: Effect.fn("GroupService.listMembers")(function* (
+			listMembers: traced("GroupService.listMembers")(function* (
 				groupId: GroupId,
 			) {
 				yield* Effect.annotateCurrentSpan({ "group.id": groupId });
@@ -92,7 +93,7 @@ export const GroupServiceLive = Layer.effect(
 				return results;
 			}),
 
-			listByMember: Effect.fn("GroupService.listByMember")(function* (
+			listByMember: traced("GroupService.listByMember")(function* (
 				userId: UserId,
 			) {
 				yield* Effect.annotateCurrentSpan({ "user.id": userId });
@@ -104,7 +105,7 @@ export const GroupServiceLive = Layer.effect(
 				return results;
 			}),
 
-			update: Effect.fn("GroupService.update")(function* (
+			update: traced("GroupService.update")(function* (
 				id: GroupId,
 				input: UpdateGroup,
 			) {
@@ -118,7 +119,7 @@ export const GroupServiceLive = Layer.effect(
 				return result;
 			}),
 
-			addMember: Effect.fn("GroupService.addMember")(function* (
+			addMember: traced("GroupService.addMember")(function* (
 				groupId: GroupId,
 				userId: UserId,
 				autoAssignedBy: AutoAssignedBySource | null = null,
@@ -136,7 +137,7 @@ export const GroupServiceLive = Layer.effect(
 				return result;
 			}),
 
-			removeMember: Effect.fn("GroupService.removeMember")(function* (
+			removeMember: traced("GroupService.removeMember")(function* (
 				groupId: GroupId,
 				userId: UserId,
 			) {
@@ -153,7 +154,7 @@ export const GroupServiceLive = Layer.effect(
 				return result;
 			}),
 
-			delete: Effect.fn("GroupService.delete")(function* (id: GroupId) {
+			delete: traced("GroupService.delete")(function* (id: GroupId) {
 				yield* Effect.annotateCurrentSpan({ "group.id": id });
 				yield* Effect.logTrace("group.delete", { id });
 				yield* repo
@@ -163,7 +164,7 @@ export const GroupServiceLive = Layer.effect(
 				yield* Effect.logDebug("group.delete: deleted", { id });
 			}),
 
-			setMembers: Effect.fn("GroupService.setMembers")(function* (
+			setMembers: traced("GroupService.setMembers")(function* (
 				groupId: GroupId,
 				userIds: ReadonlyArray<UserId>,
 			) {
@@ -182,54 +183,55 @@ export const GroupServiceLive = Layer.effect(
 				yield* Effect.logTrace("group.setMembers done", { groupId });
 			}),
 
-			syncOidcMembership: Effect.fn("GroupService.syncOidcMembership")(
-				function* (userId: UserId, claimedGroups: ReadonlyArray<string>) {
-					yield* Effect.annotateCurrentSpan({ "user.id": userId });
-					yield* Effect.logTrace("group.syncOidcMembership", {
-						userId,
-						claimedGroups,
-					});
+			syncOidcMembership: traced("GroupService.syncOidcMembership")(function* (
+				userId: UserId,
+				claimedGroups: ReadonlyArray<string>,
+			) {
+				yield* Effect.annotateCurrentSpan({ "user.id": userId });
+				yield* Effect.logTrace("group.syncOidcMembership", {
+					userId,
+					claimedGroups,
+				});
 
-					const claimed = new Set(claimedGroups);
-					const [allGroups, autoAssignedGroupIds] = yield* Effect.all([
-						repo.list(),
-						repo.listAutoAssignedGroupIds(userId, OIDC_AUTO_ASSIGNED_BY),
-					]);
+				const claimed = new Set(claimedGroups);
+				const [allGroups, autoAssignedGroupIds] = yield* Effect.all([
+					repo.list(),
+					repo.listAutoAssignedGroupIds(userId, OIDC_AUTO_ASSIGNED_BY),
+				]);
 
-					const shouldBeMember = allGroups.filter((g) =>
-						g.group.oidcGroups.some((name) => claimed.has(name)),
-					);
-					const shouldBeMemberIds = new Set(
-						shouldBeMember.map((g) => g.group.id),
-					);
+				const shouldBeMember = allGroups.filter((g) =>
+					g.group.oidcGroups.some((name) => claimed.has(name)),
+				);
+				const shouldBeMemberIds = new Set(
+					shouldBeMember.map((g) => g.group.id),
+				);
 
-					yield* Effect.forEach(
-						shouldBeMember,
-						(g) =>
-							repo.addMember(
-								g.group.id as GroupId,
-								userId,
-								OIDC_AUTO_ASSIGNED_BY,
-							),
-						{ discard: true },
-					);
+				yield* Effect.forEach(
+					shouldBeMember,
+					(g) =>
+						repo.addMember(
+							g.group.id as GroupId,
+							userId,
+							OIDC_AUTO_ASSIGNED_BY,
+						),
+					{ discard: true },
+				);
 
-					const toRemove = autoAssignedGroupIds.filter(
-						(groupId) => !shouldBeMemberIds.has(groupId),
-					);
-					yield* Effect.forEach(
-						toRemove,
-						(groupId) => repo.removeMember(groupId, userId),
-						{ discard: true },
-					);
+				const toRemove = autoAssignedGroupIds.filter(
+					(groupId) => !shouldBeMemberIds.has(groupId),
+				);
+				yield* Effect.forEach(
+					toRemove,
+					(groupId) => repo.removeMember(groupId, userId),
+					{ discard: true },
+				);
 
-					yield* Effect.logDebug("group.syncOidcMembership done", {
-						userId,
-						added: shouldBeMember.length,
-						removed: toRemove.length,
-					});
-				},
-			),
+				yield* Effect.logDebug("group.syncOidcMembership done", {
+					userId,
+					added: shouldBeMember.length,
+					removed: toRemove.length,
+				});
+			}),
 		};
 	}),
 );

@@ -12,6 +12,7 @@ import type { PrincipalId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { type Email, parseEmail } from "#src/domain/types/strings.ts";
 import { HTTP_NOT_FOUND } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import { PrincipalService } from "#src/services/principal/service.ts";
 import { ProvisioningService } from "#src/services/provisioning/service.ts";
 
@@ -33,7 +34,7 @@ const emailLocalPart = (email: string): string => email.split("@")[0] ?? email;
 
 // Find a user principal by email, treating "no such user" as None rather than
 // a failure, since startup provisioning expects it on first boot
-const findUserByEmail = Effect.fn("startup.findUserByEmail")(function* (
+const findUserByEmail = traced("startup.findUserByEmail")(function* (
 	email: Email,
 ) {
 	const principals = yield* PrincipalService;
@@ -51,7 +52,7 @@ const findUserByEmail = Effect.fn("startup.findUserByEmail")(function* (
 // user up by email but provisions by slug, so a mismatch between the two (a
 // renamed account, a stale config value) would otherwise only surface as a
 // unique-index violation on `unique_principal_slug_per_type`
-const slugTaken = Effect.fn("startup.slugTaken")(function* (slug: Slug) {
+const slugTaken = traced("startup.slugTaken")(function* (slug: Slug) {
 	const principals = yield* PrincipalService;
 	return yield* principals.findBySlug(slug).pipe(
 		Effect.map(() => true),
@@ -64,7 +65,7 @@ const slugTaken = Effect.fn("startup.slugTaken")(function* (slug: Slug) {
 // A conflict at this point means the email and slug pre-checks disagreed with
 // the database (a concurrent boot, or an email collision). Provisioning is a
 // convenience, so warn and let the server come up rather than aborting startup
-const warnOnConflict = Effect.fn("startup.warnOnConflict")(function* (
+const warnOnConflict = traced("startup.warnOnConflict")(function* (
 	context: string,
 	field: string,
 ) {
@@ -93,7 +94,7 @@ const warnOnConflict = Effect.fn("startup.warnOnConflict")(function* (
 
 // Provision the AUTO_LOGIN user and grant it the admin ACEs, unless the derived
 // slug already belongs to someone else
-const provisionAutoLoginUser = Effect.fn("startup.provisionAutoLoginUser")(
+const provisionAutoLoginUser = traced("startup.provisionAutoLoginUser")(
 	function* (email: Email, name: string, slug: Slug) {
 		if (yield* slugTaken(slug)) {
 			return yield* Effect.logWarning(
@@ -109,7 +110,7 @@ const provisionAutoLoginUser = Effect.fn("startup.provisionAutoLoginUser")(
 	},
 );
 
-const autoLoginBootstrap = Effect.fn("startup.autoLoginBootstrap")(function* (
+const autoLoginBootstrap = traced("startup.autoLoginBootstrap")(function* (
 	configuredEmail: string,
 ) {
 	const email = parseEmail(configuredEmail);
@@ -183,7 +184,7 @@ export const oidcStartup: Effect.Effect<void, never, AppConfigService> =
 // than being handed the admin ACEs.
 // ---------------------------------------------------------------------------
 
-const provisionAdminUser = Effect.fn("startup.provisionAdminUser")(function* (
+const provisionAdminUser = traced("startup.provisionAdminUser")(function* (
 	configuredEmail: string,
 	slug: Slug,
 	configuredPassword: Option.Option<Redacted.Redacted<string>>,
@@ -239,7 +240,7 @@ const provisionAdminUser = Effect.fn("startup.provisionAdminUser")(function* (
 
 // Provision the ADMIN_EMAIL user, unless the admin slug already belongs to
 // someone else, in which case the slug owner is left alone
-const provisionAdminIfSlugFree = Effect.fn("startup.provisionAdminIfSlugFree")(
+const provisionAdminIfSlugFree = traced("startup.provisionAdminIfSlugFree")(
 	function* (
 		configuredEmail: string,
 		email: Email,
@@ -258,14 +259,14 @@ const provisionAdminIfSlugFree = Effect.fn("startup.provisionAdminIfSlugFree")(
 );
 
 // Note the admin user was already provisioned and carry its principal forward
-const existingAdminPrincipal = Effect.fn("startup.existingAdminPrincipal")(
+const existingAdminPrincipal = traced("startup.existingAdminPrincipal")(
 	function* (email: Email, principalId: PrincipalId) {
 		yield* Effect.logDebug("basic-auth: admin user already exists", { email });
 		return Option.some(principalId);
 	},
 );
 
-const basicAuthBootstrap = Effect.fn("startup.basicAuthBootstrap")(function* (
+const basicAuthBootstrap = traced("startup.basicAuthBootstrap")(function* (
 	configuredEmail: string,
 ) {
 	const config = yield* AppConfigService;

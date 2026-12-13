@@ -12,6 +12,7 @@ import {
 	type EntityId,
 	PrincipalId,
 } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { deliverToInbox } from "./auto-apply.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import {
@@ -39,7 +40,7 @@ interface DeleteContext {
 }
 
 /** Organizer DELETE: CANCEL the event for every attendee, on-server through their Inbox and off-server over iMIP */
-const cancelForAttendees = Effect.fn("SchedulingService.cancelForAttendees")(
+const cancelForAttendees = traced("SchedulingService.cancelForAttendees")(
 	function* (deps: SchedulingDeps, ctx: DeleteContext) {
 		const { doc, uid } = ctx;
 		const cancelDoc = buildItipCancel(doc);
@@ -83,7 +84,7 @@ const cancelForAttendees = Effect.fn("SchedulingService.cancelForAttendees")(
 );
 
 /** Attendee DELETE with RSVP=TRUE: REPLY DECLINED to the organizer, through their Inbox or over iMIP */
-const declineForAttendee = Effect.fn("SchedulingService.declineForAttendee")(
+const declineForAttendee = traced("SchedulingService.declineForAttendee")(
 	function* (deps: SchedulingDeps, ctx: DeleteContext) {
 		const myAddrOpt = yield* actingCalAddress(deps, ctx.actingPrincipalId);
 		if (Option.isNone(myAddrOpt)) {
@@ -128,7 +129,7 @@ const declineForAttendee = Effect.fn("SchedulingService.declineForAttendee")(
 	},
 );
 
-export const processAfterDelete = Effect.fn(
+export const processAfterDelete = traced(
 	"SchedulingService.processAfterDelete",
 )(function* (
 	deps: SchedulingDeps,

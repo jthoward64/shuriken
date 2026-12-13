@@ -10,6 +10,7 @@ import {
 	type PrincipalId,
 	UserId,
 } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	buildImipMessage,
 	type ImipMethod,
@@ -39,7 +40,7 @@ const mailboxOf = (calAddress: string): string =>
 	calAddress.replace(MAILTO, "");
 
 /** Render an iTIP message and queue it for iMIP delivery; false when the sender has no user or Inbox to send it from */
-export const queueImip = Effect.fn("SchedulingService.queueImip")(function* (
+export const queueImip = traced("SchedulingService.queueImip")(function* (
 	deps: SchedulingDeps,
 	msg: OutboundItip,
 ) {

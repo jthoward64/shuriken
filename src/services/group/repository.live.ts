@@ -19,6 +19,7 @@ import {
 } from "#src/domain/errors.ts";
 import type { GroupId, PrincipalId, UserId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type GroupMember,
 	type GroupMembership,
@@ -30,7 +31,7 @@ import {
 // GroupRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-const findById = Effect.fn("GroupRepository.findById")(
+const findById = traced("GroupRepository.findById")(
 	function* (id: GroupId) {
 		yield* Effect.annotateCurrentSpan({ "group.id": id });
 		yield* Effect.logTrace("repo.group.findById", { id });
@@ -59,7 +60,7 @@ const findById = Effect.fn("GroupRepository.findById")(
 	),
 );
 
-const create = Effect.fn("GroupRepository.create")(
+const create = traced("GroupRepository.create")(
 	function* (input: {
 		readonly slug: Slug;
 		readonly displayName?: string;
@@ -124,7 +125,7 @@ const create = Effect.fn("GroupRepository.create")(
 	),
 );
 
-const update = Effect.fn("GroupRepository.update")(
+const update = traced("GroupRepository.update")(
 	function* (
 		id: GroupId,
 		input: {
@@ -182,7 +183,7 @@ const update = Effect.fn("GroupRepository.update")(
 	),
 );
 
-const addMember = Effect.fn("GroupRepository.addMember")(
+const addMember = traced("GroupRepository.addMember")(
 	function* (
 		groupId: GroupId,
 		userId: UserId,
@@ -205,7 +206,7 @@ const addMember = Effect.fn("GroupRepository.addMember")(
 	),
 );
 
-const removeMember = Effect.fn("GroupRepository.removeMember")(
+const removeMember = traced("GroupRepository.removeMember")(
 	function* (groupId: GroupId, userId: UserId) {
 		yield* Effect.annotateCurrentSpan({
 			"group.id": groupId,
@@ -225,7 +226,7 @@ const removeMember = Effect.fn("GroupRepository.removeMember")(
 	),
 );
 
-const hasMember = Effect.fn("GroupRepository.hasMember")(
+const hasMember = traced("GroupRepository.hasMember")(
 	function* (groupId: GroupId, userId: UserId) {
 		yield* Effect.annotateCurrentSpan({
 			"group.id": groupId,
@@ -247,7 +248,7 @@ const hasMember = Effect.fn("GroupRepository.hasMember")(
 	),
 );
 
-const findByPrincipalId = Effect.fn("GroupRepository.findByPrincipalId")(
+const findByPrincipalId = traced("GroupRepository.findByPrincipalId")(
 	function* (principalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "group.principalId": principalId });
 		yield* Effect.logTrace("repo.group.findByPrincipalId", { principalId });
@@ -278,7 +279,7 @@ const findByPrincipalId = Effect.fn("GroupRepository.findByPrincipalId")(
 	),
 );
 
-const findBySlug = Effect.fn("GroupRepository.findBySlug")(
+const findBySlug = traced("GroupRepository.findBySlug")(
 	function* (slug: Slug) {
 		yield* Effect.annotateCurrentSpan({ "group.slug": slug });
 		yield* Effect.logTrace("repo.group.findBySlug", { slug });
@@ -313,7 +314,7 @@ const findBySlug = Effect.fn("GroupRepository.findBySlug")(
 	),
 );
 
-const list = Effect.fn("GroupRepository.list")(
+const list = traced("GroupRepository.list")(
 	function* () {
 		yield* Effect.logTrace("repo.group.list");
 		return yield* runDbQuery((db) =>
@@ -338,7 +339,7 @@ const list = Effect.fn("GroupRepository.list")(
 	Effect.tapError((e) => Effect.logWarning("repo.group.list failed", e.cause)),
 );
 
-const listMembers = Effect.fn("GroupRepository.listMembers")(
+const listMembers = traced("GroupRepository.listMembers")(
 	function* (groupId: GroupId) {
 		yield* Effect.annotateCurrentSpan({ "group.id": groupId });
 		yield* Effect.logTrace("repo.group.listMembers", { groupId });
@@ -370,7 +371,7 @@ const listMembers = Effect.fn("GroupRepository.listMembers")(
 	),
 );
 
-const listAutoAssignedGroupIds = Effect.fn(
+const listAutoAssignedGroupIds = traced(
 	"GroupRepository.listAutoAssignedGroupIds",
 )(
 	function* (userId: UserId, source: AutoAssignedBySource) {
@@ -396,7 +397,7 @@ const listAutoAssignedGroupIds = Effect.fn(
 	),
 );
 
-const listByMember = Effect.fn("GroupRepository.listByMember")(
+const listByMember = traced("GroupRepository.listByMember")(
 	function* (userId: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		yield* Effect.logTrace("repo.group.listByMember", { userId });
@@ -426,7 +427,7 @@ const listByMember = Effect.fn("GroupRepository.listByMember")(
 	),
 );
 
-const softDelete = Effect.fn("GroupRepository.softDelete")(
+const softDelete = traced("GroupRepository.softDelete")(
 	function* (id: GroupId) {
 		yield* Effect.annotateCurrentSpan({ "group.id": id });
 		yield* Effect.logTrace("repo.group.softDelete", { id });
@@ -443,7 +444,7 @@ const softDelete = Effect.fn("GroupRepository.softDelete")(
 	),
 );
 
-const setMembers = Effect.fn("GroupRepository.setMembers")(
+const setMembers = traced("GroupRepository.setMembers")(
 	function* (groupId: GroupId, userIds: ReadonlyArray<UserId>) {
 		yield* Effect.annotateCurrentSpan({
 			"group.id": groupId,

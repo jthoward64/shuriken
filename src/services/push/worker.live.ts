@@ -24,6 +24,7 @@
 import { PgClient } from "@effect/sql-pg";
 import { Duration, Effect, Layer, Queue, Schedule, Stream } from "effect";
 import { AppConfigService } from "#src/config.ts";
+import { traced } from "#src/observability/traced.ts";
 import { drainOnce } from "#src/services/push/drain.ts";
 import { broadcastKeyRotation } from "#src/services/push/key-rotation.ts";
 import { PushRepository } from "#src/services/push/repository.ts";
@@ -41,7 +42,7 @@ const RECONNECT_DELAY_MS = 5000;
  * pending than one batch covers, and waiting for the next notification to
  * clear the rest would stall it behind whatever writes next.
  */
-const drainUntilQuiet = Effect.fn("push.drainUntilQuiet")(function* () {
+const drainUntilQuiet = traced("push.drainUntilQuiet")(function* () {
 	const config = yield* AppConfigService;
 	for (;;) {
 		const claimed = yield* drainOnce();
@@ -52,7 +53,7 @@ const drainUntilQuiet = Effect.fn("push.drainUntilQuiet")(function* () {
 });
 
 /** Expiry and failure housekeeping, plus a drain in case a NOTIFY was lost */
-const sweepOnce = Effect.fn("push.sweepOnce")(function* () {
+const sweepOnce = traced("push.sweepOnce")(function* () {
 	const config = yield* AppConfigService;
 	const repo = yield* PushRepository;
 	const now = Temporal.Now.instant();
@@ -73,7 +74,7 @@ const sweepOnce = Effect.fn("push.sweepOnce")(function* () {
 	yield* drainUntilQuiet();
 });
 
-const startListener = Effect.fn("push.startListener")(function* () {
+const startListener = traced("push.startListener")(function* () {
 	const config = yield* AppConfigService;
 	const sql = yield* PgClient.PgClient;
 
@@ -104,7 +105,7 @@ const startListener = Effect.fn("push.startListener")(function* () {
 	);
 });
 
-const startPushFibers = Effect.fn("push.startFibers")(function* (
+const startPushFibers = traced("push.startFibers")(function* (
 	sweepIntervalS: number,
 	debounceMs: number,
 ) {

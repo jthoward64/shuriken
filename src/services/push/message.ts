@@ -15,8 +15,9 @@
 // of prefix.
 // ---------------------------------------------------------------------------
 
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import { buildXml } from "#src/http/dav/xml/builder.ts";
+import { traced } from "#src/observability/traced.ts";
 import { PUSH_NS } from "#src/services/push/ns.ts";
 
 const DAV_NS = "DAV:";
@@ -50,7 +51,7 @@ const rootAttributes = {
  * when both are pending for a resource, which is what section 4.3 asks for:
  * merging must not lose the fact that a property update happened.
  */
-export const buildPushMessage = Effect.fn("push.buildMessage")(function* (
+export const buildPushMessage = traced("push.buildMessage")(function* (
 	message: PushMessage,
 ) {
 	const contentUpdate = Option.map(message.contentUpdate, (update) =>
@@ -78,7 +79,7 @@ export const buildPushMessage = Effect.fn("push.buildMessage")(function* (
  * naming the `transports` property, and deliberately no topic. A client that
  * receives it must treat its cached VAPID key as dead and re-subscribe.
  */
-export const buildKeyRotationMessage = Effect.fn("push.buildKeyRotation")(
+export const buildKeyRotationMessage = traced("push.buildKeyRotation")(
 	function* () {
 		const body = yield* buildXml({
 			"P:push-message": {

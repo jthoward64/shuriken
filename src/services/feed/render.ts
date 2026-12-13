@@ -7,6 +7,7 @@ import { applyFieldVisibility } from "#src/data/icalendar/visibility.ts";
 import type { IrComponent, IrDocument, IrProperty } from "#src/data/ir.ts";
 import type { DatabaseError, InternalError } from "#src/domain/errors.ts";
 import { CollectionId, EntityId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ComponentRepository } from "#src/services/component/repository.ts";
 import {
 	InstanceRepository,
@@ -85,28 +86,28 @@ const isCalendarInstance = (instance: InstanceRow): boolean =>
 	instance.contentType.split(";")[0]?.trim().toLowerCase() === "text/calendar";
 
 /** The VCALENDAR children of one instance, empty when it stores anything else. */
-const instanceComponents = Effect.fn("feed.render.instanceComponents")(
-	function* (instance: InstanceRow) {
-		if (!isCalendarInstance(instance)) {
-			return [] as ReadonlyArray<IrComponent>;
-		}
-		const componentRepo = yield* ComponentRepository;
-		const treeOpt = yield* componentRepo.loadTree(
-			EntityId(instance.entityId),
-			"icalendar",
-		);
-		return Option.match(treeOpt, {
-			onNone: (): ReadonlyArray<IrComponent> => [],
-			onSome: (root) => (root.name === "VCALENDAR" ? root.components : []),
-		});
-	},
-);
+const instanceComponents = traced("feed.render.instanceComponents")(function* (
+	instance: InstanceRow,
+) {
+	if (!isCalendarInstance(instance)) {
+		return [] as ReadonlyArray<IrComponent>;
+	}
+	const componentRepo = yield* ComponentRepository;
+	const treeOpt = yield* componentRepo.loadTree(
+		EntityId(instance.entityId),
+		"icalendar",
+	);
+	return Option.match(treeOpt, {
+		onNone: (): ReadonlyArray<IrComponent> => [],
+		onSome: (root) => (root.name === "VCALENDAR" ? root.components : []),
+	});
+});
 
 /**
  * One shared calendar's visible event components. VTIMEZONEs are not returned:
  * they are deduped by TZID into the shared `timezoneByTzid` map instead.
  */
-const collectCalendar = Effect.fn("feed.render.collectCalendar")(function* (
+const collectCalendar = traced("feed.render.collectCalendar")(function* (
 	cal: ShareLinkSummary["calendars"][number],
 	timezoneByTzid: Map<string, IrComponent>,
 ) {

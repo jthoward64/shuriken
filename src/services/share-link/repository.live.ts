@@ -9,13 +9,14 @@ import type { ShareLinkVisibility } from "#src/db/drizzle/schema/share-link.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { UserId, UuidString } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ShareLinkRepository } from "./repository.ts";
 
 // ---------------------------------------------------------------------------
 // ShareLinkRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-const findById = Effect.fn("ShareLinkRepository.findById")(
+const findById = traced("ShareLinkRepository.findById")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "share_link.id": id });
 		yield* Effect.logTrace("repo.shareLink.findById", { id });
@@ -28,7 +29,7 @@ const findById = Effect.fn("ShareLinkRepository.findById")(
 	),
 );
 
-const findByToken = Effect.fn("ShareLinkRepository.findByToken")(
+const findByToken = traced("ShareLinkRepository.findByToken")(
 	function* (token: string) {
 		yield* Effect.logTrace("repo.shareLink.findByToken");
 		return yield* runDbQuery((db) =>
@@ -40,7 +41,7 @@ const findByToken = Effect.fn("ShareLinkRepository.findByToken")(
 	),
 );
 
-const findByUser = Effect.fn("ShareLinkRepository.findByUser")(
+const findByUser = traced("ShareLinkRepository.findByUser")(
 	function* (userId: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		yield* Effect.logTrace("repo.shareLink.findByUser", { userId });
@@ -53,7 +54,7 @@ const findByUser = Effect.fn("ShareLinkRepository.findByUser")(
 	),
 );
 
-const listCalendars = Effect.fn("ShareLinkRepository.listCalendars")(
+const listCalendars = traced("ShareLinkRepository.listCalendars")(
 	function* (linkId: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "share_link.id": linkId });
 		yield* Effect.logTrace("repo.shareLink.listCalendars", { linkId });
@@ -69,7 +70,7 @@ const listCalendars = Effect.fn("ShareLinkRepository.listCalendars")(
 	),
 );
 
-const insert = Effect.fn("ShareLinkRepository.insert")(
+const insert = traced("ShareLinkRepository.insert")(
 	function* (input: {
 		userId: UserId;
 		token: string;
@@ -107,7 +108,7 @@ const insert = Effect.fn("ShareLinkRepository.insert")(
 	),
 );
 
-const update = Effect.fn("ShareLinkRepository.update")(
+const update = traced("ShareLinkRepository.update")(
 	function* (
 		id: UuidString,
 		input: {
@@ -150,7 +151,7 @@ const update = Effect.fn("ShareLinkRepository.update")(
 	),
 );
 
-const softDelete = Effect.fn("ShareLinkRepository.softDelete")(
+const softDelete = traced("ShareLinkRepository.softDelete")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "share_link.id": id });
 		yield* Effect.logTrace("repo.shareLink.softDelete", { id });
@@ -163,7 +164,7 @@ const softDelete = Effect.fn("ShareLinkRepository.softDelete")(
 	),
 );
 
-const addCalendar = Effect.fn("ShareLinkRepository.addCalendar")(
+const addCalendar = traced("ShareLinkRepository.addCalendar")(
 	function* (
 		linkId: UuidString,
 		calendarId: UuidString,
@@ -205,7 +206,7 @@ const addCalendar = Effect.fn("ShareLinkRepository.addCalendar")(
 	),
 );
 
-const setCalendarVisibility = Effect.fn(
+const setCalendarVisibility = traced(
 	"ShareLinkRepository.setCalendarVisibility",
 )(
 	function* (
@@ -240,7 +241,7 @@ const setCalendarVisibility = Effect.fn(
 	),
 );
 
-const removeCalendar = Effect.fn("ShareLinkRepository.removeCalendar")(
+const removeCalendar = traced("ShareLinkRepository.removeCalendar")(
 	function* (linkId: UuidString, calendarId: UuidString) {
 		yield* Effect.annotateCurrentSpan({
 			"share_link.id": linkId,

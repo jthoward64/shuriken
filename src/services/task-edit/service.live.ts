@@ -17,6 +17,7 @@ import {
 	type PrincipalId,
 } from "#src/domain/ids.ts";
 import { slugFromUid } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { AppliedEdit } from "#src/services/cal-edit/ical-form.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
@@ -159,7 +160,7 @@ const toEditResult = (result: ObjectPutResult) => ({
 	uid: result.uid,
 });
 
-const create = Effect.fn("TaskEditService.create")(function* (
+const create = traced("TaskEditService.create")(function* (
 	actingPrincipalId: PrincipalId,
 	calendarId: CollectionId,
 	form: TaskFormData,
@@ -185,7 +186,7 @@ const create = Effect.fn("TaskEditService.create")(function* (
 	return toEditResult(result);
 });
 
-const update = Effect.fn("TaskEditService.update")(function* (
+const update = traced("TaskEditService.update")(function* (
 	actingPrincipalId: PrincipalId,
 	instanceId: InstanceId,
 	form: TaskFormData,
@@ -209,7 +210,7 @@ const update = Effect.fn("TaskEditService.update")(function* (
 	return toEditResult(result);
 });
 
-const del = Effect.fn("TaskEditService.delete")(function* (
+const del = traced("TaskEditService.delete")(function* (
 	actingPrincipalId: PrincipalId,
 	instanceId: InstanceId,
 ) {

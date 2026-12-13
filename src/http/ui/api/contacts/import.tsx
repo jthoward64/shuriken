@@ -19,6 +19,7 @@ import {
 	ImportResult,
 } from "#src/http/ui/view/pages/contacts/list.tsx";
 import { renderFragment } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/service.ts";
 import { fireAndForgetBirthdayRegenerate } from "#src/services/birthday/event-hook.ts";
 import type { BirthdayService } from "#src/services/birthday/service.ts";
@@ -43,7 +44,7 @@ const isImportMode = (raw: string): raw is ImportMode =>
 	raw === "error" || raw === "skip" || raw === "merge";
 
 // Close out a chunked import: refresh generated birthdays only when something landed
-const finishImportJob = Effect.fn("ui.contacts.import.finish")(function* (
+const finishImportJob = traced("ui.contacts.import.finish")(function* (
 	collectionId: CollectionId,
 	counts: {
 		readonly inserted: number;

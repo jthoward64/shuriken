@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import type { IrDocument } from "#src/data/ir.ts";
 import { forbidden } from "#src/domain/errors.ts";
 import {
@@ -9,12 +9,13 @@ import {
 	PrincipalId,
 	CollectionId as toCollectionId,
 } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { extractOrganizerCalAddress, isSor } from "./itip-extract.ts";
 import { determineRole } from "./principal-role.ts";
 
 /** The principal scheduling acts as for objects in a collection: its owner (RFC 6638 §3.1, §11.2), else `fallback` when the collection is unknown */
-export const schedulingPrincipalOf = Effect.fn(
+export const schedulingPrincipalOf = traced(
 	"SchedulingService.schedulingPrincipalOf",
 )(function* (
 	deps: SchedulingDeps,
@@ -34,7 +35,7 @@ export const schedulingPrincipalOf = Effect.fn(
  * schedule-send-reply (owner attends) on the owner's Outbox, since the
  * messages go out as the owner.
  */
-export const authorizeScheduling = Effect.fn(
+export const authorizeScheduling = traced(
 	"SchedulingService.authorizeScheduling",
 )(function* (
 	deps: SchedulingDeps,

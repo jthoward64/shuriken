@@ -18,6 +18,7 @@ import { parseHttpDate } from "#src/data/http-date.ts";
 import type { ClarkName } from "#src/data/ir.ts";
 import { PUSH_CONTENT_ENCODING } from "#src/db/drizzle/schema/push.ts";
 import type { PushPrecondition } from "#src/domain/errors.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	PUSH_AUTH_SECRET,
 	PUSH_CONTENT_ENCODING_EL,
@@ -182,7 +183,7 @@ const readKey = (
  * body. Triggers are read as requested here; `negotiateRegistration` is what
  * reconciles them with the resource.
  */
-export const parsePushRegister = Effect.fn("push.parseRegister")(function* (
+export const parsePushRegister = traced("push.parseRegister")(function* (
 	pushRegister: unknown,
 ) {
 	const webPush = Option.flatMap(

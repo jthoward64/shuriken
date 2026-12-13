@@ -24,6 +24,7 @@ import {
 import { preparedQuery, runDbQuery } from "#src/db/query.ts";
 import type { PrincipalId, UuidString } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
+import { traced } from "#src/observability/traced.ts";
 import { DEFAULT_ROLE } from "#src/services/role/policy.ts";
 import {
 	AclRepository,
@@ -35,7 +36,7 @@ import {
 // AclRepository — Drizzle implementation over dav_acl
 // ---------------------------------------------------------------------------
 
-const getAces = Effect.fn("AclRepository.getAces")(
+const getAces = traced("AclRepository.getAces")(
 	function* (resourceId: UuidString, resourceType: ResourceType) {
 		yield* Effect.annotateCurrentSpan({
 			"resource.id": resourceId,
@@ -58,7 +59,7 @@ const getAces = Effect.fn("AclRepository.getAces")(
 	Effect.tapError((e) => Effect.logWarning("repo.acl.getAces failed", e.cause)),
 );
 
-const setAces = Effect.fn("AclRepository.setAces")(
+const setAces = traced("AclRepository.setAces")(
 	function* (
 		resourceId: UuidString,
 		resourceType: ResourceType,
@@ -105,7 +106,7 @@ const setAces = Effect.fn("AclRepository.setAces")(
 	Effect.tapError((e) => Effect.logWarning("repo.acl.setAces failed", e.cause)),
 );
 
-const grantAce = Effect.fn("AclRepository.grantAce")(
+const grantAce = traced("AclRepository.grantAce")(
 	function* (ace: NewAce) {
 		yield* Effect.annotateCurrentSpan({
 			"resource.id": ace.resourceId,
@@ -166,7 +167,7 @@ function buildPrincipalFilter(
 	return or(...conditions) as SQL;
 }
 
-const hasPrivilege = Effect.fn("AclRepository.hasPrivilege")(
+const hasPrivilege = traced("AclRepository.hasPrivilege")(
 	function* (
 		principalIds: ReadonlyArray<PrincipalId>,
 		resource: AclResourceRef,
@@ -203,7 +204,7 @@ const hasPrivilege = Effect.fn("AclRepository.hasPrivilege")(
 	),
 );
 
-const getGrantedPrivileges = Effect.fn("AclRepository.getGrantedPrivileges")(
+const getGrantedPrivileges = traced("AclRepository.getGrantedPrivileges")(
 	function* (
 		principalIds: ReadonlyArray<PrincipalId>,
 		resourceId: UuidString,
@@ -320,7 +321,7 @@ const accessRows = preparedQuery(PRIVILEGE_PARAMS, (db, p) =>
 		.prepare(),
 );
 
-const getAccess = Effect.fn("AclRepository.getAccess")(
+const getAccess = traced("AclRepository.getAccess")(
 	function* (principalId: PrincipalId, resource: AclResourceRef) {
 		const rows = yield* accessRows({
 			principalId,
@@ -344,7 +345,7 @@ const getAccess = Effect.fn("AclRepository.getAccess")(
 	),
 );
 
-const getResourceParent = Effect.fn("AclRepository.getResourceParent")(
+const getResourceParent = traced("AclRepository.getResourceParent")(
 	function* (resourceId: UuidString, resourceType: ResourceType) {
 		yield* Effect.annotateCurrentSpan({
 			"resource.id": resourceId,
@@ -424,7 +425,7 @@ const roleOf = preparedQuery(["principalId"], (db, p) =>
 		.prepare(),
 );
 
-const getRoleForPrincipal = Effect.fn("AclRepository.getRoleForPrincipal")(
+const getRoleForPrincipal = traced("AclRepository.getRoleForPrincipal")(
 	function* (principalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
 		const rows = yield* roleOf({ principalId });
@@ -435,7 +436,7 @@ const getRoleForPrincipal = Effect.fn("AclRepository.getRoleForPrincipal")(
 	),
 );
 
-const getGroupPrincipalIds = Effect.fn("AclRepository.getGroupPrincipalIds")(
+const getGroupPrincipalIds = traced("AclRepository.getGroupPrincipalIds")(
 	function* (userPrincipalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "principal.id": userPrincipalId });
 		yield* Effect.logTrace("repo.acl.getGroupPrincipalIds", {
@@ -455,7 +456,7 @@ const getGroupPrincipalIds = Effect.fn("AclRepository.getGroupPrincipalIds")(
 	),
 );
 
-const batchGetGrantedPrivileges = Effect.fn(
+const batchGetGrantedPrivileges = traced(
 	"AclRepository.batchGetGrantedPrivileges",
 )(
 	function* (

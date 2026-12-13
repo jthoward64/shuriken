@@ -3,6 +3,7 @@
 
 import { Duration, Effect, Layer, Schedule } from "effect";
 import { AppConfigService } from "#src/config.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ExternalCalendarRepository } from "./repository.ts";
 import { ExternalCalendarSyncService } from "./sync.ts";
 
@@ -21,7 +22,7 @@ import { ExternalCalendarSyncService } from "./sync.ts";
 // ---------------------------------------------------------------------------
 
 /** One scheduler pass: sync every subscription whose interval has elapsed */
-const tickAll = Effect.fn("scheduler.external.tickAll")(function* () {
+const tickAll = traced("scheduler.external.tickAll")(function* () {
 	const repo = yield* ExternalCalendarRepository;
 	const sync = yield* ExternalCalendarSyncService;
 	const config = yield* AppConfigService;

@@ -17,6 +17,7 @@ import type { PrincipalId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_NO_CONTENT } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import {
 	type CollectionRepository,
@@ -45,21 +46,19 @@ import { PushService } from "#src/services/push/service.ts";
  * the lookup, so another user's registration URL is simply absent rather than
  * forbidden (section 7.1).
  */
-const deletePushRegistration = Effect.fn("dav.delete.pushRegistration")(
-	function* (
-		path: Extract<ResolvedDavPath, { kind: "pushSubscription" }>,
-		actingPrincipalId: PrincipalId,
-	) {
-		const push = yield* PushService;
-		const removed = yield* push.unregister(
-			path.subscriptionId,
-			actingPrincipalId,
-		);
-		return removed
-			? new Response(null, { status: HTTP_NO_CONTENT })
-			: yield* notFound("No such push registration");
-	},
-);
+const deletePushRegistration = traced("dav.delete.pushRegistration")(function* (
+	path: Extract<ResolvedDavPath, { kind: "pushSubscription" }>,
+	actingPrincipalId: PrincipalId,
+) {
+	const push = yield* PushService;
+	const removed = yield* push.unregister(
+		path.subscriptionId,
+		actingPrincipalId,
+	);
+	return removed
+		? new Response(null, { status: HTTP_NO_CONTENT })
+		: yield* notFound("No such push registration");
+});
 
 export const deleteHandler = (
 	path: ResolvedDavPath,
@@ -119,7 +118,7 @@ export const deleteHandler = (
 // Instance DELETE
 // ---------------------------------------------------------------------------
 
-const deleteInstanceResource = Effect.fn("dav.delete.instance")(function* (
+const deleteInstanceResource = traced("dav.delete.instance")(function* (
 	path: Extract<ResolvedDavPath, { kind: "instance" }>,
 	ctx: HttpRequestContext,
 	principalId: PrincipalId,
@@ -144,7 +143,7 @@ const deleteInstanceResource = Effect.fn("dav.delete.instance")(function* (
 // Collection DELETE
 // ---------------------------------------------------------------------------
 
-const deleteCollectionResource = Effect.fn("dav.delete.collection")(function* (
+const deleteCollectionResource = traced("dav.delete.collection")(function* (
 	path: Extract<ResolvedDavPath, { kind: "collection" }>,
 	principalId: PrincipalId,
 ) {

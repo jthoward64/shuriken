@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Duration, Effect, Layer, Schedule } from "effect";
+import { traced } from "#src/observability/traced.ts";
 import {
 	BulkJobRepository,
 	type BulkJobRepositoryShape,
@@ -23,7 +24,7 @@ const SWEEP_INTERVAL_MINUTES = 5;
 const STALE_AFTER_HOURS = 1;
 
 /** One sweep tick: fail abandoned jobs and drop result blobs past their TTL. */
-const sweepOnce = Effect.fn("scheduler.bulk-job-sweep.tick")(function* (
+const sweepOnce = traced("scheduler.bulk-job-sweep.tick")(function* (
 	jobRepo: BulkJobRepositoryShape,
 ) {
 	const now = Temporal.Now.instant();

@@ -35,6 +35,7 @@ import {
 	HTTP_CREATED,
 	HTTP_NO_CONTENT,
 } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import type { AceRow, NewAce } from "#src/services/acl/repository.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
@@ -62,7 +63,7 @@ import { readDeadProperties } from "./dead-properties.ts";
 // ---------------------------------------------------------------------------
 
 /** Handles COPY for CalDAV/CardDAV instances and collections. */
-export const copyHandler = Effect.fn("dav.copy")(function* (
+export const copyHandler = traced("dav.copy")(function* (
 	path: ResolvedDavPath,
 	ctx: HttpRequestContext,
 	req: Request,
@@ -133,7 +134,7 @@ interface CopiedBody {
 }
 
 /** Canonically re-encodes a loaded component tree so the copy gets a fresh ETag */
-const encodeCopiedBody = Effect.fn("dav.copy.encodeBody")(function* (
+const encodeCopiedBody = traced("dav.copy.encodeBody")(function* (
 	entityType: "icalendar" | "vcard",
 	irRoot: IrComponent,
 ) {
@@ -159,7 +160,7 @@ interface InstanceDestination {
  * Applies the ACL checks for an instance destination and clears it when
  * overwriting. An existing destination keeps its slug, which is its URL identity.
  */
-const prepareInstanceDestination = Effect.fn("dav.copy.instanceDestination")(
+const prepareInstanceDestination = traced("dav.copy.instanceDestination")(
 	function* (
 		principalId: PrincipalId,
 		destPath: Extract<ResolvedDavPath, { kind: "instance" | "new-instance" }>,
@@ -220,7 +221,7 @@ interface InsertCopyInput {
 }
 
 /** Creates the entity, component tree, instance row and ACEs for one copy */
-const insertCopiedInstance = Effect.fn("dav.copy.insertInstance")(function* (
+const insertCopiedInstance = traced("dav.copy.insertInstance")(function* (
 	input: InsertCopyInput,
 ) {
 	const entityRepo = yield* EntityRepository;
@@ -248,7 +249,7 @@ const insertCopiedInstance = Effect.fn("dav.copy.insertInstance")(function* (
 	}
 });
 
-const copyInstance = Effect.fn("dav.copy.instance")(function* (
+const copyInstance = traced("dav.copy.instance")(function* (
 	path: Extract<ResolvedDavPath, { kind: "instance" }>,
 	{ principalId, destUrl, overwrite }: CopyMoveRequest,
 ) {
@@ -361,42 +362,45 @@ interface CollectionDestination {
  * Applies the ACL checks for a collection destination and clears it when
  * overwriting.
  */
-const prepareCollectionDestination = Effect.fn(
-	"dav.copy.collectionDestination",
-)(function* (
-	principalId: PrincipalId,
-	destPath: Extract<ResolvedDavPath, { kind: "collection" | "new-collection" }>,
-	overwrite: boolean,
-) {
-	const acl = yield* AclService;
-	const destPrincipalId = destPath.principalId;
+const prepareCollectionDestination = traced("dav.copy.collectionDestination")(
+	function* (
+		principalId: PrincipalId,
+		destPath: Extract<
+			ResolvedDavPath,
+			{ kind: "collection" | "new-collection" }
+		>,
+		overwrite: boolean,
+	) {
+		const acl = yield* AclService;
+		const destPrincipalId = destPath.principalId;
 
-	if (destPath.kind === "new-collection") {
+		if (destPath.kind === "new-collection") {
+			yield* acl.check(principalId, destPrincipalId, "principal", "DAV:bind");
+			return {
+				destExisted: false,
+				destSlug: destPath.slug,
+				destPrincipalId,
+			} satisfies CollectionDestination;
+		}
+
+		if (!overwrite) {
+			return yield* preconditionFailed();
+		}
 		yield* acl.check(principalId, destPrincipalId, "principal", "DAV:bind");
+		// Overwriting an existing destination is effectively a delete —
+		// require DAV:unbind too, mirroring delete.ts.
+		yield* acl.check(principalId, destPrincipalId, "principal", "DAV:unbind");
+		yield* deleteCollection(destPath.collectionId);
 		return {
-			destExisted: false,
-			destSlug: destPath.slug,
+			destExisted: true,
+			destSlug: Slug(destPath.collectionSeg),
 			destPrincipalId,
 		} satisfies CollectionDestination;
-	}
-
-	if (!overwrite) {
-		return yield* preconditionFailed();
-	}
-	yield* acl.check(principalId, destPrincipalId, "principal", "DAV:bind");
-	// Overwriting an existing destination is effectively a delete —
-	// require DAV:unbind too, mirroring delete.ts.
-	yield* acl.check(principalId, destPrincipalId, "principal", "DAV:unbind");
-	yield* deleteCollection(destPath.collectionId);
-	return {
-		destExisted: true,
-		destSlug: Slug(destPath.collectionSeg),
-		destPrincipalId,
-	} satisfies CollectionDestination;
-});
+	},
+);
 
 /** Copies one member instance into the destination collection */
-const copyMemberInstance = Effect.fn("dav.copy.member")(function* (
+const copyMemberInstance = traced("dav.copy.member")(function* (
 	inst: InstanceRow,
 	destCollectionId: CollectionId,
 ) {
@@ -442,7 +446,7 @@ const copyMemberInstance = Effect.fn("dav.copy.member")(function* (
 	).pipe(Effect.provideService(DatabaseClient, db));
 });
 
-const copyCollection = Effect.fn("dav.copy.collection")(function* (
+const copyCollection = traced("dav.copy.collection")(function* (
 	path: Extract<ResolvedDavPath, { kind: "collection" }>,
 	{ principalId, destUrl, overwrite, req }: CopyMoveRequest,
 ) {

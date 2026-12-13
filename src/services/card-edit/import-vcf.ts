@@ -17,6 +17,7 @@ import { type CollectionId, EntityId } from "#src/domain/ids.ts";
 
 import { slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { fireAndForgetBirthdayRegenerate } from "#src/services/birthday/event-hook.ts";
 import type { BirthdayService } from "#src/services/birthday/service.ts";
 import { isReadOnlyCollection } from "#src/services/collection/read-only-guard.ts";
@@ -185,7 +186,7 @@ export const detectConflicts = (
 	});
 
 /** Soft-deletes any live instance/entity carrying this UID so the import can replace it. */
-const removeExistingForUid = Effect.fn("card-edit.import.removeExisting")(
+const removeExistingForUid = traced("card-edit.import.removeExisting")(
 	function* (collectionId: CollectionId, uid: string) {
 		const entityRepo = yield* EntityRepository;
 		const instanceSvc = yield* InstanceService;
@@ -201,7 +202,7 @@ const removeExistingForUid = Effect.fn("card-edit.import.removeExisting")(
 );
 
 /** Stores one parsed card as a fresh entity plus instance. */
-const storeCard = Effect.fn("card-edit.import.storeCard")(function* (input: {
+const storeCard = traced("card-edit.import.storeCard")(function* (input: {
 	readonly collectionId: CollectionId;
 	readonly uid: string;
 	readonly root: IrComponent;

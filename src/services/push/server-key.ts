@@ -17,6 +17,7 @@
 import { type Context, Effect, Option, Redacted } from "effect";
 import { AppConfigService, type AppConfigType } from "#src/config.ts";
 import { randomBase64Url } from "#src/data/base64url.ts";
+import { traced } from "#src/observability/traced.ts";
 import { PushRepository } from "#src/services/push/repository.ts";
 import type { PushKeyMaterial } from "#src/services/push/service.ts";
 import { TOPIC_KEY_BYTES } from "#src/services/push/topic.ts";
@@ -54,7 +55,7 @@ export const vapidSubject = (config: AppConfigType): string =>
 	);
 
 /** First boot: generate the keypair and the topic key, and store them */
-const mintServerKey = Effect.fn("push.mintServerKey")(function* (
+const mintServerKey = traced("push.mintServerKey")(function* (
 	repo: Context.Service.Shape<typeof PushRepository>,
 ) {
 	const generated = yield* generateVapidKeyPair();
@@ -65,7 +66,7 @@ const mintServerKey = Effect.fn("push.mintServerKey")(function* (
 	});
 });
 
-export const resolveKeyMaterial = Effect.fn("push.resolveKeyMaterial")(
+export const resolveKeyMaterial = traced("push.resolveKeyMaterial")(
 	function* () {
 		const config = yield* AppConfigService;
 		const repo = yield* PushRepository;

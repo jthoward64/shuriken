@@ -34,6 +34,7 @@ import {
 	PushSubscriptionId,
 } from "#src/domain/ids.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
+import { traced } from "#src/observability/traced.ts";
 import { PushService } from "#src/services/push/service.ts";
 
 const PUSH_DONT_NOTIFY_HEADER = "Push-Dont-Notify";
@@ -120,7 +121,7 @@ export const withPushSuppression = <A, E, R>(
 	);
 };
 
-const applySuppression = Effect.fn("dav.pushDontNotify")(function* (
+const applySuppression = traced("dav.pushDontNotify")(function* (
 	suppression: PushSuppression,
 	actingPrincipalId: PrincipalId,
 ) {
@@ -134,7 +135,7 @@ const applySuppression = Effect.fn("dav.pushDontNotify")(function* (
 	);
 });
 
-const resolveGucValue = Effect.fn("dav.pushDontNotify.resolve")(function* (
+const resolveGucValue = traced("dav.pushDontNotify.resolve")(function* (
 	suppression: PushSuppression,
 	actingPrincipalId: PrincipalId,
 ) {

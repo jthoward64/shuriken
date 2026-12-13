@@ -20,6 +20,7 @@ import {
 import { tiersFor } from "#src/http/ui/helpers/share-tiers.ts";
 import { SharePanel } from "#src/http/ui/view/pages/share-panel.tsx";
 import { renderFragment } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 import type { NewAce, ResourceType } from "#src/services/acl/index.ts";
 import { type AclResourceId, AclService } from "#src/services/acl/service.ts";
 import type { CollectionService } from "#src/services/collection/index.ts";
@@ -37,7 +38,7 @@ import { PrincipalRepository } from "#src/services/principal/repository.ts";
 
 // The principal a tier grant targets: the posted id when it names one, else the
 // posted slug. A failure carries the 400 message for the caller to render.
-const resolveTargetPrincipal = Effect.fn("ui.acl.setTier.target")(function* (
+const resolveTargetPrincipal = traced("ui.acl.setTier.target")(function* (
 	principalSlug: string,
 	targetPrincipalIdRaw: string,
 ) {

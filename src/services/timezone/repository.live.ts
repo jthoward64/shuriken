@@ -11,6 +11,7 @@ import {
 	repoQueryDurationMs,
 	trackDuration,
 } from "#src/observability/metrics.ts";
+import { traced } from "#src/observability/traced.ts";
 import { CalTimezoneRepository } from "./repository.ts";
 
 // ---------------------------------------------------------------------------
@@ -25,7 +26,7 @@ const tzDuration = repoQueryDurationMs.pipe(
 const opDuration = (operation: string) =>
 	tzDuration.pipe(Metric.withAttributes({ "repo.operation": operation }));
 
-const findByTzid = Effect.fn("CalTimezoneRepository.findByTzid")(
+const findByTzid = traced("CalTimezoneRepository.findByTzid")(
 	function* (tzid: string) {
 		yield* Effect.annotateCurrentSpan({ "tz.tzid": tzid });
 		yield* Effect.logTrace("repo.timezone.findByTzid", { tzid });
@@ -41,7 +42,7 @@ const findByTzid = Effect.fn("CalTimezoneRepository.findByTzid")(
 	),
 );
 
-const upsert = Effect.fn("CalTimezoneRepository.upsert")(
+const upsert = traced("CalTimezoneRepository.upsert")(
 	function* (
 		tzid: string,
 		vtimezoneData: string,

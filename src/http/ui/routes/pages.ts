@@ -68,6 +68,7 @@ import type {
 	UiServices,
 } from "#src/http/ui/routes/types.ts";
 import { renderNotFound } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 
 // ---------------------------------------------------------------------------
 // Page routes (GET)
@@ -216,7 +217,7 @@ const matchFeedPages = ({ req, ctx, method, segments }: UiRoute) => {
 };
 
 // A chrome-less embedded pane: the same page handler, gated by EMBED_PANES_ENABLED
-const embedPane = Effect.fn("ui.embedPane")(function* (
+const embedPane = traced("ui.embedPane")(function* (
 	handler: (
 		req: Request,
 		ctx: HttpRequestContext,

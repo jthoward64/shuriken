@@ -16,6 +16,8 @@ Summary by category:
 
 **Database**: `DATABASE_URL` (required, no default), `DB_QUERY_TRACING` (false; a span and debug log with the SQL of every query, at a CPU cost per query)
 
+**Tracing**: `TRACE_SPANS` (false; a span and an error-trace stack frame for every service and repository call, at a CPU cost per call)
+
 **Auth**: `AUTO_LOGIN`, `TRUSTED_PROXIES` (`*`), `BASIC_AUTH_ENABLED`
 (true), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_SLUG`,
 `AUTH_SETTINGS_URL`, `AUTH_SETTINGS_LABEL`, `OIDC_ENABLED` (false),

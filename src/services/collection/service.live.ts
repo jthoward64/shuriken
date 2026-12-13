@@ -7,6 +7,7 @@ import { withTransaction } from "#src/db/transaction.ts";
 import { noneOrConflict, someOrNotFound } from "#src/domain/errors.ts";
 import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	AclRepository,
 	type AclRepositoryShape,
@@ -25,7 +26,7 @@ import { CollectionService } from "./service.ts";
 // ---------------------------------------------------------------------------
 
 /** Inserts a collection and grants its owner the protected DAV:all ACE. */
-const insertOwnedCollection = Effect.fn("CollectionService.insertOwned")(
+const insertOwnedCollection = traced("CollectionService.insertOwned")(
 	function* (
 		repo: CollectionRepositoryShape,
 		aclRepo: AclRepositoryShape,
@@ -54,7 +55,7 @@ export const CollectionServiceLive = Layer.effect(
 		const db = yield* DatabaseClient;
 
 		return {
-			findById: Effect.fn("CollectionService.findById")(function* (
+			findById: traced("CollectionService.findById")(function* (
 				id: CollectionId,
 			) {
 				yield* Effect.annotateCurrentSpan({ "collection.id": id });
@@ -69,7 +70,7 @@ export const CollectionServiceLive = Layer.effect(
 				return result;
 			}),
 
-			findBySlug: Effect.fn("CollectionService.findBySlug")(function* (
+			findBySlug: traced("CollectionService.findBySlug")(function* (
 				ownerPrincipalId: PrincipalId,
 				collectionType: CollectionType,
 				slug: Slug,
@@ -95,7 +96,7 @@ export const CollectionServiceLive = Layer.effect(
 				return result;
 			}),
 
-			listByOwner: Effect.fn("CollectionService.listByOwner")(function* (
+			listByOwner: traced("CollectionService.listByOwner")(function* (
 				ownerPrincipalId: PrincipalId,
 			) {
 				yield* Effect.annotateCurrentSpan({
@@ -109,7 +110,7 @@ export const CollectionServiceLive = Layer.effect(
 				return results;
 			}),
 
-			create: Effect.fn("CollectionService.create")(function* (
+			create: traced("CollectionService.create")(function* (
 				input: NewCollection,
 			) {
 				yield* Effect.annotateCurrentSpan({
@@ -142,9 +143,7 @@ export const CollectionServiceLive = Layer.effect(
 				return collection;
 			}),
 
-			delete: Effect.fn("CollectionService.delete")(function* (
-				id: CollectionId,
-			) {
+			delete: traced("CollectionService.delete")(function* (id: CollectionId) {
 				yield* Effect.annotateCurrentSpan({ "collection.id": id });
 				yield* Effect.logTrace("collection.delete", { id });
 				const result = yield* repo.findById(id).pipe(
@@ -155,7 +154,7 @@ export const CollectionServiceLive = Layer.effect(
 				return result;
 			}),
 
-			hardDelete: Effect.fn("CollectionService.hardDelete")(function* (
+			hardDelete: traced("CollectionService.hardDelete")(function* (
 				id: CollectionId,
 			) {
 				yield* Effect.annotateCurrentSpan({ "collection.id": id });
@@ -167,13 +166,14 @@ export const CollectionServiceLive = Layer.effect(
 				yield* Effect.logDebug("collection.hardDelete: purged", { id });
 			}),
 
-			updateProperties: Effect.fn("CollectionService.updateProperties")(
-				function* (id: CollectionId, changes: CollectionPropertyChanges) {
-					yield* Effect.annotateCurrentSpan({ "collection.id": id });
-					yield* Effect.logTrace("collection.updateProperties", { id });
-					return yield* repo.updateProperties(id, changes);
-				},
-			),
+			updateProperties: traced("CollectionService.updateProperties")(function* (
+				id: CollectionId,
+				changes: CollectionPropertyChanges,
+			) {
+				yield* Effect.annotateCurrentSpan({ "collection.id": id });
+				yield* Effect.logTrace("collection.updateProperties", { id });
+				return yield* repo.updateProperties(id, changes);
+			}),
 		};
 	}),
 );

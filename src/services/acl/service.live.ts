@@ -6,6 +6,7 @@ import { needPrivileges } from "#src/domain/errors.ts";
 import type { PrincipalId, UuidString } from "#src/domain/ids.ts";
 import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import { aclChecksTotal } from "#src/observability/metrics.ts";
+import { traced } from "#src/observability/traced.ts";
 import { roleGrants } from "#src/services/role/policy.ts";
 import { AclRepository, type AclRepositoryShape } from "./repository.ts";
 import {
@@ -124,18 +125,19 @@ function expandAllContained(
 // ---------------------------------------------------------------------------
 
 /** The principal itself plus every group it belongs to, for ACE matching. */
-const resolvePrincipalIds = Effect.fn("AclService.resolvePrincipalIds")(
-	function* (repo: AclRepositoryShape, principalId: PrincipalId) {
-		const groupIds = yield* Effect.orElseSucceed(
-			repo.getGroupPrincipalIds(principalId),
-			(): ReadonlyArray<PrincipalId> => [],
-		);
-		return [principalId, ...groupIds] as ReadonlyArray<PrincipalId>;
-	},
-);
+const resolvePrincipalIds = traced("AclService.resolvePrincipalIds")(function* (
+	repo: AclRepositoryShape,
+	principalId: PrincipalId,
+) {
+	const groupIds = yield* Effect.orElseSucceed(
+		repo.getGroupPrincipalIds(principalId),
+		(): ReadonlyArray<PrincipalId> => [],
+	);
+	return [principalId, ...groupIds] as ReadonlyArray<PrincipalId>;
+});
 
 /** The principal's grants on a resource and its ancestors, plus those its role holds everywhere */
-const grantedTo = Effect.fn("AclService.grantedTo")(function* (
+const grantedTo = traced("AclService.grantedTo")(function* (
 	repo: AclRepositoryShape,
 	principalId: PrincipalId,
 	resource: {
@@ -155,7 +157,7 @@ const grantedTo = Effect.fn("AclService.grantedTo")(function* (
 // member's effective set = its direct ACEs ∪ the parent's effective set
 // (which already includes the parent's own ancestors and role grants).
 // Shared by batchMemberPrivileges and batchCheckMembers.
-const computeMemberPrivileges = Effect.fn("AclService.computeMemberPrivileges")(
+const computeMemberPrivileges = traced("AclService.computeMemberPrivileges")(
 	function* (
 		repo: AclRepositoryShape,
 		principalId: PrincipalId,
@@ -208,7 +210,7 @@ export const AclServiceLive = Layer.effect(
 		const repo = yield* AclRepository;
 
 		return {
-			getAces: Effect.fn("AclService.getAces")(
+			getAces: traced("AclService.getAces")(
 				function* (resourceId, resourceType) {
 					yield* Effect.annotateCurrentSpan({
 						"acl.resource_id": resourceId,
@@ -221,7 +223,7 @@ export const AclServiceLive = Layer.effect(
 				},
 			),
 
-			setAces: Effect.fn("AclService.setAces")(
+			setAces: traced("AclService.setAces")(
 				function* (resourceId, resourceType, aces) {
 					yield* Effect.annotateCurrentSpan({
 						"acl.resource_id": resourceId,
@@ -237,7 +239,7 @@ export const AclServiceLive = Layer.effect(
 				},
 			),
 
-			check: Effect.fn("AclService.check")(
+			check: traced("AclService.check")(
 				function* (principalId, resourceId, resourceType, privilege) {
 					yield* Effect.annotateCurrentSpan({
 						"acl.principal_id": principalId,
@@ -278,7 +280,7 @@ export const AclServiceLive = Layer.effect(
 				},
 			),
 
-			currentUserPrivileges: Effect.fn("AclService.currentUserPrivileges")(
+			currentUserPrivileges: traced("AclService.currentUserPrivileges")(
 				function* (principalId, resourceId, resourceType) {
 					yield* Effect.annotateCurrentSpan({
 						"acl.principal_id": principalId,
@@ -303,7 +305,7 @@ export const AclServiceLive = Layer.effect(
 				},
 			),
 
-			batchCurrentUserPrivileges: Effect.fn(
+			batchCurrentUserPrivileges: traced(
 				"AclService.batchCurrentUserPrivileges",
 			)(function* (principalId, resourceIds, resourceType) {
 				yield* Effect.logTrace("acl.batchCurrentUserPrivileges", {
@@ -339,7 +341,7 @@ export const AclServiceLive = Layer.effect(
 				return result;
 			}),
 
-			batchMemberPrivileges: Effect.fn("AclService.batchMemberPrivileges")(
+			batchMemberPrivileges: traced("AclService.batchMemberPrivileges")(
 				function* (principalId, batch) {
 					yield* Effect.logTrace("acl.batchMemberPrivileges", {
 						principalId,
@@ -352,7 +354,7 @@ export const AclServiceLive = Layer.effect(
 				},
 			),
 
-			batchCheckMembers: Effect.fn("AclService.batchCheckMembers")(
+			batchCheckMembers: traced("AclService.batchCheckMembers")(
 				function* (principalId, batch, privilege) {
 					const { parentId, parentType, memberIds, memberType } = batch;
 					yield* Effect.logTrace("acl.batchCheckMembers", {

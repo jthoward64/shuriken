@@ -6,6 +6,7 @@ import { extractUid as icalExtractUid } from "#src/data/icalendar/uid.ts";
 import type { IrDocument } from "#src/data/ir.ts";
 import { extractUid as vcardExtractUid } from "#src/data/vcard/uid.ts";
 import { EntityId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ComponentRepository } from "#src/services/component/repository.ts";
 import { EntityRepository } from "#src/services/entity/repository.ts";
 import { DomainEntityService } from "./service.ts";
@@ -30,7 +31,7 @@ export const DomainEntityServiceLive = Layer.effect(
 		const compRepo = yield* ComponentRepository;
 
 		return {
-			create: Effect.fn("DomainEntityService.create")(function* ({
+			create: traced("DomainEntityService.create")(function* ({
 				entityType,
 				document,
 			}) {
@@ -52,7 +53,7 @@ export const DomainEntityServiceLive = Layer.effect(
 				return EntityId(entity.id);
 			}),
 
-			load: Effect.fn("DomainEntityService.load")(function* (id) {
+			load: traced("DomainEntityService.load")(function* (id) {
 				yield* Effect.annotateCurrentSpan({ "entity.id": id });
 				yield* Effect.logTrace("entity.load", { id });
 				const entity = yield* entityRepo.findById(id);
@@ -72,25 +73,23 @@ export const DomainEntityServiceLive = Layer.effect(
 				return Option.some<IrDocument>({ kind, root: tree.value });
 			}),
 
-			replace: Effect.fn("DomainEntityService.replace")(
-				function* (id, document) {
-					yield* Effect.annotateCurrentSpan({
-						"entity.id": id,
-						"entity.kind": document.kind,
-					});
-					yield* Effect.logTrace("entity.replace", {
-						id,
-						kind: document.kind,
-					});
-					yield* compRepo.deleteByEntity(id);
-					yield* compRepo.insertTree(id, document.root);
-					const uid = extractUidFromDocument(document);
-					yield* entityRepo.updateLogicalUid(id, uid);
-					yield* Effect.logTrace("entity.replace done", { id });
-				},
-			),
+			replace: traced("DomainEntityService.replace")(function* (id, document) {
+				yield* Effect.annotateCurrentSpan({
+					"entity.id": id,
+					"entity.kind": document.kind,
+				});
+				yield* Effect.logTrace("entity.replace", {
+					id,
+					kind: document.kind,
+				});
+				yield* compRepo.deleteByEntity(id);
+				yield* compRepo.insertTree(id, document.root);
+				const uid = extractUidFromDocument(document);
+				yield* entityRepo.updateLogicalUid(id, uid);
+				yield* Effect.logTrace("entity.replace done", { id });
+			}),
 
-			remove: Effect.fn("DomainEntityService.remove")(function* (id) {
+			remove: traced("DomainEntityService.remove")(function* (id) {
 				yield* Effect.annotateCurrentSpan({ "entity.id": id });
 				yield* Effect.logTrace("entity.remove", { id });
 				yield* compRepo.deleteByEntity(id);

@@ -17,6 +17,7 @@ import {
 import { CollectionId, EntityId, type InstanceId } from "#src/domain/ids.ts";
 import { Slug, slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { fireAndForgetBirthdayRegenerate } from "#src/services/birthday/event-hook.ts";
 import { BirthdayService } from "#src/services/birthday/service.ts";
 import { CollectionRepository } from "#src/services/collection/repository.ts";
@@ -46,7 +47,7 @@ const wrapInDoc = (
 const newUid = (): string => `urn:uuid:${crypto.randomUUID()}`;
 
 /** Persists a new contact: entity row, VCARD tree and collection instance. */
-const insertCard = Effect.fn("CardEditService.insertCard")(function* (input: {
+const insertCard = traced("CardEditService.insertCard")(function* (input: {
 	readonly addressbookId: CollectionId;
 	readonly uid: string;
 	readonly vcard: IrComponent;
@@ -75,7 +76,7 @@ const insertCard = Effect.fn("CardEditService.insertCard")(function* (input: {
 });
 
 /** Rewrites an existing contact's tree and bumps its instance etag. */
-const rewriteCard = Effect.fn("CardEditService.rewriteCard")(function* (input: {
+const rewriteCard = traced("CardEditService.rewriteCard")(function* (input: {
 	readonly collectionId: CollectionId;
 	readonly entityId: EntityId;
 	readonly instanceId: InstanceId;

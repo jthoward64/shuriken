@@ -9,6 +9,7 @@ import { Effect } from "effect";
 import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import { forbidden } from "#src/domain/errors.ts";
 import type { PrincipalId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { irEquals } from "./ir-equal.ts";
 import {
@@ -85,7 +86,7 @@ const isAllowedAttendeeChange = (
 	});
 };
 
-export const validateSchedulingChange = Effect.fn(
+export const validateSchedulingChange = traced(
 	"SchedulingService.validateSchedulingChange",
 )(function* (
 	deps: SchedulingDeps,

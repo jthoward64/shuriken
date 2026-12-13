@@ -15,6 +15,7 @@ import {
 	Unauthenticated,
 } from "#src/domain/types/dav.ts";
 import { authAttemptsTotal } from "#src/observability/metrics.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	CryptoService,
 	type CryptoServiceShape,
@@ -104,7 +105,7 @@ const recordOutcome = (outcome: string): Effect.Effect<void> =>
 	);
 
 /** No usable Authorization header: anonymous rather than failed */
-const noCredentials = Effect.fn("auth.basic.noCredentials")(function* () {
+const noCredentials = traced("auth.basic.noCredentials")(function* () {
 	yield* Effect.logTrace("auth.basic: no credentials present");
 	yield* recordOutcome("no_credentials");
 	return new Unauthenticated() as AuthResult;
@@ -145,7 +146,7 @@ const candidatesFor = preparedQuery(["username"], (db, p) =>
 		.prepare(),
 );
 
-const findCandidates = Effect.fn("auth.basic.findCandidates")(function* (
+const findCandidates = traced("auth.basic.findCandidates")(function* (
 	username: string,
 ) {
 	const candidates: ReadonlyArray<Candidate> = yield* candidatesFor({
@@ -155,7 +156,7 @@ const findCandidates = Effect.fn("auth.basic.findCandidates")(function* (
 });
 
 /** Stamp an app password's last-used time; a failed stamp must not fail the auth */
-const stampLastUsed = Effect.fn("auth.basic.stampLastUsed")(function* (
+const stampLastUsed = traced("auth.basic.stampLastUsed")(function* (
 	db: DbClient,
 	authUserId: UuidString,
 ) {
@@ -170,7 +171,7 @@ const stampLastUsed = Effect.fn("auth.basic.stampLastUsed")(function* (
 });
 
 /** Verify the password against each candidate in turn; the first match wins */
-const matchCandidate = Effect.fn("auth.basic.matchCandidate")(function* (
+const matchCandidate = traced("auth.basic.matchCandidate")(function* (
 	deps: BasicAuthDeps,
 	candidates: ReadonlyArray<Candidate>,
 	password: Redacted.Redacted<string>,
@@ -195,7 +196,7 @@ const matchCandidate = Effect.fn("auth.basic.matchCandidate")(function* (
 });
 
 /** Look up the supplied username's credentials and verify the password */
-const attemptBasic = Effect.fn("auth.basic.attempt")(function* (
+const attemptBasic = traced("auth.basic.attempt")(function* (
 	deps: BasicAuthDeps,
 	creds: { username: string; password: Redacted.Redacted<string> },
 ) {
@@ -237,7 +238,7 @@ const attemptBasic = Effect.fn("auth.basic.attempt")(function* (
 });
 
 /** Log and count an unexpected failure during authentication */
-const logAuthError = Effect.fn("auth.basic.logAuthError")(function* (
+const logAuthError = traced("auth.basic.logAuthError")(function* (
 	error: DatabaseError,
 ) {
 	yield* Effect.logWarning("auth.basic: error during authentication", {
@@ -274,7 +275,7 @@ export const BasicAuthLayer = Layer.effect(
 		const db = yield* DatabaseClient;
 		const crypto = yield* CryptoService;
 		return {
-			authenticate: Effect.fn("auth.basic.authenticate")(
+			authenticate: traced("auth.basic.authenticate")(
 				function* (headers, _clientIp) {
 					yield* Effect.annotateCurrentSpan({ "auth.mode": "basic" });
 					return yield* authenticateBasic(headers).pipe(

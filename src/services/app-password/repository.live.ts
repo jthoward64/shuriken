@@ -7,6 +7,7 @@ import { DatabaseClient } from "#src/db/client.ts";
 import { authUser } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import type { UserId, UuidString } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	AppPasswordRepository,
 	type AppPasswordRow,
@@ -15,7 +16,7 @@ import {
 
 const APP_PASSWORD_SOURCE = "app_password";
 
-const create = Effect.fn("AppPasswordRepository.create")(
+const create = traced("AppPasswordRepository.create")(
 	function* (input: NewAppPassword) {
 		yield* Effect.annotateCurrentSpan({ "user.id": input.userId });
 		yield* runDbQuery((db) =>
@@ -33,7 +34,7 @@ const create = Effect.fn("AppPasswordRepository.create")(
 	),
 );
 
-const listByUser = Effect.fn("AppPasswordRepository.listByUser")(
+const listByUser = traced("AppPasswordRepository.listByUser")(
 	function* (userId: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		const rows = yield* runDbQuery((db) =>
@@ -61,7 +62,7 @@ const listByUser = Effect.fn("AppPasswordRepository.listByUser")(
 	),
 );
 
-const deleteForUser = Effect.fn("AppPasswordRepository.deleteForUser")(
+const deleteForUser = traced("AppPasswordRepository.deleteForUser")(
 	function* (userId: UserId, id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		yield* runDbQuery((db) =>

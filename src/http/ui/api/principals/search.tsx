@@ -18,6 +18,7 @@ import {
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { renderFragment } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 import type { ResourceType } from "#src/services/acl/index.ts";
 import { type AclResourceId, AclService } from "#src/services/acl/service.ts";
 import { PrincipalService } from "#src/services/principal/index.ts";
@@ -66,7 +67,7 @@ type UserSearchMode = "admin_only" | "exact_email" | "open";
 // candidates through it - reuses the same DAV:write-acl gate the mutating
 // endpoints check, so this never becomes a generic people-search oracle
 // unrelated to a sharing action in progress.
-const canGrantOnResource = Effect.fn("ui.principalSearch.canGrant")(function* (
+const canGrantOnResource = traced("ui.principalSearch.canGrant")(function* (
 	principalId: PrincipalId,
 	resourceType: string,
 	resourceId: string,
@@ -89,7 +90,7 @@ const canGrantOnResource = Effect.fn("ui.principalSearch.canGrant")(function* (
 });
 
 // The candidates a query returns under the configured search mode
-const searchCandidates = Effect.fn("ui.principalSearch.candidates")(function* (
+const searchCandidates = traced("ui.principalSearch.candidates")(function* (
 	mode: UserSearchMode,
 	isAdmin: boolean,
 	q: string,

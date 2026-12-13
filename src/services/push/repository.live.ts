@@ -12,6 +12,7 @@ import {
 import { runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { PrincipalId, PushSubscriptionId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { PushResourceRow } from "#src/services/push/resource.ts";
 import {
 	PushRepository,
@@ -37,7 +38,7 @@ const resourceMatches = (resource: PushResourceRow) =>
 		eq(pushSubscription.resourceId, resource.resourceId),
 	);
 
-const findSubscriptionById = Effect.fn("PushRepository.findSubscriptionById")(
+const findSubscriptionById = traced("PushRepository.findSubscriptionById")(
 	function* (id: PushSubscriptionId) {
 		yield* Effect.annotateCurrentSpan({ "push_subscription.id": id });
 		yield* Effect.logTrace("repo.push.findSubscriptionById", { id });
@@ -54,7 +55,7 @@ const findSubscriptionById = Effect.fn("PushRepository.findSubscriptionById")(
 	),
 );
 
-const upsertSubscription = Effect.fn("PushRepository.upsertSubscription")(
+const upsertSubscription = traced("PushRepository.upsertSubscription")(
 	function* (input: PushSubscriptionInput) {
 		yield* Effect.annotateCurrentSpan({
 			"push.resource_type": input.resource.resourceType,
@@ -115,7 +116,7 @@ const upsertSubscription = Effect.fn("PushRepository.upsertSubscription")(
 	),
 );
 
-const deleteSubscription = Effect.fn("PushRepository.deleteSubscription")(
+const deleteSubscription = traced("PushRepository.deleteSubscription")(
 	function* (id: PushSubscriptionId, ownerPrincipalId: PrincipalId) {
 		yield* Effect.annotateCurrentSpan({ "push_subscription.id": id });
 		yield* Effect.logTrace("repo.push.deleteSubscription", { id });
@@ -138,7 +139,7 @@ const deleteSubscription = Effect.fn("PushRepository.deleteSubscription")(
 	),
 );
 
-const filterOwnedSubscriptions = Effect.fn(
+const filterOwnedSubscriptions = traced(
 	"PushRepository.filterOwnedSubscriptions",
 )(
 	function* (
@@ -165,7 +166,7 @@ const filterOwnedSubscriptions = Effect.fn(
 	),
 );
 
-const deleteSubscriptions = Effect.fn("PushRepository.deleteSubscriptions")(
+const deleteSubscriptions = traced("PushRepository.deleteSubscriptions")(
 	function* (ids: ReadonlyArray<PushSubscriptionId>) {
 		if (ids.length === 0) {
 			return;
@@ -182,7 +183,7 @@ const deleteSubscriptions = Effect.fn("PushRepository.deleteSubscriptions")(
 	),
 );
 
-const listSubscriptionsForResource = Effect.fn(
+const listSubscriptionsForResource = traced(
 	"PushRepository.listSubscriptionsForResource",
 )(
 	function* (resource: PushResourceRow, now: Temporal.Instant) {
@@ -206,7 +207,7 @@ const listSubscriptionsForResource = Effect.fn(
 	),
 );
 
-const listActiveSubscriptions = Effect.fn(
+const listActiveSubscriptions = traced(
 	"PushRepository.listActiveSubscriptions",
 )(
 	function* (now: Temporal.Instant) {
@@ -225,7 +226,7 @@ const listActiveSubscriptions = Effect.fn(
 	),
 );
 
-const recordDeliverySuccess = Effect.fn("PushRepository.recordDeliverySuccess")(
+const recordDeliverySuccess = traced("PushRepository.recordDeliverySuccess")(
 	function* (id: PushSubscriptionId, at: Temporal.Instant) {
 		yield* runDbQuery((db) =>
 			db
@@ -239,7 +240,7 @@ const recordDeliverySuccess = Effect.fn("PushRepository.recordDeliverySuccess")(
 	),
 );
 
-const recordDeliveryFailure = Effect.fn("PushRepository.recordDeliveryFailure")(
+const recordDeliveryFailure = traced("PushRepository.recordDeliveryFailure")(
 	function* (id: PushSubscriptionId) {
 		yield* runDbQuery((db) =>
 			db
@@ -255,7 +256,7 @@ const recordDeliveryFailure = Effect.fn("PushRepository.recordDeliveryFailure")(
 	),
 );
 
-const deleteExpired = Effect.fn("PushRepository.deleteExpired")(
+const deleteExpired = traced("PushRepository.deleteExpired")(
 	function* (now: Temporal.Instant) {
 		return yield* runDbQuery((db) =>
 			db
@@ -271,7 +272,7 @@ const deleteExpired = Effect.fn("PushRepository.deleteExpired")(
 	),
 );
 
-const deleteStaleFailing = Effect.fn("PushRepository.deleteStaleFailing")(
+const deleteStaleFailing = traced("PushRepository.deleteStaleFailing")(
 	function* (cutoff: Temporal.Instant) {
 		// Only subscriptions that are currently failing are candidates; one that
 		// has simply never been notified has no failures and is left alone.
@@ -298,7 +299,7 @@ const deleteStaleFailing = Effect.fn("PushRepository.deleteStaleFailing")(
 	),
 );
 
-const claimOutbox = Effect.fn("PushRepository.claimOutbox")(
+const claimOutbox = traced("PushRepository.claimOutbox")(
 	function* (maxResources: number) {
 		yield* Effect.logTrace("repo.push.claimOutbox", { maxResources });
 		// Claiming is per resource, not per row, so one resource's pending
@@ -340,7 +341,7 @@ const claimOutbox = Effect.fn("PushRepository.claimOutbox")(
 	),
 );
 
-const findServerKey = Effect.fn("PushRepository.findServerKey")(
+const findServerKey = traced("PushRepository.findServerKey")(
 	function* () {
 		return yield* runDbQuery((db) =>
 			db.select().from(pushServerKey).limit(1),
@@ -351,7 +352,7 @@ const findServerKey = Effect.fn("PushRepository.findServerKey")(
 	),
 );
 
-const ensureServerKey = Effect.fn("PushRepository.ensureServerKey")(
+const ensureServerKey = traced("PushRepository.ensureServerKey")(
 	function* (input: PushServerKeyInput) {
 		// Two replicas booting together must end up on one key, so the insert
 		// yields to whichever got there first and the row is then re-read.
@@ -378,7 +379,7 @@ const ensureServerKey = Effect.fn("PushRepository.ensureServerKey")(
 	),
 );
 
-const rotateVapidKey = Effect.fn("PushRepository.rotateVapidKey")(
+const rotateVapidKey = traced("PushRepository.rotateVapidKey")(
 	function* (
 		expectedPublicKey: string,
 		next: {

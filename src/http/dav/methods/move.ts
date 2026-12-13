@@ -29,6 +29,7 @@ import {
 	HTTP_CREATED,
 	HTTP_NO_CONTENT,
 } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import {
 	CollectionRepository,
@@ -55,7 +56,7 @@ import {
 // ---------------------------------------------------------------------------
 
 /** Handles MOVE for CalDAV/CardDAV instances and collections. */
-export const moveHandler = Effect.fn("dav.move")(function* (
+export const moveHandler = traced("dav.move")(function* (
 	path: ResolvedDavPath,
 	ctx: HttpRequestContext,
 	req: Request,
@@ -104,7 +105,7 @@ interface MoveDestination {
  * destination when overwriting. An existing destination keeps its slug so the
  * source moves into the same slot.
  */
-const prepareMoveDestination = Effect.fn("dav.move.instanceDestination")(
+const prepareMoveDestination = traced("dav.move.instanceDestination")(
 	function* (
 		principalId: PrincipalId,
 		destPath: Extract<ResolvedDavPath, { kind: "instance" | "new-instance" }>,
@@ -145,7 +146,7 @@ const prepareMoveDestination = Effect.fn("dav.move.instanceDestination")(
  * rejected. Only meaningful when crossing collections, since within one
  * collection the match would be the source itself.
  */
-const assertNoUidConflict = Effect.fn("dav.move.uidConflict")(function* (
+const assertNoUidConflict = traced("dav.move.uidConflict")(function* (
 	sourceInstance: InstanceRow,
 	destCollectionId: CollectionId,
 ) {
@@ -175,7 +176,7 @@ const assertNoUidConflict = Effect.fn("dav.move.uidConflict")(function* (
  * source collection's sync-token and writes the tombstone sync-collection
  * clients need (RFC 6578 §6.1).
  */
-const relinkInstance = Effect.fn("dav.move.relinkInstance")(function* (
+const relinkInstance = traced("dav.move.relinkInstance")(function* (
 	sourceInstance: InstanceRow,
 	sourceInstanceId: InstanceId,
 	destCollectionId: CollectionId,
@@ -195,7 +196,7 @@ const relinkInstance = Effect.fn("dav.move.relinkInstance")(function* (
 	yield* instanceRepo.softDelete(sourceInstanceId);
 });
 
-const moveInstance = Effect.fn("dav.move.instance")(function* (
+const moveInstance = traced("dav.move.instance")(function* (
 	path: Extract<ResolvedDavPath, { kind: "instance" }>,
 	{ principalId, destUrl, overwrite }: CopyMoveRequest,
 ) {
@@ -270,7 +271,7 @@ const moveInstance = Effect.fn("dav.move.instance")(function* (
 // Collection MOVE
 // ---------------------------------------------------------------------------
 
-const moveCollection = Effect.fn("dav.move.collection")(function* (
+const moveCollection = traced("dav.move.collection")(function* (
 	path: Extract<ResolvedDavPath, { kind: "collection" }>,
 	{ principalId, destUrl, overwrite, req }: CopyMoveRequest,
 ) {

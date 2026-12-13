@@ -11,6 +11,7 @@ import {
 } from "#src/domain/errors.ts";
 import { CollectionId, type UserId, type UuidString } from "#src/domain/ids.ts";
 import { USERS_VIRTUAL_RESOURCE_ID } from "#src/domain/virtual-resources.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import type { AclServiceShape } from "#src/services/acl/service.ts";
 import {
@@ -57,7 +58,7 @@ const summarize = (
 		.pipe(Effect.map((calendars) => ({ link: row, calendars })));
 
 /** True when the caller holds DAV:all on the users virtual resource. */
-const isAdmin = Effect.fn("ShareLinkService.isAdmin")(function* (
+const isAdmin = traced("ShareLinkService.isAdmin")(function* (
 	acl: AclServiceShape,
 	caller: ShareLinkCaller,
 ) {
@@ -70,22 +71,24 @@ const isAdmin = Effect.fn("ShareLinkService.isAdmin")(function* (
 });
 
 /** Fails unless the caller owns the share link or is an admin. */
-const requireOwnership = Effect.fn("ShareLinkService.requireOwnership")(
-	function* (acl: AclServiceShape, row: ShareLinkRow, caller: ShareLinkCaller) {
-		if (row.userId === caller.userId) {
-			return;
-		}
-		const admin = yield* isAdmin(acl, caller);
-		if (!admin) {
-			return yield* Effect.fail(
-				needPrivileges("share link is owned by another user"),
-			);
-		}
-	},
-);
+const requireOwnership = traced("ShareLinkService.requireOwnership")(function* (
+	acl: AclServiceShape,
+	row: ShareLinkRow,
+	caller: ShareLinkCaller,
+) {
+	if (row.userId === caller.userId) {
+		return;
+	}
+	const admin = yield* isAdmin(acl, caller);
+	if (!admin) {
+		return yield* Effect.fail(
+			needPrivileges("share link is owned by another user"),
+		);
+	}
+});
 
 /** The share link with that id, failing unless the caller may act on it. */
-const loadOwnedLink = Effect.fn("ShareLinkService.loadOwned")(function* (
+const loadOwnedLink = traced("ShareLinkService.loadOwned")(function* (
 	deps: {
 		readonly repo: ShareLinkRepositoryShape;
 		readonly acl: AclServiceShape;
@@ -119,14 +122,14 @@ export const ShareLinkServiceLive = Layer.effect(
 			);
 
 		return {
-			listForUser: Effect.fn("ShareLinkService.listForUser")(function* (
+			listForUser: traced("ShareLinkService.listForUser")(function* (
 				userId: UserId,
 			) {
 				const rows = yield* repo.findByUser(userId);
 				return yield* Effect.forEach(rows, (r) => summarize(repo, r));
 			}),
 
-			getById: Effect.fn("ShareLinkService.getById")(function* (id, caller) {
+			getById: traced("ShareLinkService.getById")(function* (id, caller) {
 				const opt = yield* repo.findById(id);
 				if (Option.isNone(opt)) {
 					return Option.none<ShareLinkSummary>();
@@ -135,7 +138,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				return Option.some(yield* summarize(repo, opt.value));
 			}),
 
-			getActiveByToken: Effect.fn("ShareLinkService.getActiveByToken")(
+			getActiveByToken: traced("ShareLinkService.getActiveByToken")(
 				function* (token) {
 					const opt = yield* repo.findByToken(token);
 					if (Option.isNone(opt) || !isActive(opt.value)) {
@@ -145,7 +148,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				},
 			),
 
-			create: Effect.fn("ShareLinkService.create")(function* (
+			create: traced("ShareLinkService.create")(function* (
 				caller: ShareLinkCaller,
 				input: CreateShareLinkInput,
 			): Generator<
@@ -167,7 +170,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				return yield* summarize(repo, row);
 			}),
 
-			update: Effect.fn("ShareLinkService.update")(function* (
+			update: traced("ShareLinkService.update")(function* (
 				id,
 				caller,
 				input: UpdateShareLinkInput,
@@ -181,7 +184,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				return yield* summarize(repo, row);
 			}),
 
-			regenerateToken: Effect.fn("ShareLinkService.regenerateToken")(
+			regenerateToken: traced("ShareLinkService.regenerateToken")(
 				function* (id, caller) {
 					yield* loadOwnedLink({ repo, acl }, id, caller);
 					const token = generateShareToken();
@@ -190,7 +193,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				},
 			),
 
-			setVisibility: Effect.fn("ShareLinkService.setVisibility")(function* (
+			setVisibility: traced("ShareLinkService.setVisibility")(function* (
 				id,
 				caller,
 				{ calendarId, visibility, embedEnabled },
@@ -204,7 +207,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				);
 			}),
 
-			addCalendar: Effect.fn("ShareLinkService.addCalendar")(function* (
+			addCalendar: traced("ShareLinkService.addCalendar")(function* (
 				id,
 				caller,
 				{ calendarId, visibility, embedEnabled },
@@ -214,7 +217,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				yield* repo.addCalendar(id, calendarId, visibility, embedEnabled);
 			}),
 
-			removeCalendar: Effect.fn("ShareLinkService.removeCalendar")(function* (
+			removeCalendar: traced("ShareLinkService.removeCalendar")(function* (
 				id,
 				caller,
 				calendarId: UuidString,
@@ -223,7 +226,7 @@ export const ShareLinkServiceLive = Layer.effect(
 				yield* repo.removeCalendar(id, calendarId);
 			}),
 
-			delete: Effect.fn("ShareLinkService.delete")(function* (id, caller) {
+			delete: traced("ShareLinkService.delete")(function* (id, caller) {
 				yield* loadOwnedLink({ repo, acl }, id, caller);
 				yield* repo.softDelete(id);
 			}),

@@ -7,9 +7,10 @@ import { DatabaseClient } from "#src/db/client.ts";
 import { principal, session, user } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import { PrincipalId, UserId, type UuidString } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { type NewSession, SessionRepository } from "./repository.ts";
 
-const create = Effect.fn("SessionRepository.create")(
+const create = traced("SessionRepository.create")(
 	function* (input: NewSession) {
 		yield* Effect.annotateCurrentSpan({ "user.id": input.userId });
 		yield* runDbQuery((db) =>
@@ -27,7 +28,7 @@ const create = Effect.fn("SessionRepository.create")(
 	),
 );
 
-const findAuthByTokenHash = Effect.fn("SessionRepository.findAuthByTokenHash")(
+const findAuthByTokenHash = traced("SessionRepository.findAuthByTokenHash")(
 	function* (tokenHash: string, now: Temporal.Instant) {
 		const rows = yield* runDbQuery((db) =>
 			db
@@ -65,7 +66,7 @@ const findAuthByTokenHash = Effect.fn("SessionRepository.findAuthByTokenHash")(
 	),
 );
 
-const touch = Effect.fn("SessionRepository.touch")(
+const touch = traced("SessionRepository.touch")(
 	function* (sessionId: UuidString, now: Temporal.Instant) {
 		yield* runDbQuery((db) =>
 			db
@@ -79,7 +80,7 @@ const touch = Effect.fn("SessionRepository.touch")(
 	),
 );
 
-const deleteByTokenHash = Effect.fn("SessionRepository.deleteByTokenHash")(
+const deleteByTokenHash = traced("SessionRepository.deleteByTokenHash")(
 	function* (tokenHash: string) {
 		yield* runDbQuery((db) =>
 			db.delete(session).where(eq(session.tokenHash, tokenHash)),
@@ -90,7 +91,7 @@ const deleteByTokenHash = Effect.fn("SessionRepository.deleteByTokenHash")(
 	),
 );
 
-const deleteExpired = Effect.fn("SessionRepository.deleteExpired")(
+const deleteExpired = traced("SessionRepository.deleteExpired")(
 	function* (now: Temporal.Instant) {
 		yield* runDbQuery((db) =>
 			db.delete(session).where(lt(session.expiresAt, now)),

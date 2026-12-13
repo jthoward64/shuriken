@@ -15,6 +15,7 @@ import {
 	splitPropstats,
 } from "#src/http/dav/methods/instance-props.ts";
 import type { DavResponse } from "#src/http/dav/xml/multistatus.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
@@ -72,171 +73,164 @@ const schedulingHref = (
 };
 
 /** The collections a depth:1 principal response enumerates, grouped by owner */
-const depthOneCollections = Effect.fn("dav.propfind.principalMembers")(
-	function* (
-		ownCollections: ReadonlyArray<CollectionRow>,
-		memberOfGroups: ReadonlyArray<GroupMembership>,
-		path: PrincipalPath,
-		ctx: PropfindContext,
-	) {
-		const collSvc = yield* CollectionService;
-		const responses: Array<DavResponse> = [];
-		for (const coll of ownCollections) {
+const depthOneCollections = traced("dav.propfind.principalMembers")(function* (
+	ownCollections: ReadonlyArray<CollectionRow>,
+	memberOfGroups: ReadonlyArray<GroupMembership>,
+	path: PrincipalPath,
+	ctx: PropfindContext,
+) {
+	const collSvc = yield* CollectionService;
+	const responses: Array<DavResponse> = [];
+	for (const coll of ownCollections) {
+		responses.push(
+			yield* collectionMemberResponse(coll, path.principalSeg, ctx),
+		);
+	}
+	const groupCollectionSets = yield* Effect.all(
+		memberOfGroups.map((g) => collSvc.listByOwner(PrincipalId(g.principal.id))),
+	);
+	for (const [index, group] of memberOfGroups.entries()) {
+		for (const coll of groupCollectionSets[index] ?? []) {
 			responses.push(
-				yield* collectionMemberResponse(coll, path.principalSeg, ctx),
+				yield* collectionMemberResponse(coll, group.principal.id, ctx),
 			);
 		}
-		const groupCollectionSets = yield* Effect.all(
-			memberOfGroups.map((g) =>
-				collSvc.listByOwner(PrincipalId(g.principal.id)),
+	}
+	return responses;
+});
+
+export const principalResponses = traced("dav.propfind.principal")(function* (
+	path: PrincipalPath,
+	ctx: PropfindContext,
+) {
+	const acl = yield* AclService;
+	yield* acl.check(
+		ctx.actingPrincipalId,
+		path.principalId,
+		"principal",
+		"DAV:read",
+	);
+	const principalPrivileges = yield* acl.currentUserPrivileges(
+		ctx.actingPrincipalId,
+		path.principalId,
+		"principal",
+	);
+	const principalSvc = yield* PrincipalService;
+	const principalRow = yield* principalSvc.findById(path.principalId);
+	const displayName = principalRow.principal.displayName;
+	const principalHref = `${ctx.davRoot}/principals/${path.principalSeg}/`;
+
+	// Resolved up front so the scheduling URLs are correct; reused at depth:1.
+	const collSvc = yield* CollectionService;
+	const ownCollections = yield* collSvc.listByOwner(path.principalId);
+	const inboxHref = schedulingHref(
+		ownCollections,
+		"inbox",
+		ctx.davRoot,
+		path.principalSeg,
+	);
+	const outboxHref = schedulingHref(
+		ownCollections,
+		"outbox",
+		ctx.davRoot,
+		path.principalSeg,
+	);
+
+	// RFC 3744 §4.4: list the groups this principal belongs to.
+	const groupSvc = yield* GroupService;
+	const memberOfGroups = yield* groupSvc.listByMember(
+		UserId(principalRow.user.id),
+	);
+	// RFC 4918 §15.1 DAV:creationdate — derived from the principal's UUIDv7.
+	const principalCreated = creationDateFromId(principalRow.principal.id);
+
+	const allProps: Record<ClarkName, unknown> = {
+		[RESOURCETYPE]: { "{DAV:}principal": "" },
+		...(displayName ? { [DISPLAYNAME]: displayName } : {}),
+		...(principalCreated ? { [CREATIONDATE]: principalCreated } : {}),
+		// RFC 5397 §3: the acting user's principal URL
+		[CURRENT_USER_PRINCIPAL]: {
+			[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
+		},
+		// RFC 3744 §4.2: canonical URL for this principal resource
+		[PRINCIPAL_URL]: { [cn(DAV_NS, "href")]: principalHref },
+		// RFC 4791 §6.2.1: calendar home — the collection whose members are
+		// the principal's calendars. Points at the `/cal/` namespace level so
+		// MKCALENDAR <home>/<name>/ (the universal client convention) lands on
+		// a real, addressable collection (RFC 4918 §5.2).
+		[CAL_HOME_SET]: { [cn(DAV_NS, "href")]: `${principalHref}cal/` },
+		// RFC 6352 §7.1.1: addressbook home — analogous, at `/card/`.
+		[CARD_HOME_SET]: { [cn(DAV_NS, "href")]: `${principalHref}card/` },
+		// RFC 6638 §2.4.1: email addresses for attendee lookup
+		[CAL_USER_ADDRESS_SET]: {
+			[cn(DAV_NS, "href")]: `mailto:${principalRow.user.email}`,
+		},
+		// RFC 3744 §4.1: alternate URIs for this principal (e.g. mailto:)
+		[DAV_ALTERNATE_URI_SET]: {
+			[cn(DAV_NS, "href")]: `mailto:${principalRow.user.email}`,
+		},
+		// RFC 6638 §2.2: scheduling collection URLs. Omitted when the
+		// principal has no provisioned inbox/outbox (e.g. a group principal).
+		...(inboxHref
+			? { [SCHEDULE_INBOX_URL]: { [cn(DAV_NS, "href")]: inboxHref } }
+			: {}),
+		...(outboxHref
+			? { [SCHEDULE_OUTBOX_URL]: { [cn(DAV_NS, "href")]: outboxHref } }
+			: {}),
+		// RFC 7809 §5.1: timezone distribution service used by this server.
+		// SHOULD NOT be returned in allprop per spec, but included here for
+		// consistency with other live properties. Clients that request it
+		// explicitly will always receive it.
+		[TIMEZONE_SERVICE_SET]: {
+			[cn(DAV_NS, "href")]: `${ctx.davRoot}/timezones`,
+		},
+		// RFC 3744 §4.4: groups this user belongs to. Single <D:group-membership>
+		// element with one <D:href> child per group (not one wrapper per href).
+		[DAV_GROUP_MEMBERSHIP]: {
+			[cn(DAV_NS, "href")]: memberOfGroups.map(
+				(g) => `${ctx.davRoot}/groups/${g.principal.id}/`,
 			),
-		);
-		for (const [index, group] of memberOfGroups.entries()) {
-			for (const coll of groupCollectionSets[index] ?? []) {
-				responses.push(
-					yield* collectionMemberResponse(coll, group.principal.id, ctx),
-				);
-			}
-		}
-		return responses;
-	},
-);
+		},
+		// RFC 3744 §5.6: server operates grant-only, no-invert
+		[ACL_RESTRICTIONS]: ACL_RESTRICTIONS_VALUE,
+		// RFC 3744 §5.4: privileges the acting principal has on this resource
+		[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(principalPrivileges),
+		// RFC 6638 §2.4.2: calendar user type (INDIVIDUAL, GROUP, etc.)
+		[CAL_USER_TYPE]:
+			principalRow.principal.principalType === "group" ? "GROUP" : "INDIVIDUAL",
+	};
 
-export const principalResponses = Effect.fn("dav.propfind.principal")(
-	function* (path: PrincipalPath, ctx: PropfindContext) {
-		const acl = yield* AclService;
-		yield* acl.check(
-			ctx.actingPrincipalId,
-			path.principalId,
-			"principal",
-			"DAV:read",
-		);
-		const principalPrivileges = yield* acl.currentUserPrivileges(
-			ctx.actingPrincipalId,
-			path.principalId,
-			"principal",
-		);
-		const principalSvc = yield* PrincipalService;
-		const principalRow = yield* principalSvc.findById(path.principalId);
-		const displayName = principalRow.principal.displayName;
-		const principalHref = `${ctx.davRoot}/principals/${path.principalSeg}/`;
+	// Draft section 5: a principal supports property updates, so a client
+	// can follow a change of display name without polling
+	yield* addPushProps(
+		allProps,
+		{ kind: "principal", id: path.principalId },
+		ctx.request,
+	);
 
-		// Resolved up front so the scheduling URLs are correct; reused at depth:1.
-		const collSvc = yield* CollectionService;
-		const ownCollections = yield* collSvc.listByOwner(path.principalId);
-		const inboxHref = schedulingHref(
-			ownCollections,
-			"inbox",
-			ctx.davRoot,
-			path.principalSeg,
+	// DAV:acl — RFC 3744 §5.5: only when the caller holds read-acl.
+	if ((principalPrivileges as ReadonlyArray<string>).includes("DAV:read-acl")) {
+		const aces = yield* acl.getAces(path.principalId, "principal");
+		allProps[DAV_ACL] = buildAclValue(aces, ctx.davRoot);
+	}
+	for (const [clark, xmlValue] of Object.entries(
+		readDeadProperties(principalRow.principal.clientProperties),
+	)) {
+		allProps[clark as ClarkName] = xmlValue;
+	}
+
+	const responses: Array<DavResponse> = [
+		{ href: principalHref, propstats: splitPropstats(allProps, ctx.request) },
+	];
+	if (ctx.depth === 1) {
+		responses.push(
+			...(yield* depthOneCollections(
+				ownCollections,
+				memberOfGroups,
+				path,
+				ctx,
+			)),
 		);
-		const outboxHref = schedulingHref(
-			ownCollections,
-			"outbox",
-			ctx.davRoot,
-			path.principalSeg,
-		);
-
-		// RFC 3744 §4.4: list the groups this principal belongs to.
-		const groupSvc = yield* GroupService;
-		const memberOfGroups = yield* groupSvc.listByMember(
-			UserId(principalRow.user.id),
-		);
-		// RFC 4918 §15.1 DAV:creationdate — derived from the principal's UUIDv7.
-		const principalCreated = creationDateFromId(principalRow.principal.id);
-
-		const allProps: Record<ClarkName, unknown> = {
-			[RESOURCETYPE]: { "{DAV:}principal": "" },
-			...(displayName ? { [DISPLAYNAME]: displayName } : {}),
-			...(principalCreated ? { [CREATIONDATE]: principalCreated } : {}),
-			// RFC 5397 §3: the acting user's principal URL
-			[CURRENT_USER_PRINCIPAL]: {
-				[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
-			},
-			// RFC 3744 §4.2: canonical URL for this principal resource
-			[PRINCIPAL_URL]: { [cn(DAV_NS, "href")]: principalHref },
-			// RFC 4791 §6.2.1: calendar home — the collection whose members are
-			// the principal's calendars. Points at the `/cal/` namespace level so
-			// MKCALENDAR <home>/<name>/ (the universal client convention) lands on
-			// a real, addressable collection (RFC 4918 §5.2).
-			[CAL_HOME_SET]: { [cn(DAV_NS, "href")]: `${principalHref}cal/` },
-			// RFC 6352 §7.1.1: addressbook home — analogous, at `/card/`.
-			[CARD_HOME_SET]: { [cn(DAV_NS, "href")]: `${principalHref}card/` },
-			// RFC 6638 §2.4.1: email addresses for attendee lookup
-			[CAL_USER_ADDRESS_SET]: {
-				[cn(DAV_NS, "href")]: `mailto:${principalRow.user.email}`,
-			},
-			// RFC 3744 §4.1: alternate URIs for this principal (e.g. mailto:)
-			[DAV_ALTERNATE_URI_SET]: {
-				[cn(DAV_NS, "href")]: `mailto:${principalRow.user.email}`,
-			},
-			// RFC 6638 §2.2: scheduling collection URLs. Omitted when the
-			// principal has no provisioned inbox/outbox (e.g. a group principal).
-			...(inboxHref
-				? { [SCHEDULE_INBOX_URL]: { [cn(DAV_NS, "href")]: inboxHref } }
-				: {}),
-			...(outboxHref
-				? { [SCHEDULE_OUTBOX_URL]: { [cn(DAV_NS, "href")]: outboxHref } }
-				: {}),
-			// RFC 7809 §5.1: timezone distribution service used by this server.
-			// SHOULD NOT be returned in allprop per spec, but included here for
-			// consistency with other live properties. Clients that request it
-			// explicitly will always receive it.
-			[TIMEZONE_SERVICE_SET]: {
-				[cn(DAV_NS, "href")]: `${ctx.davRoot}/timezones`,
-			},
-			// RFC 3744 §4.4: groups this user belongs to. Single <D:group-membership>
-			// element with one <D:href> child per group (not one wrapper per href).
-			[DAV_GROUP_MEMBERSHIP]: {
-				[cn(DAV_NS, "href")]: memberOfGroups.map(
-					(g) => `${ctx.davRoot}/groups/${g.principal.id}/`,
-				),
-			},
-			// RFC 3744 §5.6: server operates grant-only, no-invert
-			[ACL_RESTRICTIONS]: ACL_RESTRICTIONS_VALUE,
-			// RFC 3744 §5.4: privileges the acting principal has on this resource
-			[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(principalPrivileges),
-			// RFC 6638 §2.4.2: calendar user type (INDIVIDUAL, GROUP, etc.)
-			[CAL_USER_TYPE]:
-				principalRow.principal.principalType === "group"
-					? "GROUP"
-					: "INDIVIDUAL",
-		};
-
-		// Draft section 5: a principal supports property updates, so a client
-		// can follow a change of display name without polling
-		yield* addPushProps(
-			allProps,
-			{ kind: "principal", id: path.principalId },
-			ctx.request,
-		);
-
-		// DAV:acl — RFC 3744 §5.5: only when the caller holds read-acl.
-		if (
-			(principalPrivileges as ReadonlyArray<string>).includes("DAV:read-acl")
-		) {
-			const aces = yield* acl.getAces(path.principalId, "principal");
-			allProps[DAV_ACL] = buildAclValue(aces, ctx.davRoot);
-		}
-		for (const [clark, xmlValue] of Object.entries(
-			readDeadProperties(principalRow.principal.clientProperties),
-		)) {
-			allProps[clark as ClarkName] = xmlValue;
-		}
-
-		const responses: Array<DavResponse> = [
-			{ href: principalHref, propstats: splitPropstats(allProps, ctx.request) },
-		];
-		if (ctx.depth === 1) {
-			responses.push(
-				...(yield* depthOneCollections(
-					ownCollections,
-					memberOfGroups,
-					path,
-					ctx,
-				)),
-			);
-		}
-		return responses;
-	},
-);
+	}
+	return responses;
+});

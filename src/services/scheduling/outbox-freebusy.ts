@@ -15,6 +15,7 @@ import {
 import type { IrDocument } from "#src/data/ir.ts";
 import { forbidden } from "#src/domain/errors.ts";
 import { CollectionId, EntityId, PrincipalId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { treePeriods } from "./freebusy-periods.ts";
@@ -28,7 +29,7 @@ interface FreeBusyQuery {
 }
 
 /** Parse the VFREEBUSY request body, failing with CALDAV:valid-scheduling-message */
-const parseFreeBusyQuery = Effect.fn("SchedulingService.parseFreeBusyQuery")(
+const parseFreeBusyQuery = traced("SchedulingService.parseFreeBusyQuery")(
 	function* (doc: IrDocument) {
 		if (doc.kind !== "icalendar") {
 			return yield* Effect.fail(
@@ -67,7 +68,7 @@ const parseFreeBusyQuery = Effect.fn("SchedulingService.parseFreeBusyQuery")(
 );
 
 /** Every busy period one opaque collection contributes to a recipient's free-busy */
-const collectionPeriods = Effect.fn("SchedulingService.collectionPeriods")(
+const collectionPeriods = traced("SchedulingService.collectionPeriods")(
 	function* (
 		deps: SchedulingDeps,
 		collection: CollectionRow,
@@ -101,7 +102,7 @@ const collectionPeriods = Effect.fn("SchedulingService.collectionPeriods")(
  * Free-busy is aggregated per recipient so each gets its own CALDAV:response
  * entry (RFC 6638 §10.2).
  */
-const recipientFreeBusy = Effect.fn("SchedulingService.recipientFreeBusy")(
+const recipientFreeBusy = traced("SchedulingService.recipientFreeBusy")(
 	function* (deps: SchedulingDeps, calAddress: string, query: FreeBusyQuery) {
 		const pwuOpt = yield* deps.repo.findPrincipalByCalAddress(calAddress);
 		if (Option.isNone(pwuOpt)) {
@@ -129,25 +130,25 @@ const recipientFreeBusy = Effect.fn("SchedulingService.recipientFreeBusy")(
 	},
 );
 
-export const processOutboxPost = Effect.fn(
-	"SchedulingService.processOutboxPost",
-)(function* (
-	deps: SchedulingDeps,
-	opts: { actingPrincipalId: PrincipalId; doc: IrDocument },
-) {
-	yield* Effect.annotateCurrentSpan({
-		"scheduling.principal_id": opts.actingPrincipalId,
-		"scheduling.doc_kind": opts.doc.kind,
-	});
-	yield* Effect.logTrace("scheduling.processOutboxPost", {
-		actingPrincipalId: opts.actingPrincipalId,
-		docKind: opts.doc.kind,
-	});
+export const processOutboxPost = traced("SchedulingService.processOutboxPost")(
+	function* (
+		deps: SchedulingDeps,
+		opts: { actingPrincipalId: PrincipalId; doc: IrDocument },
+	) {
+		yield* Effect.annotateCurrentSpan({
+			"scheduling.principal_id": opts.actingPrincipalId,
+			"scheduling.doc_kind": opts.doc.kind,
+		});
+		yield* Effect.logTrace("scheduling.processOutboxPost", {
+			actingPrincipalId: opts.actingPrincipalId,
+			docKind: opts.doc.kind,
+		});
 
-	const query = yield* parseFreeBusyQuery(opts.doc);
-	const results: Array<OutboxFreeBusyResult> = [];
-	for (const calAddress of query.attendeeAddresses) {
-		results.push(yield* recipientFreeBusy(deps, calAddress, query));
-	}
-	return results;
-});
+		const query = yield* parseFreeBusyQuery(opts.doc);
+		const results: Array<OutboxFreeBusyResult> = [];
+		for (const calAddress of query.attendeeAddresses) {
+			results.push(yield* recipientFreeBusy(deps, calAddress, query));
+		}
+		return results;
+	},
+);

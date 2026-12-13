@@ -14,6 +14,7 @@ import {
 import type { UserId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import type { Email } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type AuthUserRow,
 	type HashedCredential,
@@ -25,7 +26,7 @@ import {
 // UserRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-const findById = Effect.fn("UserRepository.findById")(
+const findById = traced("UserRepository.findById")(
 	function* (id: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": id });
 		yield* Effect.logTrace("repo.user.findById", { id });
@@ -49,7 +50,7 @@ const findById = Effect.fn("UserRepository.findById")(
 	),
 );
 
-const findByEmail = Effect.fn("UserRepository.findByEmail")(
+const findByEmail = traced("UserRepository.findByEmail")(
 	function* (email: Email) {
 		yield* Effect.logTrace("repo.user.findByEmail");
 		return yield* runDbQuery((db) =>
@@ -72,7 +73,7 @@ const findByEmail = Effect.fn("UserRepository.findByEmail")(
 	),
 );
 
-const create = Effect.fn("UserRepository.create")(
+const create = traced("UserRepository.create")(
 	function* (input: {
 		readonly slug: Slug;
 		readonly email: Email;
@@ -156,7 +157,7 @@ const create = Effect.fn("UserRepository.create")(
 	Effect.tapError((e) => Effect.logWarning("repo.user.create failed", e.cause)),
 );
 
-const update = Effect.fn("UserRepository.update")(
+const update = traced("UserRepository.update")(
 	function* (
 		id: UserId,
 		input: {
@@ -221,7 +222,7 @@ const update = Effect.fn("UserRepository.update")(
 	Effect.tapError((e) => Effect.logWarning("repo.user.update failed", e.cause)),
 );
 
-const findCredential = Effect.fn("UserRepository.findCredential")(
+const findCredential = traced("UserRepository.findCredential")(
 	function* (authSource: string, authId: string) {
 		yield* Effect.annotateCurrentSpan({ "credential.source": authSource });
 		yield* Effect.logTrace("repo.user.findCredential", { authSource });
@@ -242,7 +243,7 @@ const findCredential = Effect.fn("UserRepository.findCredential")(
 	),
 );
 
-const listAuthSources = Effect.fn("UserRepository.listAuthSources")(
+const listAuthSources = traced("UserRepository.listAuthSources")(
 	function* (userId: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		yield* Effect.logTrace("repo.user.listAuthSources", { userId });
@@ -258,7 +259,7 @@ const listAuthSources = Effect.fn("UserRepository.listAuthSources")(
 	),
 );
 
-const insertCredential = Effect.fn("UserRepository.insertCredential")(
+const insertCredential = traced("UserRepository.insertCredential")(
 	function* (input: HashedCredential & { readonly userId: UserId }) {
 		yield* Effect.annotateCurrentSpan({
 			"user.id": input.userId,
@@ -296,7 +297,7 @@ const insertCredential = Effect.fn("UserRepository.insertCredential")(
 	),
 );
 
-const findBySlug = Effect.fn("UserRepository.findBySlug")(
+const findBySlug = traced("UserRepository.findBySlug")(
 	function* (slug: Slug) {
 		yield* Effect.annotateCurrentSpan({ "user.slug": slug });
 		yield* Effect.logTrace("repo.user.findBySlug", { slug });
@@ -326,7 +327,7 @@ const findBySlug = Effect.fn("UserRepository.findBySlug")(
 	),
 );
 
-const list = Effect.fn("UserRepository.list")(
+const list = traced("UserRepository.list")(
 	function* () {
 		yield* Effect.logTrace("repo.user.list");
 		return yield* runDbQuery((db) =>
@@ -345,7 +346,7 @@ const list = Effect.fn("UserRepository.list")(
 	Effect.tapError((e) => Effect.logWarning("repo.user.list failed", e.cause)),
 );
 
-const softDelete = Effect.fn("UserRepository.softDelete")(
+const softDelete = traced("UserRepository.softDelete")(
 	function* (id: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": id });
 		yield* Effect.logTrace("repo.user.softDelete", { id });
@@ -362,7 +363,7 @@ const softDelete = Effect.fn("UserRepository.softDelete")(
 	),
 );
 
-const deleteCredential = Effect.fn("UserRepository.deleteCredential")(
+const deleteCredential = traced("UserRepository.deleteCredential")(
 	function* (userId: UserId, authSource: string, authId: string) {
 		yield* Effect.annotateCurrentSpan({
 			"user.id": userId,

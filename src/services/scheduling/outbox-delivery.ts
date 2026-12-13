@@ -3,6 +3,7 @@
 
 import { Duration, Effect, Option } from "effect";
 import type { EntityId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { PrincipalWithUser } from "#src/services/principal/repository.ts";
 import {
 	classifySend,
@@ -38,7 +39,7 @@ const patchDeliveryStatus = (
 	]);
 
 /** A message whose sender's account is gone cannot be sent */
-const missingSender = Effect.fn("SchedulingService.missingSender")(function* (
+const missingSender = traced("SchedulingService.missingSender")(function* (
 	msg: ClaimedScheduleMessage,
 ) {
 	yield* Effect.logWarning("scheduling.outbox: sender is gone", { id: msg.id });
@@ -50,7 +51,7 @@ const missingSender = Effect.fn("SchedulingService.missingSender")(function* (
 });
 
 /** Send a message through its sender's SMTP profile */
-const sendAs = Effect.fn("SchedulingService.sendAs")(function* (
+const sendAs = traced("SchedulingService.sendAs")(function* (
 	deps: SchedulingDeps,
 	msg: ClaimedScheduleMessage,
 	sender: PrincipalWithUser,
@@ -67,7 +68,7 @@ const sendAs = Effect.fn("SchedulingService.sendAs")(function* (
 });
 
 /** Send one claimed message, record the attempt, and patch its delivery status while it is still current */
-const deliverClaimed = Effect.fn("SchedulingService.deliverClaimed")(function* (
+const deliverClaimed = traced("SchedulingService.deliverClaimed")(function* (
 	deps: SchedulingDeps,
 	msg: ClaimedScheduleMessage,
 ) {
@@ -104,19 +105,19 @@ const deliverClaimed = Effect.fn("SchedulingService.deliverClaimed")(function* (
 });
 
 /** Deliver one batch of due outbox messages, returning how many were claimed */
-export const drainOutbox = Effect.fn("SchedulingService.drainOutbox")(
-	function* (deps: SchedulingDeps) {
-		const claimed = yield* deps.repo.claimDue(OUTBOX_BATCH_SIZE, CLAIM_LEASE);
-		for (const msg of claimed) {
-			yield* deliverClaimed(deps, msg).pipe(
-				Effect.catchCause((cause) =>
-					Effect.logWarning("scheduling.outbox: delivery failed", {
-						id: msg.id,
-						cause,
-					}),
-				),
-			);
-		}
-		return claimed.length;
-	},
-);
+export const drainOutbox = traced("SchedulingService.drainOutbox")(function* (
+	deps: SchedulingDeps,
+) {
+	const claimed = yield* deps.repo.claimDue(OUTBOX_BATCH_SIZE, CLAIM_LEASE);
+	for (const msg of claimed) {
+		yield* deliverClaimed(deps, msg).pipe(
+			Effect.catchCause((cause) =>
+				Effect.logWarning("scheduling.outbox: delivery failed", {
+					id: msg.id,
+					cause,
+				}),
+			),
+		);
+	}
+	return claimed.length;
+});

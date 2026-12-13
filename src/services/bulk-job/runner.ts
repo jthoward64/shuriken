@@ -5,6 +5,7 @@ import { Cause, Effect } from "effect";
 import type { BulkJobKind } from "#src/db/drizzle/schema/index.ts";
 import type { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	BulkJobRepository,
 	type BulkJobRepositoryShape,
@@ -68,7 +69,7 @@ export interface ChunkedJobSpec<Item, E, R> {
 }
 
 /** Records a crashed job on its row and logs the cause. */
-const recordJobFailure = Effect.fn("bulk-job.recordFailure")(function* (
+const recordJobFailure = traced("bulk-job.recordFailure")(function* (
 	jobRepo: BulkJobRepositoryShape,
 	row: BulkJobRow,
 	kind: BulkJobKind,

@@ -3,6 +3,7 @@
 
 import { Effect, Layer, Option, Redacted } from "effect";
 import { randomBase64Url } from "#src/data/base64url.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	CryptoService,
 	type CryptoServiceShape,
@@ -25,7 +26,7 @@ const USERNAME_BYTES = 9; // 12 base64url chars
 const SECRET_BYTES = 24; // 32 base64url chars
 
 /** Mints a username/secret pair, stores only the secret's hash */
-const generateAppPassword = Effect.fn("AppPasswordService.generate")(function* (
+const generateAppPassword = traced("AppPasswordService.generate")(function* (
 	deps: {
 		readonly repo: AppPasswordRepositoryShape;
 		readonly hasher: CryptoServiceShape;

@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { Effect } from "effect";
+import { traced } from "#src/observability/traced.ts";
 import type { ImipInboundOutcome } from "./inbound.ts";
 import {
 	apply,
@@ -104,7 +105,7 @@ export const bytesOf = (text: string): Uint8Array =>
 	Uint8Array.from(text, (c) => c.charCodeAt(0));
 
 /** Read the socket until it closes or the handler stops, feeding its bytes on as a byteString */
-const readSocket = Effect.fn("imip.lmtp.readSocket")(function* (
+const readSocket = traced("imip.lmtp.readSocket")(function* (
 	conn: Deno.Conn,
 	onText: (text: string) => void,
 	isClosed: () => boolean,

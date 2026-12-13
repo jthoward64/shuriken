@@ -4,6 +4,7 @@
 import { Effect, Layer, Option } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import type { PrincipalId, PushSubscriptionId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	negotiateRegistration,
 	type ParsedRegistration,
@@ -72,7 +73,7 @@ export const PushServiceLive = Layer.effect(
 		const topicFor = (resource: PushResource) =>
 			deriveTopic(keyMaterial.topicKey, toResourceRow(resource));
 
-		const describe = Effect.fn("PushService.describe")(function* (
+		const describe = traced("PushService.describe")(function* (
 			resource: PushResource,
 		) {
 			return {
@@ -82,7 +83,7 @@ export const PushServiceLive = Layer.effect(
 			} satisfies PushResourceDescription;
 		});
 
-		const register = Effect.fn("PushService.register")(function* (
+		const register = traced("PushService.register")(function* (
 			resource: PushResource,
 			ownerPrincipalId: PrincipalId,
 			parsed: ParsedRegistration,

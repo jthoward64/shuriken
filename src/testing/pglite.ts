@@ -15,6 +15,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { type Context, Effect, Layer } from "effect";
 import { DatabaseClient } from "#src/db/client.ts";
 import { relations } from "#src/db/drizzle/relations.ts";
+import { traced } from "#src/observability/traced.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_FOLDER = resolve(HERE, "../db/drizzle/migrations");
@@ -103,7 +104,7 @@ async function acquireClonedInstance(): Promise<PGliteInterface> {
 }
 
 /** Clone and open a migrated PGlite instance for one test layer */
-const openClonedInstance = Effect.fn("pglite.openClonedInstance")(function* () {
+const openClonedInstance = traced("pglite.openClonedInstance")(function* () {
 	// @effect-diagnostics-next-line globalErrorInEffectFailure:off
 	return yield* Effect.tryPromise({
 		try: () => acquireClonedInstance(),

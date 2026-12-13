@@ -42,6 +42,7 @@ import type { DavResponse, Propstat } from "#src/http/dav/xml/multistatus.ts";
 import { multistatusResponse } from "#src/http/dav/xml/multistatus.ts";
 import { parseXml, readXmlBody } from "#src/http/dav/xml/parser.ts";
 import { toInternalDavUrl } from "#src/http/script-name.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 import type { CollectionRepository } from "#src/services/collection/repository.ts";
@@ -336,7 +337,7 @@ const classifyCollectionProps = (
 };
 
 /** calendar-timezone-id carries a bare TZID, validated against the IANA database */
-const resolveTimezoneId = Effect.fn("dav.proppatch.timezoneId")(function* (
+const resolveTimezoneId = traced("dav.proppatch.timezoneId")(function* (
 	rawVal: unknown,
 ) {
 	const tzid = textValue(rawVal);
@@ -363,7 +364,7 @@ const resolveTimezoneId = Effect.fn("dav.proppatch.timezoneId")(function* (
  * either also upserts the VTIMEZONE into cal_timezone so the cache is populated
  * from PROPPATCH, not only from PUT.
  */
-const resolveTimezone = Effect.fn("dav.proppatch.timezone")(function* (
+const resolveTimezone = traced("dav.proppatch.timezone")(function* (
 	ops: PropOp,
 ) {
 	if (ops.set.has(CALENDAR_TIMEZONE_PROP)) {
@@ -405,39 +406,39 @@ const resolveScheduleTransp = (
 };
 
 /** RFC 6638 §9.2: the value wraps a DAV:href naming a calendar the principal owns */
-const resolveScheduleDefaultCalendar = Effect.fn(
-	"dav.proppatch.defaultCalendar",
-)(function* (ops: PropOp, ownerPrincipalId: PrincipalId, davRoot: string) {
-	if (!ops.set.has(SCHEDULE_DEFAULT_CAL_URL_PROP)) {
-		// RFC 6638 §4.3: scheduling messages need somewhere to land
-		return ops.remove.has(SCHEDULE_DEFAULT_CAL_URL_PROP)
-			? yield* forbidden("CALDAV:default-calendar-needed")
-			: undefined;
-	}
-	const invalid = forbidden("CALDAV:valid-schedule-default-calendar-URL");
-	const rawVal = ops.set.get(SCHEDULE_DEFAULT_CAL_URL_PROP);
-	const hrefStr = isXmlNode(rawVal)
-		? String(rawVal[`{${DAV_NS}}href`] ?? "")
-		: "";
-	const url = yield* Effect.try({
-		try: () => new URL(hrefStr, davRoot),
-		catch: () => undefined,
-	}).pipe(Effect.catch(() => invalid));
-	const target = yield* parseDavPath(toInternalDavUrl(url, davRoot)).pipe(
-		Effect.catch(() => invalid),
-	);
-	if (target.kind !== "collection") {
-		return yield* invalid;
-	}
-	const collSvc = yield* CollectionService;
-	const calendar = yield* collSvc
-		.findById(target.collectionId)
-		.pipe(Effect.catch(() => invalid));
-	return calendar.collectionType === "calendar" &&
-		calendar.ownerPrincipalId === ownerPrincipalId
-		? target.collectionId
-		: yield* invalid;
-});
+const resolveScheduleDefaultCalendar = traced("dav.proppatch.defaultCalendar")(
+	function* (ops: PropOp, ownerPrincipalId: PrincipalId, davRoot: string) {
+		if (!ops.set.has(SCHEDULE_DEFAULT_CAL_URL_PROP)) {
+			// RFC 6638 §4.3: scheduling messages need somewhere to land
+			return ops.remove.has(SCHEDULE_DEFAULT_CAL_URL_PROP)
+				? yield* forbidden("CALDAV:default-calendar-needed")
+				: undefined;
+		}
+		const invalid = forbidden("CALDAV:valid-schedule-default-calendar-URL");
+		const rawVal = ops.set.get(SCHEDULE_DEFAULT_CAL_URL_PROP);
+		const hrefStr = isXmlNode(rawVal)
+			? String(rawVal[`{${DAV_NS}}href`] ?? "")
+			: "";
+		const url = yield* Effect.try({
+			try: () => new URL(hrefStr, davRoot),
+			catch: () => undefined,
+		}).pipe(Effect.catch(() => invalid));
+		const target = yield* parseDavPath(toInternalDavUrl(url, davRoot)).pipe(
+			Effect.catch(() => invalid),
+		);
+		if (target.kind !== "collection") {
+			return yield* invalid;
+		}
+		const collSvc = yield* CollectionService;
+		const calendar = yield* collSvc
+			.findById(target.collectionId)
+			.pipe(Effect.catch(() => invalid));
+		return calendar.collectionType === "calendar" &&
+			calendar.ownerPrincipalId === ownerPrincipalId
+			? target.collectionId
+			: yield* invalid;
+	},
+);
 
 /**
  * Policy B for subscribed collections: PROPPATCH of displayname or
@@ -447,7 +448,7 @@ const resolveScheduleDefaultCalendar = Effect.fn(
  * collection row's own column is still updated by the caller for immediate read
  * consistency; the next sync sees the override and keeps the same value.
  */
-const syncSubscriptionOverrides = Effect.fn("dav.proppatch.subscription")(
+const syncSubscriptionOverrides = traced("dav.proppatch.subscription")(
 	function* (
 		collectionId: CollectionId,
 		ops: PropOp,
@@ -479,7 +480,7 @@ const syncSubscriptionOverrides = Effect.fn("dav.proppatch.subscription")(
 	},
 );
 
-const proppatchCollection = Effect.fn("dav.proppatch.collection")(function* (
+const proppatchCollection = traced("dav.proppatch.collection")(function* (
 	path: Extract<ResolvedDavPath, { kind: "collection" }>,
 	{ actingPrincipalId, davRoot, ops, allNames }: ProppatchRequest,
 ) {
@@ -552,7 +553,7 @@ const proppatchCollection = Effect.fn("dav.proppatch.collection")(function* (
 // Instance PROPPATCH
 // ---------------------------------------------------------------------------
 
-const proppatchInstance = Effect.fn("dav.proppatch.instance")(function* (
+const proppatchInstance = traced("dav.proppatch.instance")(function* (
 	path: Extract<ResolvedDavPath, { kind: "instance" }>,
 	{ actingPrincipalId, davRoot, ops, allNames }: ProppatchRequest,
 ) {
@@ -589,7 +590,7 @@ const proppatchInstance = Effect.fn("dav.proppatch.instance")(function* (
 // ---------------------------------------------------------------------------
 
 // A collectionHome path carries the same principal identity and is patched as one
-const proppatchPrincipal = Effect.fn("dav.proppatch.principal")(function* (
+const proppatchPrincipal = traced("dav.proppatch.principal")(function* (
 	path: Extract<ResolvedDavPath, { kind: "principal" | "collectionHome" }>,
 	{ actingPrincipalId, davRoot, ops, allNames }: ProppatchRequest,
 ) {

@@ -16,11 +16,12 @@
 import type { Cause } from "effect";
 import { Effect, Layer } from "effect";
 import { AppConfigService } from "#src/config.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ImipInboundService } from "./inbound.ts";
 import { closeQuietly, serveConnection } from "./lmtp-connection.ts";
 
 /** Log an unexpected handler failure, then re-raise it as a defect */
-const dieLogged = Effect.fn("imip.lmtp.dieLogged")(function* (
+const dieLogged = traced("imip.lmtp.dieLogged")(function* (
 	cause: Cause.Cause<unknown>,
 ) {
 	yield* Effect.logError("imip.lmtp: handler failed", { cause });
@@ -28,7 +29,7 @@ const dieLogged = Effect.fn("imip.lmtp.dieLogged")(function* (
 });
 
 /** Accept connections until the listener is closed during shutdown */
-const acceptLoop = Effect.fn("imip.lmtp.acceptLoop")(function* (
+const acceptLoop = traced("imip.lmtp.acceptLoop")(function* (
 	listener: Deno.Listener,
 	onConnection: (conn: Deno.Conn) => void,
 ) {
@@ -40,7 +41,7 @@ const acceptLoop = Effect.fn("imip.lmtp.acceptLoop")(function* (
 });
 
 /** Bind the LMTP port and run its accept loop detached from the caller */
-const startListener = Effect.fn("imip.lmtp.startListener")(function* (opts: {
+const startListener = traced("imip.lmtp.startListener")(function* (opts: {
 	readonly host: string;
 	readonly port: number;
 	readonly onConnection: (conn: Deno.Conn) => void;

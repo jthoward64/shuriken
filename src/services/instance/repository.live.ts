@@ -27,6 +27,7 @@ import type {
 } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import type { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	InstanceRepository,
 	type MemberRefs,
@@ -61,7 +62,7 @@ const instanceBySlug = preparedQuery(["collectionId", "slug"], (db, p) =>
 		.prepare(),
 );
 
-const findById = Effect.fn("InstanceRepository.findById")(
+const findById = traced("InstanceRepository.findById")(
 	function* (id: InstanceId) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.findById", { id });
@@ -74,7 +75,7 @@ const findById = Effect.fn("InstanceRepository.findById")(
 	),
 );
 
-const findDeletedById = Effect.fn("InstanceRepository.findDeletedById")(
+const findDeletedById = traced("InstanceRepository.findDeletedById")(
 	function* (id: InstanceId) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.findDeletedById", { id });
@@ -91,7 +92,7 @@ const findDeletedById = Effect.fn("InstanceRepository.findDeletedById")(
 	),
 );
 
-const findBySlug = Effect.fn("InstanceRepository.findBySlug")(
+const findBySlug = traced("InstanceRepository.findBySlug")(
 	function* (collectionId: CollectionId, slug: Slug) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": collectionId,
@@ -107,7 +108,7 @@ const findBySlug = Effect.fn("InstanceRepository.findBySlug")(
 	),
 );
 
-const listSharedWithPrincipals = Effect.fn(
+const listSharedWithPrincipals = traced(
 	"InstanceRepository.listSharedWithPrincipals",
 )(
 	function* (
@@ -150,7 +151,7 @@ const listSharedWithPrincipals = Effect.fn(
 	),
 );
 
-const listByCollection = Effect.fn("InstanceRepository.listByCollection")(
+const listByCollection = traced("InstanceRepository.listByCollection")(
 	function* (collectionId: CollectionId) {
 		yield* Effect.annotateCurrentSpan({ "collection.id": collectionId });
 		yield* Effect.logTrace("repo.instance.listByCollection", { collectionId });
@@ -171,7 +172,7 @@ const listByCollection = Effect.fn("InstanceRepository.listByCollection")(
 	),
 );
 
-const listDeletedByCollection = Effect.fn(
+const listDeletedByCollection = traced(
 	"InstanceRepository.listDeletedByCollection",
 )(
 	function* (collectionId: CollectionId) {
@@ -196,9 +197,7 @@ const listDeletedByCollection = Effect.fn(
 	),
 );
 
-const listDeletedOlderThan = Effect.fn(
-	"InstanceRepository.listDeletedOlderThan",
-)(
+const listDeletedOlderThan = traced("InstanceRepository.listDeletedOlderThan")(
 	function* (cutoff: Temporal.Instant) {
 		yield* Effect.annotateCurrentSpan({ "trash.cutoff": cutoff.toString() });
 		yield* Effect.logTrace("repo.instance.listDeletedOlderThan", {
@@ -221,7 +220,7 @@ const listDeletedOlderThan = Effect.fn(
 	),
 );
 
-const findChangedSince = Effect.fn("InstanceRepository.findChangedSince")(
+const findChangedSince = traced("InstanceRepository.findChangedSince")(
 	function* (collectionId: CollectionId, sinceSyncRevision: number) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": collectionId,
@@ -250,7 +249,7 @@ const findChangedSince = Effect.fn("InstanceRepository.findChangedSince")(
 	),
 );
 
-const findByIds = Effect.fn("InstanceRepository.findByIds")(
+const findByIds = traced("InstanceRepository.findByIds")(
 	function* (ids: ReadonlyArray<InstanceId>) {
 		yield* Effect.annotateCurrentSpan({ "instance.count": ids.length });
 		yield* Effect.logTrace("repo.instance.findByIds", { count: ids.length });
@@ -275,7 +274,7 @@ const findByIds = Effect.fn("InstanceRepository.findByIds")(
 );
 
 // Each list is bound as one array parameter, so the statement text is the same for any number of refs
-const findMembers = Effect.fn("InstanceRepository.findMembers")(
+const findMembers = traced("InstanceRepository.findMembers")(
 	function* (collectionId: CollectionId, refs: MemberRefs) {
 		yield* Effect.logTrace("repo.instance.findMembers", {
 			collectionId,
@@ -306,7 +305,7 @@ const findMembers = Effect.fn("InstanceRepository.findMembers")(
 	),
 );
 
-const insertInstance = Effect.fn("InstanceRepository.insert")(
+const insertInstance = traced("InstanceRepository.insert")(
 	function* (input: NewInstance) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": input.collectionId,
@@ -351,7 +350,7 @@ const insertInstance = Effect.fn("InstanceRepository.insert")(
 	),
 );
 
-const updateEtag = Effect.fn("InstanceRepository.updateEtag")(
+const updateEtag = traced("InstanceRepository.updateEtag")(
 	function* (id: InstanceId, etag: ETag, contentLength?: number) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.updateEtag", { id });
@@ -371,7 +370,7 @@ const updateEtag = Effect.fn("InstanceRepository.updateEtag")(
 	),
 );
 
-const softDelete = Effect.fn("InstanceRepository.softDelete")(
+const softDelete = traced("InstanceRepository.softDelete")(
 	function* (id: InstanceId) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.softDelete", { id });
@@ -387,7 +386,7 @@ const softDelete = Effect.fn("InstanceRepository.softDelete")(
 	),
 );
 
-const restore = Effect.fn("InstanceRepository.restore")(
+const restore = traced("InstanceRepository.restore")(
 	function* (id: InstanceId) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.restore", { id });
@@ -416,7 +415,7 @@ const restore = Effect.fn("InstanceRepository.restore")(
 	),
 );
 
-const hardDelete = Effect.fn("InstanceRepository.hardDelete")(
+const hardDelete = traced("InstanceRepository.hardDelete")(
 	function* (id: InstanceId) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.hardDelete", { id });
@@ -429,7 +428,7 @@ const hardDelete = Effect.fn("InstanceRepository.hardDelete")(
 	),
 );
 
-const relocate = Effect.fn("InstanceRepository.relocate")(
+const relocate = traced("InstanceRepository.relocate")(
 	function* (
 		id: InstanceId,
 		targetCollectionId: CollectionId,
@@ -474,7 +473,7 @@ const relocate = Effect.fn("InstanceRepository.relocate")(
 	),
 );
 
-const updateClientProperties = Effect.fn(
+const updateClientProperties = traced(
 	"InstanceRepository.updateClientProperties",
 )(
 	function* (id: InstanceId, clientProperties: IrDeadProperties) {

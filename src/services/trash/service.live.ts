@@ -4,6 +4,7 @@
 import { Effect, Layer, Option } from "effect";
 import type { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, InstanceId, PrincipalId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	CollectionRepository,
 	type CollectionRepositoryShape,
@@ -23,7 +24,7 @@ import { TrashService } from "./service.ts";
 // Resolve a collection by id whether it's currently active or soft-deleted —
 // findById alone can't see soft-deleted rows, but an instance's parent
 // collection may or may not be deleted itself.
-const findCollectionAnyStatus = Effect.fn("TrashService.findCollection")(
+const findCollectionAnyStatus = traced("TrashService.findCollection")(
 	function* (
 		collectionRepo: CollectionRepositoryShape,
 		id: CollectionId,
@@ -39,7 +40,7 @@ const findCollectionAnyStatus = Effect.fn("TrashService.findCollection")(
 );
 
 /** The soft-deleted collection, failing unless the caller owns it. */
-const requireOwnedDeletedCollection = Effect.fn(
+const requireOwnedDeletedCollection = traced(
 	"TrashService.requireOwnedCollection",
 )(function* (
 	collectionRepo: CollectionRepositoryShape,
@@ -61,39 +62,39 @@ const requireOwnedDeletedCollection = Effect.fn(
 });
 
 /** The soft-deleted instance, failing unless the caller owns its collection. */
-const requireOwnedDeletedInstance = Effect.fn(
-	"TrashService.requireOwnedInstance",
-)(function* (
-	repos: {
-		readonly collectionRepo: CollectionRepositoryShape;
-		readonly instanceRepo: InstanceRepositoryShape;
+const requireOwnedDeletedInstance = traced("TrashService.requireOwnedInstance")(
+	function* (
+		repos: {
+			readonly collectionRepo: CollectionRepositoryShape;
+			readonly instanceRepo: InstanceRepositoryShape;
+		},
+		id: InstanceId,
+		callerPrincipalId: PrincipalId,
+	) {
+		const instanceOpt = yield* repos.instanceRepo.findDeletedById(id);
+		if (Option.isNone(instanceOpt)) {
+			return yield* Effect.fail(
+				new TrashNotFound({ resourceType: "instance", id }),
+			);
+		}
+		const instance = instanceOpt.value;
+		const collectionOpt = yield* findCollectionAnyStatus(
+			repos.collectionRepo,
+			instance.collectionId as CollectionId,
+		);
+		if (Option.isNone(collectionOpt)) {
+			return yield* Effect.fail(
+				new TrashNotFound({ resourceType: "instance", id }),
+			);
+		}
+		if (collectionOpt.value.ownerPrincipalId !== callerPrincipalId) {
+			return yield* Effect.fail(
+				new TrashNotOwner({ resourceType: "instance", id }),
+			);
+		}
+		return instance;
 	},
-	id: InstanceId,
-	callerPrincipalId: PrincipalId,
-) {
-	const instanceOpt = yield* repos.instanceRepo.findDeletedById(id);
-	if (Option.isNone(instanceOpt)) {
-		return yield* Effect.fail(
-			new TrashNotFound({ resourceType: "instance", id }),
-		);
-	}
-	const instance = instanceOpt.value;
-	const collectionOpt = yield* findCollectionAnyStatus(
-		repos.collectionRepo,
-		instance.collectionId as CollectionId,
-	);
-	if (Option.isNone(collectionOpt)) {
-		return yield* Effect.fail(
-			new TrashNotFound({ resourceType: "instance", id }),
-		);
-	}
-	if (collectionOpt.value.ownerPrincipalId !== callerPrincipalId) {
-		return yield* Effect.fail(
-			new TrashNotOwner({ resourceType: "instance", id }),
-		);
-	}
-	return instance;
-});
+);
 
 export const TrashServiceLive = Layer.effect(
 	TrashService,
@@ -102,7 +103,7 @@ export const TrashServiceLive = Layer.effect(
 		const instanceRepo = yield* InstanceRepository;
 
 		return {
-			listTrash: Effect.fn("TrashService.listTrash")(function* (
+			listTrash: traced("TrashService.listTrash")(function* (
 				ownerPrincipalId: PrincipalId,
 			) {
 				yield* Effect.annotateCurrentSpan({
@@ -128,7 +129,7 @@ export const TrashServiceLive = Layer.effect(
 				};
 			}),
 
-			restoreCollection: Effect.fn("TrashService.restoreCollection")(function* (
+			restoreCollection: traced("TrashService.restoreCollection")(function* (
 				id: CollectionId,
 				callerPrincipalId: PrincipalId,
 			) {
@@ -143,7 +144,7 @@ export const TrashServiceLive = Layer.effect(
 				return result;
 			}),
 
-			restoreInstance: Effect.fn("TrashService.restoreInstance")(function* (
+			restoreInstance: traced("TrashService.restoreInstance")(function* (
 				id: InstanceId,
 				callerPrincipalId: PrincipalId,
 			) {
@@ -158,7 +159,7 @@ export const TrashServiceLive = Layer.effect(
 				return result;
 			}),
 
-			purgeCollectionForever: Effect.fn("TrashService.purgeCollectionForever")(
+			purgeCollectionForever: traced("TrashService.purgeCollectionForever")(
 				function* (id: CollectionId, callerPrincipalId: PrincipalId) {
 					yield* Effect.annotateCurrentSpan({ "collection.id": id });
 					yield* requireOwnedDeletedCollection(
@@ -173,7 +174,7 @@ export const TrashServiceLive = Layer.effect(
 				},
 			),
 
-			purgeInstanceForever: Effect.fn("TrashService.purgeInstanceForever")(
+			purgeInstanceForever: traced("TrashService.purgeInstanceForever")(
 				function* (id: InstanceId, callerPrincipalId: PrincipalId) {
 					yield* Effect.annotateCurrentSpan({ "instance.id": id });
 					yield* requireOwnedDeletedInstance(

@@ -11,6 +11,7 @@ import {
 } from "#src/domain/errors.ts";
 import type { PrincipalId, UserId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	CryptoService,
 	type CryptoServiceShape,
@@ -63,7 +64,7 @@ interface HashedCredential {
 }
 
 /** Swaps a user's credential for one source in a single transaction. */
-const replaceCredential = Effect.fn("UserService.replaceCredential")(function* (
+const replaceCredential = traced("UserService.replaceCredential")(function* (
 	repo: UserRepositoryShape,
 	userId: UserId,
 	hashed: HashedCredential,
@@ -81,14 +82,14 @@ export const UserServiceLive = Layer.effect(
 		const db = yield* DatabaseClient;
 
 		return {
-			list: Effect.fn("UserService.list")(function* () {
+			list: traced("UserService.list")(function* () {
 				yield* Effect.logTrace("user.list");
 				const results = yield* repo.list();
 				yield* Effect.logTrace("user.list result", { count: results.length });
 				return results;
 			}),
 
-			findBySlug: Effect.fn("UserService.findBySlug")(function* (slug: Slug) {
+			findBySlug: traced("UserService.findBySlug")(function* (slug: Slug) {
 				yield* Effect.annotateCurrentSpan({ "user.slug": slug });
 				yield* Effect.logTrace("user.findBySlug", { slug });
 				const result = yield* repo
@@ -100,7 +101,7 @@ export const UserServiceLive = Layer.effect(
 				return result;
 			}),
 
-			findById: Effect.fn("UserService.findById")(function* (id: UserId) {
+			findById: traced("UserService.findById")(function* (id: UserId) {
 				yield* Effect.annotateCurrentSpan({ "user.id": id });
 				yield* Effect.logTrace("user.findById", { id });
 				const result = yield* repo
@@ -112,7 +113,7 @@ export const UserServiceLive = Layer.effect(
 				return result;
 			}),
 
-			create: Effect.fn("UserService.create")(function* (input: NewUser) {
+			create: traced("UserService.create")(function* (input: NewUser) {
 				yield* Effect.annotateCurrentSpan({ "user.slug": input.slug });
 				yield* Effect.logTrace("user.create", {
 					slug: input.slug,
@@ -144,7 +145,7 @@ export const UserServiceLive = Layer.effect(
 				return result;
 			}),
 
-			update: Effect.fn("UserService.update")(function* (
+			update: traced("UserService.update")(function* (
 				id: UserId,
 				input: UpdateUser,
 			) {
@@ -169,7 +170,7 @@ export const UserServiceLive = Layer.effect(
 				return result;
 			}),
 
-			addCredential: Effect.fn("UserService.addCredential")(function* (
+			addCredential: traced("UserService.addCredential")(function* (
 				userId: UserId,
 				credential: NewCredential,
 			) {
@@ -201,7 +202,7 @@ export const UserServiceLive = Layer.effect(
 				yield* Effect.logTrace("user.addCredential done", { userId });
 			}),
 
-			removeCredential: Effect.fn("UserService.removeCredential")(function* (
+			removeCredential: traced("UserService.removeCredential")(function* (
 				userId: UserId,
 				authSource: string,
 				authId: string,
@@ -218,7 +219,7 @@ export const UserServiceLive = Layer.effect(
 				yield* Effect.logTrace("user.removeCredential done", { userId });
 			}),
 
-			delete: Effect.fn("UserService.delete")(function* (id: UserId) {
+			delete: traced("UserService.delete")(function* (id: UserId) {
 				yield* Effect.annotateCurrentSpan({ "user.id": id });
 				yield* Effect.logTrace("user.delete", { id });
 				yield* repo
@@ -228,7 +229,7 @@ export const UserServiceLive = Layer.effect(
 				yield* Effect.logDebug("user.delete: deleted", { id });
 			}),
 
-			listAuthSources: Effect.fn("UserService.listAuthSources")(function* (
+			listAuthSources: traced("UserService.listAuthSources")(function* (
 				userId: UserId,
 			) {
 				yield* Effect.annotateCurrentSpan({ "user.id": userId });
@@ -236,7 +237,7 @@ export const UserServiceLive = Layer.effect(
 				return yield* repo.listAuthSources(userId);
 			}),
 
-			setCredential: Effect.fn("UserService.setCredential")(function* (
+			setCredential: traced("UserService.setCredential")(function* (
 				userId: UserId,
 				credential: NewCredential,
 			) {

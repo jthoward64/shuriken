@@ -7,13 +7,14 @@ import { DatabaseClient } from "#src/db/client.ts";
 import { davTombstone } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import type { CollectionId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { TombstoneRepository } from "./repository.ts";
 
 // ---------------------------------------------------------------------------
 // TombstoneRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-const findSinceRevision = Effect.fn("TombstoneRepository.findSinceRevision")(
+const findSinceRevision = traced("TombstoneRepository.findSinceRevision")(
 	function* (collectionId: CollectionId, sinceSyncRevision: number) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": collectionId,

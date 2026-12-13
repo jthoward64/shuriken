@@ -14,6 +14,7 @@ import type { IrComponent, IrDocument } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import { withTransaction } from "#src/db/transaction.ts";
 import { CollectionId, EntityId, type PrincipalId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { cancelInstances, mergeOrganizerUpdate } from "./attendee-merge.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import { patchPartstatOf, stripMethod } from "./itip-build.ts";
@@ -33,7 +34,7 @@ import type { ReplyComponent, ReplyStateKey } from "./types.ts";
  * REQUEST (RFC 6638 §4.1): update the recipient's copy with the same UID, or
  * place a new one in their schedule-default-calendar.
  */
-const autoApplyRequest = Effect.fn("SchedulingService.autoApplyRequest")(
+const autoApplyRequest = traced("SchedulingService.autoApplyRequest")(
 	function* (
 		deps: SchedulingDeps,
 		recipientPrincipalId: PrincipalId,
@@ -90,7 +91,7 @@ interface ReplyTarget {
 }
 
 /** `root` with one reply component applied, unchanged when it is stale or answers nothing on the organizer's copy */
-const applyIfNewer = Effect.fn("SchedulingService.applyIfNewer")(function* (
+const applyIfNewer = traced("SchedulingService.applyIfNewer")(function* (
 	target: ReplyTarget,
 	root: IrComponent,
 	rc: ReplyComponent,
@@ -126,7 +127,7 @@ const applyIfNewer = Effect.fn("SchedulingService.applyIfNewer")(function* (
  * carries, per instance and in SEQUENCE/DTSTAMP order (RFC 5546 §2.1.5). The
  * Schedule-Tag MUST stay stable (§3.2.10 organizer rule 1).
  */
-const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
+const autoApplyReply = traced("SchedulingService.autoApplyReply")(function* (
 	deps: SchedulingDeps,
 	organizerPrincipalId: PrincipalId,
 	replyDoc: IrDocument,
@@ -173,35 +174,33 @@ const autoApplyReply = Effect.fn("SchedulingService.autoApplyReply")(function* (
  * occurrences the CANCEL names. A cancellation is consequential, so the
  * Schedule-Tag changes.
  */
-const autoApplyCancel = Effect.fn("SchedulingService.autoApplyCancel")(
-	function* (
-		deps: SchedulingDeps,
-		recipientPrincipalId: PrincipalId,
-		cancelDoc: IrDocument,
-		uid: string,
-	) {
-		const sorOpt = yield* deps.repo.findSorByUid(recipientPrincipalId, uid);
-		if (Option.isNone(sorOpt)) {
-			return;
-		}
-		const treeOpt = yield* deps.componentRepo.loadTree(
-			EntityId(sorOpt.value.instance.entityId),
-			"icalendar",
-		);
-		if (Option.isNone(treeOpt)) {
-			return;
-		}
-		const zone = resolveCalendarZone({
-			collectionTzid: sorOpt.value.collection.timezoneTzid,
-		});
-		yield* updateExistingSor(
-			deps,
-			sorOpt.value.instance,
-			cancelInstances(treeOpt.value, cancelDoc.root, zone),
-			crypto.randomUUID(),
-		);
-	},
-);
+const autoApplyCancel = traced("SchedulingService.autoApplyCancel")(function* (
+	deps: SchedulingDeps,
+	recipientPrincipalId: PrincipalId,
+	cancelDoc: IrDocument,
+	uid: string,
+) {
+	const sorOpt = yield* deps.repo.findSorByUid(recipientPrincipalId, uid);
+	if (Option.isNone(sorOpt)) {
+		return;
+	}
+	const treeOpt = yield* deps.componentRepo.loadTree(
+		EntityId(sorOpt.value.instance.entityId),
+		"icalendar",
+	);
+	if (Option.isNone(treeOpt)) {
+		return;
+	}
+	const zone = resolveCalendarZone({
+		collectionTzid: sorOpt.value.collection.timezoneTzid,
+	});
+	yield* updateExistingSor(
+		deps,
+		sorOpt.value.instance,
+		cancelInstances(treeOpt.value, cancelDoc.root, zone),
+		crypto.randomUUID(),
+	);
+});
 
 /**
  * Automatically process a delivered message onto the recipient's calendars
@@ -210,7 +209,7 @@ const autoApplyCancel = Effect.fn("SchedulingService.autoApplyCancel")(
  * scheduling object resources (METHOD stripped, Schedule-Tag assigned), so
  * clients can read the tag back (RFC 6638 §3.2.10, §8.2).
  */
-const autoApply = Effect.fn("SchedulingService.autoApply")(function* (
+const autoApply = traced("SchedulingService.autoApply")(function* (
 	deps: SchedulingDeps,
 	recipientPrincipalId: PrincipalId,
 	itipDoc: IrDocument,
@@ -245,40 +244,40 @@ export type InboxDelivery = "delivered" | "no-inbox" | "refused";
  * rewrite or cancel an event they do not organize, so it is refused; a UID
  * the recipient has no copy of, and every other method, passes.
  */
-const fromCurrentOrganizer = Effect.fn(
-	"SchedulingService.fromCurrentOrganizer",
-)(function* (
-	deps: SchedulingDeps,
-	recipientPrincipalId: PrincipalId,
-	itipDoc: IrDocument,
-	uid: string,
-) {
-	const method = getMethod(itipDoc);
-	if (method !== "REQUEST" && method !== "CANCEL") {
-		return true;
-	}
-	const sorOpt = yield* deps.repo.findSorByUid(recipientPrincipalId, uid);
-	if (Option.isNone(sorOpt)) {
-		return true;
-	}
-	const stored = yield* deps.componentRepo.loadTree(
-		EntityId(sorOpt.value.instance.entityId),
-		"icalendar",
-	);
-	const storedOrganizer = Option.flatMap(stored, (root) =>
-		Option.fromNullishOr(
-			extractOrganizerCalAddress({ kind: "icalendar", root }),
-		),
-	);
-	const incoming = extractOrganizerCalAddress(itipDoc);
-	return Option.match(storedOrganizer, {
-		onNone: () => true,
-		onSome: (o) => o.toLowerCase() === incoming?.toLowerCase(),
-	});
-});
+const fromCurrentOrganizer = traced("SchedulingService.fromCurrentOrganizer")(
+	function* (
+		deps: SchedulingDeps,
+		recipientPrincipalId: PrincipalId,
+		itipDoc: IrDocument,
+		uid: string,
+	) {
+		const method = getMethod(itipDoc);
+		if (method !== "REQUEST" && method !== "CANCEL") {
+			return true;
+		}
+		const sorOpt = yield* deps.repo.findSorByUid(recipientPrincipalId, uid);
+		if (Option.isNone(sorOpt)) {
+			return true;
+		}
+		const stored = yield* deps.componentRepo.loadTree(
+			EntityId(sorOpt.value.instance.entityId),
+			"icalendar",
+		);
+		const storedOrganizer = Option.flatMap(stored, (root) =>
+			Option.fromNullishOr(
+				extractOrganizerCalAddress({ kind: "icalendar", root }),
+			),
+		);
+		const incoming = extractOrganizerCalAddress(itipDoc);
+		return Option.match(storedOrganizer, {
+			onNone: () => true,
+			onSome: (o) => o.toLowerCase() === incoming?.toLowerCase(),
+		});
+	},
+);
 
 /** Deliver an iTIP doc to a principal's inbox, then auto-process it */
-export const deliverToInbox = Effect.fn("SchedulingService.deliverToInbox")(
+export const deliverToInbox = traced("SchedulingService.deliverToInbox")(
 	function* (
 		deps: SchedulingDeps,
 		recipientPrincipalId: PrincipalId,

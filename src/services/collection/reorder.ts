@@ -8,6 +8,7 @@ import {
 	type PrincipalId,
 	type UuidString,
 } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	ExternalCalendarRepository,
 	type ExternalCalendarRepositoryShape,
@@ -46,7 +47,7 @@ export interface ReorderParams {
 }
 
 /** Pairs a collection with the sort kind its origin implies. */
-const classifyCollection = Effect.fn("collection.reorder.classify")(function* (
+const classifyCollection = traced("collection.reorder.classify")(function* (
 	extRepo: ExternalCalendarRepositoryShape,
 	row: { readonly id: UuidString; readonly autoManagedKind: string | null },
 ) {

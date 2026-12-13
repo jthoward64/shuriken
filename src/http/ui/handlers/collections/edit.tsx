@@ -24,6 +24,7 @@ import { buildNavContext } from "#src/http/ui/helpers/nav-context.ts";
 import { buildSharePanelData } from "#src/http/ui/helpers/share-panel.ts";
 import { CollectionEditPage } from "#src/http/ui/view/pages/collections.tsx";
 import { renderFragment, renderPage } from "#src/http/ui/view/shell/render.tsx";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 import { PrincipalService } from "#src/services/principal/index.ts";
@@ -34,7 +35,7 @@ import type { ShareLinkService } from "#src/services/share-link/service.ts";
 // ---------------------------------------------------------------------------
 
 // The owner's label: a user principal when the id names one, else the group principal
-const resolveOwner = Effect.fn("ui.collections.edit.owner")(function* (
+const resolveOwner = traced("ui.collections.edit.owner")(function* (
 	ownerPrincipalId: PrincipalId,
 ) {
 	const principalService = yield* PrincipalService;

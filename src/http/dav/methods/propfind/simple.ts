@@ -5,7 +5,7 @@
 // The PROPFIND branches that build a small, fixed property set
 // ---------------------------------------------------------------------------
 
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import { type ClarkName, cn } from "#src/data/ir.ts";
 import { GroupId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
@@ -14,6 +14,7 @@ import {
 	splitPropstats,
 } from "#src/http/dav/methods/instance-props.ts";
 import type { DavResponse } from "#src/http/dav/xml/multistatus.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 import {
@@ -69,7 +70,7 @@ export const rootResponses = (
  * resource; Depth:1 enumerates every (non-deleted) user principal so client UIs
  * can populate principal pickers.
  */
-export const principalCollectionResponses = Effect.fn(
+export const principalCollectionResponses = traced(
 	"dav.propfind.principalCollection",
 )(function* (ctx: PropfindContext) {
 	const responses: Array<DavResponse> = [
@@ -114,66 +115,64 @@ export const principalCollectionResponses = Effect.fn(
  * typed collections. Authorized via the owning principal's ACL, since the home
  * has no ACL row of its own.
  */
-export const collectionHomeResponses = Effect.fn("dav.propfind.home")(
-	function* (
-		path: Extract<ResolvedDavPath, { kind: "collectionHome" }>,
-		ctx: PropfindContext,
-	) {
-		const acl = yield* AclService;
-		yield* acl.check(
-			ctx.actingPrincipalId,
-			path.principalId,
-			"principal",
-			"DAV:read",
-		);
-		const homePrivileges = yield* acl.currentUserPrivileges(
-			ctx.actingPrincipalId,
-			path.principalId,
-			"principal",
-		);
-		const homeProps: Record<ClarkName, unknown> = {
-			// An ordinary WebDAV collection, NOT a calendar/addressbook —
-			// those resourcetypes belong on the members beneath it.
-			[RESOURCETYPE]: { [cn(DAV_NS, "collection")]: "" },
-			[DISPLAYNAME]: COLLECTION_HOME_DISPLAYNAME[path.namespace],
-			[DAV_OWNER]: {
-				[cn(DAV_NS, "href")]: `${ctx.davRoot}/principals/${path.principalId}/`,
-			},
-			[CURRENT_USER_PRINCIPAL]: {
-				[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
-			},
-			[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(homePrivileges),
-		};
-		// Draft section 5: a home-set supports content updates, so a client can
-		// learn about a calendar being added or removed
-		yield* addPushProps(
-			homeProps,
-			{ kind: "home", id: path.principalId, namespace: path.namespace },
-			ctx.request,
-		);
-		const responses: Array<DavResponse> = [
-			{
-				href: `${ctx.davRoot}/principals/${path.principalSeg}/${path.namespace}/`,
-				propstats: splitPropstats(homeProps, ctx.request),
-			},
-		];
-		if (ctx.depth === 0) {
-			return responses;
-		}
-		const collSvc = yield* CollectionService;
-		for (const coll of yield* collSvc.listByOwner(path.principalId)) {
-			if (namespaceOf(coll.collectionType) === path.namespace) {
-				responses.push(
-					yield* collectionMemberResponse(coll, path.principalSeg, ctx),
-				);
-			}
-		}
+export const collectionHomeResponses = traced("dav.propfind.home")(function* (
+	path: Extract<ResolvedDavPath, { kind: "collectionHome" }>,
+	ctx: PropfindContext,
+) {
+	const acl = yield* AclService;
+	yield* acl.check(
+		ctx.actingPrincipalId,
+		path.principalId,
+		"principal",
+		"DAV:read",
+	);
+	const homePrivileges = yield* acl.currentUserPrivileges(
+		ctx.actingPrincipalId,
+		path.principalId,
+		"principal",
+	);
+	const homeProps: Record<ClarkName, unknown> = {
+		// An ordinary WebDAV collection, NOT a calendar/addressbook —
+		// those resourcetypes belong on the members beneath it.
+		[RESOURCETYPE]: { [cn(DAV_NS, "collection")]: "" },
+		[DISPLAYNAME]: COLLECTION_HOME_DISPLAYNAME[path.namespace],
+		[DAV_OWNER]: {
+			[cn(DAV_NS, "href")]: `${ctx.davRoot}/principals/${path.principalId}/`,
+		},
+		[CURRENT_USER_PRINCIPAL]: {
+			[cn(DAV_NS, "href")]: ctx.actingPrincipalHref,
+		},
+		[CURRENT_USER_PRIVILEGE_SET]: buildPrivilegeSet(homePrivileges),
+	};
+	// Draft section 5: a home-set supports content updates, so a client can
+	// learn about a calendar being added or removed
+	yield* addPushProps(
+		homeProps,
+		{ kind: "home", id: path.principalId, namespace: path.namespace },
+		ctx.request,
+	);
+	const responses: Array<DavResponse> = [
+		{
+			href: `${ctx.davRoot}/principals/${path.principalSeg}/${path.namespace}/`,
+			propstats: splitPropstats(homeProps, ctx.request),
+		},
+	];
+	if (ctx.depth === 0) {
 		return responses;
-	},
-);
+	}
+	const collSvc = yield* CollectionService;
+	for (const coll of yield* collSvc.listByOwner(path.principalId)) {
+		if (namespaceOf(coll.collectionType) === path.namespace) {
+			responses.push(
+				yield* collectionMemberResponse(coll, path.principalSeg, ctx),
+			);
+		}
+	}
+	return responses;
+});
 
 /** RFC 3744 §4.3: group principals expose DAV:group-member-set. */
-export const groupResponses = Effect.fn("dav.propfind.group")(function* (
+export const groupResponses = traced("dav.propfind.group")(function* (
 	path: Extract<ResolvedDavPath, { kind: "group" }>,
 	ctx: PropfindContext,
 ) {
@@ -209,7 +208,7 @@ export const groupResponses = Effect.fn("dav.propfind.group")(function* (
 	] satisfies ReadonlyArray<DavResponse>;
 });
 
-export const instanceResponses = Effect.fn("dav.propfind.instance")(function* (
+export const instanceResponses = traced("dav.propfind.instance")(function* (
 	path: Extract<ResolvedDavPath, { kind: "instance" }>,
 	ctx: PropfindContext,
 ) {

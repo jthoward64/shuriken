@@ -18,6 +18,7 @@ import type { HttpRequestContext } from "#src/http/context.ts";
 import { sanitizeReturnTo } from "#src/http/ui/handlers/auth/helpers.ts";
 import { requireAuthenticated } from "#src/http/ui/helpers/auth-guard.ts";
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 
@@ -27,7 +28,7 @@ import { CollectionService } from "#src/services/collection/index.ts";
 
 // Editing a collection's properties needs write-properties on it, or admin
 // rights on either virtual directory
-const authorizeEdit = Effect.fn("ui.collections.update.authorize")(function* (
+const authorizeEdit = traced("ui.collections.update.authorize")(function* (
 	callerPrincipalId: PrincipalId,
 	collectionId: CollectionId,
 ) {

@@ -27,6 +27,7 @@ import {
 	pushResourcesDrained,
 	trackDuration,
 } from "#src/observability/metrics.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type DeliveryOutcome,
 	deliverPushMessage,
@@ -121,7 +122,7 @@ export const mergeOutbox = (
 };
 
 /** The subscriptions a merged update should reach */
-const recipientsFor = Effect.fn("push.recipients")(function* (
+const recipientsFor = traced("push.recipients")(function* (
 	update: MergedUpdate,
 	now: Temporal.Instant,
 ) {
@@ -144,7 +145,7 @@ const recipientsFor = Effect.fn("push.recipients")(function* (
 });
 
 /** Records what an attempt means for the subscription's future */
-const applyOutcome = Effect.fn("push.applyOutcome")(function* (
+const applyOutcome = traced("push.applyOutcome")(function* (
 	subscription: PushSubscriptionRow,
 	outcome: DeliveryOutcome,
 ) {
@@ -171,7 +172,7 @@ const applyOutcome = Effect.fn("push.applyOutcome")(function* (
 });
 
 /** Builds and sends one merged update to one subscription */
-const sendTo = Effect.fn("push.sendTo")(function* (
+const sendTo = traced("push.sendTo")(function* (
 	update: MergedUpdate,
 	subscription: PushSubscriptionRow,
 	topic: string,
@@ -198,7 +199,7 @@ const sendTo = Effect.fn("push.sendTo")(function* (
 });
 
 /** An attempt that never reached a push service at all: bad keys, DNS, TLS */
-const recordDeliveryError = Effect.fn("push.recordDeliveryError")(function* (
+const recordDeliveryError = traced("push.recordDeliveryError")(function* (
 	subscriptionId: PushSubscriptionId,
 	cause: unknown,
 ) {
@@ -216,7 +217,7 @@ const recordDeliveryError = Effect.fn("push.recordDeliveryError")(function* (
  * One pass: claim what is pending, merge it, and deliver. Returns the number
  * of resources claimed so the caller can tell a full batch from a quiet one.
  */
-export const drainOnce = Effect.fn("push.drainOnce")(function* () {
+export const drainOnce = traced("push.drainOnce")(function* () {
 	const config = yield* AppConfigService;
 	const repo = yield* PushRepository;
 	const push = yield* PushService;

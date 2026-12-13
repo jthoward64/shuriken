@@ -17,7 +17,7 @@
 // spells out in expanded form.
 // ---------------------------------------------------------------------------
 
-import { Effect } from "effect";
+import type { Effect } from "effect";
 import {
 	allocBytes,
 	type CryptoBytes,
@@ -25,6 +25,7 @@ import {
 	randomBytes,
 	utf8Bytes,
 } from "#src/data/bytes.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { PushCryptoError } from "#src/services/push/errors.ts";
 import {
 	exportPublicKeyRaw,
@@ -106,7 +107,7 @@ export interface WebPushEncryptionInput {
  * the RFC 8188 header (salt, record size, server public key) followed by the
  * single encrypted record, ready to POST to the push resource.
  */
-export const encryptWebPushPayload = Effect.fn("push.encrypt")(function* (
+export const encryptWebPushPayload = traced("push.encrypt")(function* (
 	input: WebPushEncryptionInput,
 ) {
 	const salt = input.salt ?? randomBytes(SALT_BYTES);

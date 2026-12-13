@@ -22,7 +22,7 @@ import {
 import { isHtmxRequest } from "#src/http/ui/helpers/htmx.ts";
 import { FormErrors } from "#src/http/ui/view/components/form/form.tsx";
 import { renderFragment } from "#src/http/ui/view/shell/render.tsx";
-
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { AclRepository } from "#src/services/acl/repository.ts";
 import { PrincipalService } from "#src/services/principal/index.ts";
@@ -33,7 +33,7 @@ import { UserService } from "#src/services/user/index.ts";
 // ---------------------------------------------------------------------------
 
 // Editing someone else needs write-properties, on the users directory or on that principal
-const authorizeEdit = Effect.fn("ui.users.update.authorize")(function* (
+const authorizeEdit = traced("ui.users.update.authorize")(function* (
 	callerPrincipalId: PrincipalId,
 	targetPrincipalId: PrincipalId,
 ) {
@@ -57,7 +57,7 @@ const authorizeEdit = Effect.fn("ui.users.update.authorize")(function* (
 // The submitted role, honoured only when a super_admin changes someone's current
 // one. Anyone else's submission is silently ignored to keep the form failure mode
 // quiet for non-priv users.
-const roleChange = Effect.fn("ui.users.update.roleChange")(function* (
+const roleChange = traced("ui.users.update.roleChange")(function* (
 	callerPrincipalId: PrincipalId,
 	currentRole: string,
 	submitted: string | undefined,
@@ -71,7 +71,7 @@ const roleChange = Effect.fn("ui.users.update.roleChange")(function* (
 });
 
 // Renaming is a directory-level change, so it needs DAV:unbind on the users directory
-const renameSlug = Effect.fn("ui.users.update.renameSlug")(function* (
+const renameSlug = traced("ui.users.update.renameSlug")(function* (
 	callerPrincipalId: PrincipalId,
 	targetPrincipalId: PrincipalId,
 	slug: Slug,

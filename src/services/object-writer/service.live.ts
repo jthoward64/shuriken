@@ -15,6 +15,7 @@ import { conflict, forbidden } from "#src/domain/errors.ts";
 import { CollectionId, EntityId, InstanceId } from "#src/domain/ids.ts";
 import { Slug } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { fireAndForgetBirthdayRegenerate } from "#src/services/birthday/event-hook.ts";
 import type { BirthdayService } from "#src/services/birthday/service.ts";
@@ -74,7 +75,7 @@ interface Prepared {
 }
 
 /** Cache the document's VTIMEZONE definitions; RFC 5545 §3.6.5 LAST-MODIFIED conflicts are the repository's */
-const cacheVtimezones = Effect.fn("ObjectWriter.cacheVtimezones")(function* (
+const cacheVtimezones = traced("ObjectWriter.cacheVtimezones")(function* (
 	doc: IrDocument,
 ) {
 	const tzRepo = yield* CalTimezoneRepository;
@@ -88,7 +89,7 @@ const cacheVtimezones = Effect.fn("ObjectWriter.cacheVtimezones")(function* (
 });
 
 /** Normalise, validate and canonically encode `doc`, noting whether it differs from what the caller sent */
-const prepare = Effect.fn("ObjectWriter.prepare")(function* (
+const prepare = traced("ObjectWriter.prepare")(function* (
 	doc: IrDocument,
 	sent: IrDocument,
 ) {
@@ -116,7 +117,7 @@ const prepare = Effect.fn("ObjectWriter.prepare")(function* (
 });
 
 /** Refuse a write the collection cannot take: a scheduling Inbox/Outbox, a server-managed or subscribed collection, or a component type it does not support */
-const checkCollectionAccepts = Effect.fn("ObjectWriter.checkCollectionAccepts")(
+const checkCollectionAccepts = traced("ObjectWriter.checkCollectionAccepts")(
 	function* (collection: CollectionRow, prepared: Prepared) {
 		yield* checkNotSchedulingCollection(collection);
 		if (yield* isReadOnlyCollectionRow(collection)) {
@@ -136,7 +137,7 @@ const uidConflict = (entityType: EntityType) =>
 	);
 
 /** UID uniqueness for a new resource: within the collection (RFC 4791 §5.3.2, RFC 6352 §5.1), and across the principal's calendars for a scheduling object (RFC 6638 §3.2.4.1) */
-const checkNewUid = Effect.fn("ObjectWriter.checkNewUid")(function* (
+const checkNewUid = traced("ObjectWriter.checkNewUid")(function* (
 	input: ObjectPut,
 	collectionId: CollectionId,
 	prepared: Prepared,
@@ -158,7 +159,7 @@ const checkNewUid = Effect.fn("ObjectWriter.checkNewUid")(function* (
 });
 
 /** UID uniqueness on replace: a changed UID must not collide with another resource in the collection */
-const checkReplacedUid = Effect.fn("ObjectWriter.checkReplacedUid")(function* (
+const checkReplacedUid = traced("ObjectWriter.checkReplacedUid")(function* (
 	instance: InstanceRow,
 	prepared: Prepared,
 ) {
@@ -183,7 +184,7 @@ const checkReplacedUid = Effect.fn("ObjectWriter.checkReplacedUid")(function* (
 });
 
 /** Insert the entity, its component tree and the instance row */
-const insertResource = Effect.fn("ObjectWriter.insertResource")(function* (
+const insertResource = traced("ObjectWriter.insertResource")(function* (
 	collectionId: CollectionId,
 	slug: Slug,
 	prepared: Prepared,
@@ -209,7 +210,7 @@ const insertResource = Effect.fn("ObjectWriter.insertResource")(function* (
 });
 
 /** Replace an entity's component tree and refresh its instance row */
-const replaceResource = Effect.fn("ObjectWriter.replaceResource")(function* (
+const replaceResource = traced("ObjectWriter.replaceResource")(function* (
 	instance: InstanceRow,
 	prepared: Prepared,
 ) {
@@ -234,7 +235,7 @@ const replaceResource = Effect.fn("ObjectWriter.replaceResource")(function* (
 });
 
 /** The stored component tree of an instance, as a document */
-const loadStoredDoc = Effect.fn("ObjectWriter.loadStoredDoc")(function* (
+const loadStoredDoc = traced("ObjectWriter.loadStoredDoc")(function* (
 	instance: InstanceRow,
 ) {
 	const componentRepo = yield* ComponentRepository;
@@ -246,7 +247,7 @@ const loadStoredDoc = Effect.fn("ObjectWriter.loadStoredDoc")(function* (
 });
 
 /** Work that follows the commit: the RRULE index, the birthday calendar, and implicit scheduling (RFC 6638 §3.2) */
-const afterWrite = Effect.fn("ObjectWriter.afterWrite")(function* (
+const afterWrite = traced("ObjectWriter.afterWrite")(function* (
 	input: ObjectPut,
 	written: {
 		readonly entityId: EntityId;
@@ -277,7 +278,7 @@ const afterWrite = Effect.fn("ObjectWriter.afterWrite")(function* (
 });
 
 /** The ETag to report: the stored one, unless the server added to what was sent or scheduling has since rewritten it */
-const reportableEtag = Effect.fn("ObjectWriter.reportableEtag")(function* (
+const reportableEtag = traced("ObjectWriter.reportableEtag")(function* (
 	instanceId: InstanceId,
 	prepared: Prepared,
 ) {
@@ -291,7 +292,7 @@ const reportableEtag = Effect.fn("ObjectWriter.reportableEtag")(function* (
 		: Option.none<ETag>();
 });
 
-const create = Effect.fn("ObjectWriter.create")(function* (
+const create = traced("ObjectWriter.create")(function* (
 	input: ObjectPut & { readonly target: { readonly kind: "create" } },
 ) {
 	const { collectionId, slug } = input.target;
@@ -343,7 +344,7 @@ const create = Effect.fn("ObjectWriter.create")(function* (
 	return result;
 });
 
-const replace = Effect.fn("ObjectWriter.replace")(function* (
+const replace = traced("ObjectWriter.replace")(function* (
 	input: ObjectPut & { readonly target: { readonly kind: "replace" } },
 ) {
 	const { instance } = input.target;
@@ -422,7 +423,7 @@ const replace = Effect.fn("ObjectWriter.replace")(function* (
 	return result;
 });
 
-const put = Effect.fn("ObjectWriter.put")(function* (input: ObjectPut) {
+const put = traced("ObjectWriter.put")(function* (input: ObjectPut) {
 	const { target } = input;
 	return target.kind === "create"
 		? yield* create({ ...input, target })
@@ -430,7 +431,7 @@ const put = Effect.fn("ObjectWriter.put")(function* (input: ObjectPut) {
 });
 
 /** Schedule the CANCEL or REPLY a calendar object's removal sends (RFC 6638 §3.2.2.3, §3.2.3.2), once the remover is allowed to send it; delivery is best effort, so it never blocks the delete */
-const scheduleRemoval = Effect.fn("ObjectWriter.scheduleRemoval")(function* (
+const scheduleRemoval = traced("ObjectWriter.scheduleRemoval")(function* (
 	input: ObjectRemove,
 ) {
 	const stored = yield* loadStoredDoc(input.instance);
@@ -456,9 +457,7 @@ const scheduleRemoval = Effect.fn("ObjectWriter.scheduleRemoval")(function* (
 	);
 });
 
-const remove = Effect.fn("ObjectWriter.remove")(function* (
-	input: ObjectRemove,
-) {
+const remove = traced("ObjectWriter.remove")(function* (input: ObjectRemove) {
 	const collectionId = CollectionId(input.instance.collectionId);
 	const acl = yield* AclService;
 	yield* acl.check(

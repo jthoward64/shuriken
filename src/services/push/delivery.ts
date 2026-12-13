@@ -22,6 +22,7 @@ import { Context, Effect, Layer } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { type CryptoBytes, utf8Bytes } from "#src/data/bytes.ts";
 import { InternalError } from "#src/domain/errors.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	isBlockedAddress,
 	NetworkGuardService,
@@ -73,7 +74,7 @@ export interface PushDelivery {
 }
 
 /** Rejects a host that resolves to nothing, or to an address we do not dial */
-const assertHostAllowed = Effect.fn("push.assertHostAllowed")(function* (
+const assertHostAllowed = traced("push.assertHostAllowed")(function* (
 	hostname: string,
 ) {
 	const config = yield* AppConfigService;
@@ -118,7 +119,7 @@ const classify = (status: number): DeliveryOutcome => {
 };
 
 /** The subscription's key material, rejected here if it is unusable */
-const subscriptionKeys = Effect.fn("push.subscriptionKeys")(function* (
+const subscriptionKeys = traced("push.subscriptionKeys")(function* (
 	subscription: PushSubscriptionRow,
 ) {
 	return {
@@ -135,7 +136,7 @@ const subscriptionKeys = Effect.fn("push.subscriptionKeys")(function* (
 	};
 });
 
-const buildHeaders = Effect.fn("push.buildHeaders")(function* (
+const buildHeaders = traced("push.buildHeaders")(function* (
 	delivery: PushDelivery,
 	endpoint: URL,
 	signer: VapidSigner,
@@ -161,7 +162,7 @@ const buildHeaders = Effect.fn("push.buildHeaders")(function* (
 });
 
 /** Encrypts the message body for one subscription */
-const encryptFor = Effect.fn("push.encryptFor")(function* (
+const encryptFor = traced("push.encryptFor")(function* (
 	subscription: PushSubscriptionRow,
 	body: string,
 ) {
@@ -195,7 +196,7 @@ export class PushTransport extends Context.Service<
  * Encrypts, signs and hands one push message to the transport. The result says
  * what the worker should do with the subscription next.
  */
-export const deliverPushMessage = Effect.fn("push.deliver")(function* (
+export const deliverPushMessage = traced("push.deliver")(function* (
 	delivery: PushDelivery,
 	signer: VapidSigner,
 ) {
@@ -213,7 +214,7 @@ export const deliverPushMessage = Effect.fn("push.deliver")(function* (
  * The live transport: POSTs to the push resource, following redirects by hand
  * so every hop's host is checked before a connection is made.
  */
-const sendOverHttp = Effect.fn("push.transport.send")(function* (
+const sendOverHttp = traced("push.transport.send")(function* (
 	startEndpoint: URL,
 	headers: Headers,
 	payload: CryptoBytes,

@@ -21,6 +21,7 @@ import { EntityId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_OK } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
@@ -111,7 +112,7 @@ const encodeDocument = (
 	doc.kind === "icalendar" ? encodeICalendar(doc) : encodeVCard(doc);
 
 /** Loads the component tree a stored instance must have for GET to serve it */
-const requireComponentTree = Effect.fn("dav.get.tree")(function* (
+const requireComponentTree = traced("dav.get.tree")(function* (
 	instance: InstanceRow,
 	entityType: EntityType,
 ) {
@@ -145,7 +146,7 @@ interface DocumentRequest {
  * RFC 7809 §3.1.3 timezone-by-reference stripping, free-busy redaction for a
  * caller without DAV:read, and an RFC 6352 vCard 3.0 downgrade.
  */
-const buildResponseDocument = Effect.fn("dav.get.document")(function* ({
+const buildResponseDocument = traced("dav.get.document")(function* ({
 	root,
 	entityType,
 	ctx,

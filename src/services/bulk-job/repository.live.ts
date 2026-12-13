@@ -8,6 +8,7 @@ import { bulkJob } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { UuidString } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type BulkJobCompletion,
 	type BulkJobProgress,
@@ -19,7 +20,7 @@ import {
 // BulkJobRepository — Drizzle implementation
 // ---------------------------------------------------------------------------
 
-const create = Effect.fn("BulkJobRepository.create")(
+const create = traced("BulkJobRepository.create")(
 	function* (input: NewBulkJob) {
 		yield* Effect.annotateCurrentSpan({
 			"bulk_job.kind": input.kind,
@@ -53,7 +54,7 @@ const create = Effect.fn("BulkJobRepository.create")(
 	),
 );
 
-const findById = Effect.fn("BulkJobRepository.findById")(
+const findById = traced("BulkJobRepository.findById")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "bulk_job.id": id });
 		const rows = yield* runDbQuery((db) =>
@@ -66,7 +67,7 @@ const findById = Effect.fn("BulkJobRepository.findById")(
 	),
 );
 
-const markRunning = Effect.fn("BulkJobRepository.markRunning")(
+const markRunning = traced("BulkJobRepository.markRunning")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "bulk_job.id": id });
 		return yield* runDbQuery((db) =>
@@ -81,7 +82,7 @@ const markRunning = Effect.fn("BulkJobRepository.markRunning")(
 	),
 );
 
-const updateProgress = Effect.fn("BulkJobRepository.updateProgress")(
+const updateProgress = traced("BulkJobRepository.updateProgress")(
 	function* (id: UuidString, progress: BulkJobProgress) {
 		yield* Effect.annotateCurrentSpan({ "bulk_job.id": id });
 		return yield* runDbQuery((db) =>
@@ -101,7 +102,7 @@ const updateProgress = Effect.fn("BulkJobRepository.updateProgress")(
 	),
 );
 
-const complete = Effect.fn("BulkJobRepository.complete")(
+const complete = traced("BulkJobRepository.complete")(
 	function* (id: UuidString, completion: BulkJobCompletion) {
 		yield* Effect.annotateCurrentSpan({ "bulk_job.id": id });
 		return yield* runDbQuery((db) =>
@@ -125,7 +126,7 @@ const complete = Effect.fn("BulkJobRepository.complete")(
 	),
 );
 
-const fail = Effect.fn("BulkJobRepository.fail")(
+const fail = traced("BulkJobRepository.fail")(
 	function* (id: UuidString, message: string) {
 		yield* Effect.annotateCurrentSpan({ "bulk_job.id": id });
 		return yield* runDbQuery((db) =>
@@ -140,7 +141,7 @@ const fail = Effect.fn("BulkJobRepository.fail")(
 	),
 );
 
-const clearBlob = Effect.fn("BulkJobRepository.clearBlob")(
+const clearBlob = traced("BulkJobRepository.clearBlob")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "bulk_job.id": id });
 		return yield* runDbQuery((db) =>
@@ -155,7 +156,7 @@ const clearBlob = Effect.fn("BulkJobRepository.clearBlob")(
 	),
 );
 
-const listExpiredBlobs = Effect.fn("BulkJobRepository.listExpiredBlobs")(
+const listExpiredBlobs = traced("BulkJobRepository.listExpiredBlobs")(
 	function* (now: Temporal.Instant) {
 		return yield* runDbQuery((db) =>
 			db
@@ -171,7 +172,7 @@ const listExpiredBlobs = Effect.fn("BulkJobRepository.listExpiredBlobs")(
 	),
 );
 
-const failStaleRunning = Effect.fn("BulkJobRepository.failStaleRunning")(
+const failStaleRunning = traced("BulkJobRepository.failStaleRunning")(
 	function* (cutoff: Temporal.Instant) {
 		return yield* runDbQuery((db) =>
 			db

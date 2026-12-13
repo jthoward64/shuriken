@@ -32,6 +32,7 @@ import {
 	repoQueryDurationMs,
 	trackDuration,
 } from "#src/observability/metrics.ts";
+import { traced } from "#src/observability/traced.ts";
 import { ComponentRepository } from "./repository.ts";
 
 // ---------------------------------------------------------------------------
@@ -315,7 +316,7 @@ const compDuration = repoQueryDurationMs.pipe(
 const opDuration = (operation: string) =>
 	compDuration.pipe(Metric.withAttributes({ "repo.operation": operation }));
 
-const insertTree = Effect.fn("ComponentRepository.insertTree")(
+const insertTree = traced("ComponentRepository.insertTree")(
 	function* (entityId: EntityId, root: IrComponent) {
 		yield* Effect.annotateCurrentSpan({ "entity.id": entityId });
 		yield* Effect.logTrace("repo.component.insertTree", { entityId });
@@ -478,7 +479,7 @@ const assembleTree = (
 	);
 };
 
-const loadTree = Effect.fn("ComponentRepository.loadTree")(
+const loadTree = traced("ComponentRepository.loadTree")(
 	function* (entityId: EntityId, entityType: EntityType) {
 		yield* Effect.annotateCurrentSpan({
 			"entity.id": entityId,
@@ -515,7 +516,7 @@ const loadTree = Effect.fn("ComponentRepository.loadTree")(
 // loadTreesByIds — batch variant: 2 concurrent queries for any number of entities
 // ---------------------------------------------------------------------------
 
-const loadTreesByIds = Effect.fn("ComponentRepository.loadTreesByIds")(
+const loadTreesByIds = traced("ComponentRepository.loadTreesByIds")(
 	function* (entityIds: ReadonlyArray<EntityId>, entityType: EntityType) {
 		yield* Effect.annotateCurrentSpan({
 			"entity.count": entityIds.length,
@@ -585,7 +586,7 @@ const loadTreesByIds = Effect.fn("ComponentRepository.loadTreesByIds")(
 // deleteByEntity — soft-delete all component rows for an entity
 // ---------------------------------------------------------------------------
 
-const deleteByEntity = Effect.fn("ComponentRepository.deleteByEntity")(
+const deleteByEntity = traced("ComponentRepository.deleteByEntity")(
 	function* (entityId: EntityId) {
 		yield* Effect.annotateCurrentSpan({ "entity.id": entityId });
 		yield* Effect.logTrace("repo.component.deleteByEntity", { entityId });

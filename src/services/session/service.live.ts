@@ -4,6 +4,7 @@
 import { Effect, Layer, Option, Redacted } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import type { AuthenticatedPrincipal } from "#src/domain/types/dav.ts";
+import { traced } from "#src/observability/traced.ts";
 import type {
 	SessionAuth,
 	SessionRepositoryShape,
@@ -22,7 +23,7 @@ import {
 const SECONDS_PER_DAY = 86_400;
 
 /** Mint an opaque session token, storing only its hash */
-const createSession = Effect.fn("session.create")(function* (
+const createSession = traced("session.create")(function* (
 	repo: SessionRepositoryShape,
 	ttlSeconds: number,
 	input: CreateSessionInput,
@@ -41,7 +42,7 @@ const createSession = Effect.fn("session.create")(function* (
 });
 
 /** Refresh the session's last-seen stamp; a failure never invalidates the session */
-const touchSession = Effect.fn("session.touch")(function* (
+const touchSession = traced("session.touch")(function* (
 	repo: SessionRepositoryShape,
 	auth: SessionAuth,
 	now: Temporal.Instant,
@@ -55,7 +56,7 @@ const touchSession = Effect.fn("session.touch")(function* (
 });
 
 /** Resolve a session token to its authenticated principal, if it is still live */
-const validateSession = Effect.fn("session.validate")(function* (
+const validateSession = traced("session.validate")(function* (
 	repo: SessionRepositoryShape,
 	token: Redacted.Redacted<string>,
 ) {
@@ -71,7 +72,7 @@ const validateSession = Effect.fn("session.validate")(function* (
 });
 
 /** Delete the session behind a token (logout) */
-const revokeSession = Effect.fn("session.revoke")(function* (
+const revokeSession = traced("session.revoke")(function* (
 	repo: SessionRepositoryShape,
 	token: Redacted.Redacted<string>,
 ) {

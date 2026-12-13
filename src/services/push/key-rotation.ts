@@ -16,6 +16,7 @@
 
 import { Effect, Option } from "effect";
 import { AppConfigService } from "#src/config.ts";
+import { traced } from "#src/observability/traced.ts";
 import { deliverPushMessage } from "#src/services/push/delivery.ts";
 import { buildKeyRotationMessage } from "#src/services/push/message.ts";
 import { PushRepository } from "#src/services/push/repository.ts";
@@ -30,7 +31,7 @@ import { makeVapidSigner } from "#src/services/push/webpush/vapid.ts";
  * property, and it is signed with the *old* key - the new one would be
  * rejected by the very subscriptions it is meant to reach.
  */
-export const broadcastKeyRotation = Effect.fn("push.broadcastKeyRotation")(
+export const broadcastKeyRotation = traced("push.broadcastKeyRotation")(
 	function* () {
 		const push = yield* PushService;
 		const oldKey = Option.getOrUndefined(push.rotatedFrom);

@@ -29,6 +29,7 @@ import {
 	ScheduleMessageId,
 	UserId,
 } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { CollectionRow } from "#src/services/collection/repository.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
 import { MailMessageSchema } from "#src/services/mailer/service.ts";
@@ -46,7 +47,7 @@ import type {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const findPrincipalByCalAddress = Effect.fn(
+const findPrincipalByCalAddress = traced(
 	"SchedulingRepository.findPrincipalByCalAddress",
 )(
 	function* (calAddress: string) {
@@ -84,7 +85,7 @@ const findPrincipalByCalAddress = Effect.fn(
 	),
 );
 
-const findSender = Effect.fn("SchedulingRepository.findSender")(
+const findSender = traced("SchedulingRepository.findSender")(
 	function* (userId: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		const rows = yield* runDbQuery((db) =>
@@ -109,7 +110,7 @@ const findSender = Effect.fn("SchedulingRepository.findSender")(
 );
 
 // A principal's scheduling Inbox or Outbox
-const findSchedulingBox = Effect.fn("SchedulingRepository.findSchedulingBox")(
+const findSchedulingBox = traced("SchedulingRepository.findSchedulingBox")(
 	function* (principalId: PrincipalId, box: "inbox" | "outbox") {
 		yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
 		yield* Effect.logTrace("repo.scheduling.findSchedulingBox", {
@@ -139,51 +140,53 @@ const findSchedulingBox = Effect.fn("SchedulingRepository.findSchedulingBox")(
 	),
 );
 
-const findDefaultCalendar = Effect.fn(
-	"SchedulingRepository.findDefaultCalendar",
-)(function* (principalId: PrincipalId) {
-	yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
-	yield* Effect.logTrace("repo.scheduling.findDefaultCalendar", {
-		principalId,
-	});
-	// Step 1: get the inbox to read scheduleDefaultCalendarId
-	const inbox = yield* runDbQuery((db) =>
-		db
-			.select({
-				scheduleDefaultCalendarId: davCollection.scheduleDefaultCalendarId,
-			})
-			.from(davCollection)
-			.where(
-				and(
-					eq(davCollection.ownerPrincipalId, principalId),
-					eq(davCollection.collectionType, "inbox"),
-					isNull(davCollection.deletedAt),
-				),
-			)
-			.limit(1),
-	).pipe(Effect.map((r) => r[0]));
-	if (!inbox?.scheduleDefaultCalendarId) {
-		return Option.none<CollectionRow>();
-	}
-	// Step 2: load the target calendar
-	return yield* runDbQuery((db) =>
-		db
-			.select()
-			.from(davCollection)
-			.where(
-				and(
-					// biome-ignore lint/style/noNonNullAssertion: guarded by null check above
-					eq(davCollection.id, inbox.scheduleDefaultCalendarId!),
-					isNull(davCollection.deletedAt),
-				),
-			)
-			.limit(1),
-	).pipe(
-		Effect.map((r) => Option.fromNullishOr(r[0] as CollectionRow | undefined)),
-	);
-});
+const findDefaultCalendar = traced("SchedulingRepository.findDefaultCalendar")(
+	function* (principalId: PrincipalId) {
+		yield* Effect.annotateCurrentSpan({ "principal.id": principalId });
+		yield* Effect.logTrace("repo.scheduling.findDefaultCalendar", {
+			principalId,
+		});
+		// Step 1: get the inbox to read scheduleDefaultCalendarId
+		const inbox = yield* runDbQuery((db) =>
+			db
+				.select({
+					scheduleDefaultCalendarId: davCollection.scheduleDefaultCalendarId,
+				})
+				.from(davCollection)
+				.where(
+					and(
+						eq(davCollection.ownerPrincipalId, principalId),
+						eq(davCollection.collectionType, "inbox"),
+						isNull(davCollection.deletedAt),
+					),
+				)
+				.limit(1),
+		).pipe(Effect.map((r) => r[0]));
+		if (!inbox?.scheduleDefaultCalendarId) {
+			return Option.none<CollectionRow>();
+		}
+		// Step 2: load the target calendar
+		return yield* runDbQuery((db) =>
+			db
+				.select()
+				.from(davCollection)
+				.where(
+					and(
+						// biome-ignore lint/style/noNonNullAssertion: guarded by null check above
+						eq(davCollection.id, inbox.scheduleDefaultCalendarId!),
+						isNull(davCollection.deletedAt),
+					),
+				)
+				.limit(1),
+		).pipe(
+			Effect.map((r) =>
+				Option.fromNullishOr(r[0] as CollectionRow | undefined),
+			),
+		);
+	},
+);
 
-const findSorByUid = Effect.fn("SchedulingRepository.findSorByUid")(
+const findSorByUid = traced("SchedulingRepository.findSorByUid")(
 	function* (principalId: PrincipalId, uid: string) {
 		yield* Effect.annotateCurrentSpan({
 			"principal.id": principalId,
@@ -231,7 +234,7 @@ const findSorByUid = Effect.fn("SchedulingRepository.findSorByUid")(
 	),
 );
 
-const findInboxInstance = Effect.fn("SchedulingRepository.findInboxInstance")(
+const findInboxInstance = traced("SchedulingRepository.findInboxInstance")(
 	function* (inboxCollectionId: CollectionId, uid: string) {
 		yield* Effect.annotateCurrentSpan({
 			"collection.id": inboxCollectionId,
@@ -276,7 +279,7 @@ const findInboxInstance = Effect.fn("SchedulingRepository.findInboxInstance")(
 
 const decodeMailMessage = Schema.decodeUnknownOption(MailMessageSchema);
 
-const queueMessage = Effect.fn("SchedulingRepository.queueMessage")(
+const queueMessage = traced("SchedulingRepository.queueMessage")(
 	function* (msg: QueuedScheduleMessage) {
 		yield* Effect.annotateCurrentSpan({
 			"scheduling.recipient": msg.recipient,
@@ -327,7 +330,7 @@ const queueMessage = Effect.fn("SchedulingRepository.queueMessage")(
 	),
 );
 
-const claimDue = Effect.fn("SchedulingRepository.claimDue")(
+const claimDue = traced("SchedulingRepository.claimDue")(
 	function* (limit: number, lease: Duration.Duration) {
 		const leaseSeconds = Duration.toSeconds(lease);
 		const rows = yield* runDbQuery((db) =>
@@ -387,7 +390,7 @@ const claimDue = Effect.fn("SchedulingRepository.claimDue")(
 	),
 );
 
-const recordAttempt = Effect.fn("SchedulingRepository.recordAttempt")(
+const recordAttempt = traced("SchedulingRepository.recordAttempt")(
 	function* (id: ScheduleMessageId, outcome: AttemptOutcome) {
 		yield* Effect.annotateCurrentSpan({ "scheduling.message_id": id });
 		const rows = yield* runDbQuery((db) =>
@@ -425,7 +428,7 @@ const recordAttempt = Effect.fn("SchedulingRepository.recordAttempt")(
 	),
 );
 
-const findLiveInstanceByEntity = Effect.fn(
+const findLiveInstanceByEntity = traced(
 	"SchedulingRepository.findLiveInstanceByEntity",
 )(
 	function* (entityId: EntityId) {
@@ -452,7 +455,7 @@ const findLiveInstanceByEntity = Effect.fn(
 	),
 );
 
-const listOpaqueCalendarCollections = Effect.fn(
+const listOpaqueCalendarCollections = traced(
 	"SchedulingRepository.listOpaqueCalendarCollections",
 )(
 	function* (principalId: PrincipalId) {
@@ -482,7 +485,7 @@ const listOpaqueCalendarCollections = Effect.fn(
 	),
 );
 
-const updateScheduleTag = Effect.fn("SchedulingRepository.updateScheduleTag")(
+const updateScheduleTag = traced("SchedulingRepository.updateScheduleTag")(
 	function* (instanceId: InstanceId, scheduleTag: string) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": instanceId });
 		yield* Effect.logTrace("repo.scheduling.updateScheduleTag", { instanceId });
@@ -500,7 +503,7 @@ const updateScheduleTag = Effect.fn("SchedulingRepository.updateScheduleTag")(
 	),
 );
 
-const lockSchedulingObject = Effect.fn(
+const lockSchedulingObject = traced(
 	"SchedulingRepository.lockSchedulingObject",
 )(function* (entityId: EntityId) {
 	yield* runDbRaw("lock_scheduling_object", (db) =>
@@ -514,7 +517,7 @@ const lockSchedulingObject = Effect.fn(
 const storedRecurrenceKey = (key: ReplyStateKey): string =>
 	Option.getOrElse(key.recurrenceKey, () => "");
 
-const findReplyState = Effect.fn("SchedulingRepository.findReplyState")(
+const findReplyState = traced("SchedulingRepository.findReplyState")(
 	function* (key: ReplyStateKey) {
 		yield* Effect.annotateCurrentSpan({ "entity.id": key.entityId });
 		const rows = yield* runDbQuery((db) =>
@@ -546,7 +549,7 @@ const findReplyState = Effect.fn("SchedulingRepository.findReplyState")(
 	),
 );
 
-const saveReplyState = Effect.fn("SchedulingRepository.saveReplyState")(
+const saveReplyState = traced("SchedulingRepository.saveReplyState")(
 	function* (key: ReplyStateKey, stamp: ReplyStamp) {
 		yield* Effect.annotateCurrentSpan({ "entity.id": key.entityId });
 		const values = {

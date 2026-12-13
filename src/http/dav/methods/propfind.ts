@@ -34,6 +34,7 @@ import {
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { multistatusResponse } from "#src/http/dav/xml/multistatus.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { AclService } from "#src/services/acl/index.ts";
 import type { CollectionService } from "#src/services/collection/index.ts";
 import type { ComponentRepository } from "#src/services/component/index.ts";
@@ -109,7 +110,7 @@ const parseDepth = (req: Request): Effect.Effect<0 | 1, DavError> => {
 };
 
 /** Dispatches to the branch that knows how to describe this resource kind */
-const responsesFor = Effect.fn("dav.propfind.dispatch")(function* (
+const responsesFor = traced("dav.propfind.dispatch")(function* (
 	path: ServedPath,
 	ctx: PropfindContext,
 ) {

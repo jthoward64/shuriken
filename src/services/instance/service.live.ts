@@ -6,6 +6,7 @@ import type { IrDeadProperties } from "#src/data/ir.ts";
 import { someOrNotFound } from "#src/domain/errors.ts";
 import type { CollectionId, InstanceId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
+import { traced } from "#src/observability/traced.ts";
 import { InstanceRepository, type NewInstance } from "./repository.ts";
 import { InstanceService } from "./service.ts";
 
@@ -19,9 +20,7 @@ export const InstanceServiceLive = Layer.effect(
 		const repo = yield* InstanceRepository;
 
 		return {
-			findById: Effect.fn("InstanceService.findById")(function* (
-				id: InstanceId,
-			) {
+			findById: traced("InstanceService.findById")(function* (id: InstanceId) {
 				yield* Effect.annotateCurrentSpan({ "instance.id": id });
 				yield* Effect.logTrace("instance.findById", { id });
 				const result = yield* repo
@@ -34,7 +33,7 @@ export const InstanceServiceLive = Layer.effect(
 				return result;
 			}),
 
-			findBySlug: Effect.fn("InstanceService.findBySlug")(function* (
+			findBySlug: traced("InstanceService.findBySlug")(function* (
 				collectionId: CollectionId,
 				slug: Slug,
 			) {
@@ -54,21 +53,21 @@ export const InstanceServiceLive = Layer.effect(
 
 			findMembers: (collectionId, refs) => repo.findMembers(collectionId, refs),
 
-			listByCollection: Effect.fn("InstanceService.listByCollection")(
-				function* (collectionId: CollectionId) {
-					yield* Effect.annotateCurrentSpan({
-						"instance.collection_id": collectionId,
-					});
-					yield* Effect.logTrace("instance.listByCollection", { collectionId });
-					const results = yield* repo.listByCollection(collectionId);
-					yield* Effect.logTrace("instance.listByCollection result", {
-						count: results.length,
-					});
-					return results;
-				},
-			),
+			listByCollection: traced("InstanceService.listByCollection")(function* (
+				collectionId: CollectionId,
+			) {
+				yield* Effect.annotateCurrentSpan({
+					"instance.collection_id": collectionId,
+				});
+				yield* Effect.logTrace("instance.listByCollection", { collectionId });
+				const results = yield* repo.listByCollection(collectionId);
+				yield* Effect.logTrace("instance.listByCollection result", {
+					count: results.length,
+				});
+				return results;
+			}),
 
-			put: Effect.fn("InstanceService.put")(function* (
+			put: traced("InstanceService.put")(function* (
 				input: NewInstance,
 				existingId?: InstanceId,
 			) {
@@ -108,7 +107,7 @@ export const InstanceServiceLive = Layer.effect(
 				return result;
 			}),
 
-			delete: Effect.fn("InstanceService.delete")(function* (id: InstanceId) {
+			delete: traced("InstanceService.delete")(function* (id: InstanceId) {
 				yield* Effect.annotateCurrentSpan({ "instance.id": id });
 				yield* Effect.logTrace("instance.delete", { id });
 				const result = yield* repo.findById(id).pipe(
@@ -119,7 +118,7 @@ export const InstanceServiceLive = Layer.effect(
 				return result;
 			}),
 
-			hardDelete: Effect.fn("InstanceService.hardDelete")(function* (
+			hardDelete: traced("InstanceService.hardDelete")(function* (
 				id: InstanceId,
 			) {
 				yield* Effect.annotateCurrentSpan({ "instance.id": id });
@@ -131,13 +130,13 @@ export const InstanceServiceLive = Layer.effect(
 				yield* Effect.logDebug("instance.hardDelete: purged", { id });
 			}),
 
-			updateClientProperties: Effect.fn(
-				"InstanceService.updateClientProperties",
-			)(function* (id: InstanceId, clientProperties: IrDeadProperties) {
-				yield* Effect.annotateCurrentSpan({ "instance.id": id });
-				yield* Effect.logTrace("instance.updateClientProperties", { id });
-				return yield* repo.updateClientProperties(id, clientProperties);
-			}),
+			updateClientProperties: traced("InstanceService.updateClientProperties")(
+				function* (id: InstanceId, clientProperties: IrDeadProperties) {
+					yield* Effect.annotateCurrentSpan({ "instance.id": id });
+					yield* Effect.logTrace("instance.updateClientProperties", { id });
+					return yield* repo.updateClientProperties(id, clientProperties);
+				},
+			),
 		};
 	}),
 );

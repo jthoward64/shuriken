@@ -13,6 +13,7 @@ import {
 	type InstanceId,
 	PrincipalId,
 } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import { deliverToInbox } from "./auto-apply.ts";
 import type { SchedulingDeps } from "./deps.ts";
 import {
@@ -54,7 +55,7 @@ const serverAttendeesOf = (doc: IrDocument): ReadonlyArray<AttendeeInfo> =>
 	extractAttendees(doc).filter((a) => a.scheduleAgent === "SERVER");
 
 /** Log a failed inbox delivery and report the attendee as undelivered */
-const logDeliveryFailure = Effect.fn("SchedulingService.logDeliveryFailure")(
+const logDeliveryFailure = traced("SchedulingService.logDeliveryFailure")(
 	function* (calAddress: string, cause: unknown) {
 		yield* Effect.logWarning("scheduling.processAfterPut: delivery failed", {
 			attendee: calAddress,
@@ -70,49 +71,49 @@ interface OrganizerContext extends PutContext {
 }
 
 /** Deliver the REQUEST to an on-server attendee; the SCHEDULE-STATUS its outcome earns */
-const notifyServerAttendee = Effect.fn(
-	"SchedulingService.notifyServerAttendee",
-)(function* (
-	deps: SchedulingDeps,
-	ctx: OrganizerContext,
-	recipientPrincipalId: PrincipalId,
-	attendee: AttendeeInfo,
-) {
-	const delivery = yield* deliverToInbox(
-		deps,
-		recipientPrincipalId,
-		ctx.requestDoc,
-		ctx.uid,
-	).pipe(
-		Effect.catch((cause) => logDeliveryFailure(attendee.calAddress, cause)),
-	);
-	return delivery === "delivered"
-		? SCHED_STATUS_DELIVERED
-		: SCHED_STATUS_FAILED;
-});
+const notifyServerAttendee = traced("SchedulingService.notifyServerAttendee")(
+	function* (
+		deps: SchedulingDeps,
+		ctx: OrganizerContext,
+		recipientPrincipalId: PrincipalId,
+		attendee: AttendeeInfo,
+	) {
+		const delivery = yield* deliverToInbox(
+			deps,
+			recipientPrincipalId,
+			ctx.requestDoc,
+			ctx.uid,
+		).pipe(
+			Effect.catch((cause) => logDeliveryFailure(attendee.calAddress, cause)),
+		);
+		return delivery === "delivered"
+			? SCHED_STATUS_DELIVERED
+			: SCHED_STATUS_FAILED;
+	},
+);
 
 /** Queue the REQUEST for an off-server attendee over iMIP; pending when queued, undeliverable when it could not be */
-const queueExternalAttendee = Effect.fn(
-	"SchedulingService.queueExternalAttendee",
-)(function* (
-	deps: SchedulingDeps,
-	ctx: OrganizerContext,
-	attendee: AttendeeInfo,
-) {
-	const queued = yield* queueImip(deps, {
-		method: "REQUEST",
-		itipDoc: ctx.requestDoc,
-		actingPrincipalId: ctx.actingPrincipalId,
-		sourceCollectionId: ctx.sourceCollectionId,
-		entityId: Option.some(ctx.entityId),
-		sender: ctx.organizerCalAddress,
-		recipient: attendee.calAddress,
-	}).pipe(Effect.orElseSucceed(() => false));
-	return queued ? SCHED_STATUS_PENDING : SCHED_STATUS_NO_ROUTE;
-});
+const queueExternalAttendee = traced("SchedulingService.queueExternalAttendee")(
+	function* (
+		deps: SchedulingDeps,
+		ctx: OrganizerContext,
+		attendee: AttendeeInfo,
+	) {
+		const queued = yield* queueImip(deps, {
+			method: "REQUEST",
+			itipDoc: ctx.requestDoc,
+			actingPrincipalId: ctx.actingPrincipalId,
+			sourceCollectionId: ctx.sourceCollectionId,
+			entityId: Option.some(ctx.entityId),
+			sender: ctx.organizerCalAddress,
+			recipient: attendee.calAddress,
+		}).pipe(Effect.orElseSucceed(() => false));
+		return queued ? SCHED_STATUS_PENDING : SCHED_STATUS_NO_ROUTE;
+	},
+);
 
 /** Send a CANCEL to every attendee dropped from the event by this update */
-const cancelRemovedAttendees = Effect.fn(
+const cancelRemovedAttendees = traced(
 	"SchedulingService.cancelRemovedAttendees",
 )(function* (
 	deps: SchedulingDeps,
@@ -152,7 +153,7 @@ const cancelRemovedAttendees = Effect.fn(
 });
 
 /** Organizer PUT: REQUEST the current attendees and CANCEL the removed ones */
-const processOrganizerPut = Effect.fn("SchedulingService.processOrganizerPut")(
+const processOrganizerPut = traced("SchedulingService.processOrganizerPut")(
 	function* (deps: SchedulingDeps, base: PutContext) {
 		const ctx: OrganizerContext = {
 			...base,
@@ -228,38 +229,38 @@ const partstatChange = (
 });
 
 /** Route an attendee's REPLY to the organizer's inbox, or queue it for iMIP */
-const sendReplyToOrganizer = Effect.fn(
-	"SchedulingService.sendReplyToOrganizer",
-)(function* (deps: SchedulingDeps, ctx: PutContext, myAddr: string) {
-	const organizerOpt = yield* deps.repo.findPrincipalByCalAddress(
-		ctx.organizerCalAddress,
-	);
-	if (Option.isSome(organizerOpt)) {
-		yield* Effect.ignore(
-			deliverToInbox(
-				deps,
-				PrincipalId(organizerOpt.value.principal.id),
-				buildItipReply(ctx.doc, myAddr),
-				ctx.uid,
-			),
+const sendReplyToOrganizer = traced("SchedulingService.sendReplyToOrganizer")(
+	function* (deps: SchedulingDeps, ctx: PutContext, myAddr: string) {
+		const organizerOpt = yield* deps.repo.findPrincipalByCalAddress(
+			ctx.organizerCalAddress,
 		);
-		return;
-	}
-	yield* Effect.ignore(
-		queueImip(deps, {
-			method: "REPLY",
-			itipDoc: buildItipReply(ctx.doc, myAddr),
-			actingPrincipalId: ctx.actingPrincipalId,
-			sourceCollectionId: ctx.sourceCollectionId,
-			entityId: Option.some(ctx.entityId),
-			sender: myAddr,
-			recipient: ctx.organizerCalAddress,
-		}),
-	);
-});
+		if (Option.isSome(organizerOpt)) {
+			yield* Effect.ignore(
+				deliverToInbox(
+					deps,
+					PrincipalId(organizerOpt.value.principal.id),
+					buildItipReply(ctx.doc, myAddr),
+					ctx.uid,
+				),
+			);
+			return;
+		}
+		yield* Effect.ignore(
+			queueImip(deps, {
+				method: "REPLY",
+				itipDoc: buildItipReply(ctx.doc, myAddr),
+				actingPrincipalId: ctx.actingPrincipalId,
+				sourceCollectionId: ctx.sourceCollectionId,
+				entityId: Option.some(ctx.entityId),
+				sender: myAddr,
+				recipient: ctx.organizerCalAddress,
+			}),
+		);
+	},
+);
 
 /** Attendee PUT: REPLY to the organizer when the acting attendee's PARTSTAT moved */
-const processAttendeePut = Effect.fn("SchedulingService.processAttendeePut")(
+const processAttendeePut = traced("SchedulingService.processAttendeePut")(
 	function* (deps: SchedulingDeps, ctx: PutContext) {
 		const myAddrOpt = yield* actingCalAddress(deps, ctx.actingPrincipalId);
 		if (Option.isNone(myAddrOpt)) {
@@ -312,7 +313,7 @@ const decideScheduleTag = (
 	};
 };
 
-export const processAfterPut = Effect.fn("SchedulingService.processAfterPut")(
+export const processAfterPut = traced("SchedulingService.processAfterPut")(
 	function* (
 		deps: SchedulingDeps,
 		opts: {
@@ -400,7 +401,7 @@ export const processAfterPut = Effect.fn("SchedulingService.processAfterPut")(
 );
 
 /** The organizer's update with SEQUENCE raised where RFC 5546 §2.1.4 requires; anyone else's unchanged */
-export const reviseOrganizerChange = Effect.fn(
+export const reviseOrganizerChange = traced(
 	"SchedulingService.reviseOrganizerChange",
 )(function* (
 	deps: SchedulingDeps,

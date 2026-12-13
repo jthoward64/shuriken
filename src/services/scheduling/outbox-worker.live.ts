@@ -14,6 +14,7 @@
 
 import { PgClient } from "@effect/sql-pg";
 import { Duration, Effect, Layer, Queue, Schedule, Stream } from "effect";
+import { traced } from "#src/observability/traced.ts";
 import { OUTBOX_BATCH_SIZE } from "./outbox-delivery.ts";
 import { SchedulingService } from "./service.ts";
 
@@ -28,7 +29,7 @@ const SWEEP_INTERVAL = Duration.minutes(1);
 const RECONNECT_DELAY = Duration.seconds(RECONNECT_DELAY_S);
 
 /** Keeps draining while a pass comes back full */
-const drainUntilQuiet = Effect.fn("scheduling.outbox.drainUntilQuiet")(
+const drainUntilQuiet = traced("scheduling.outbox.drainUntilQuiet")(
 	function* () {
 		const scheduling = yield* SchedulingService;
 		for (;;) {
@@ -40,50 +41,46 @@ const drainUntilQuiet = Effect.fn("scheduling.outbox.drainUntilQuiet")(
 	},
 );
 
-const startListener = Effect.fn("scheduling.outbox.startListener")(
-	function* () {
-		const sql = yield* PgClient.PgClient;
-		// Sliding capacity 1: a notification only says "there is work"
-		const signal = yield* Queue.sliding<void>(1);
+const startListener = traced("scheduling.outbox.startListener")(function* () {
+	const sql = yield* PgClient.PgClient;
+	// Sliding capacity 1: a notification only says "there is work"
+	const signal = yield* Queue.sliding<void>(1);
 
-		yield* sql.listen(CHANNEL).pipe(
-			Stream.runForEach(() => Queue.offer(signal, undefined)),
-			Effect.catchCause((cause) =>
-				Effect.logWarning("scheduling.outbox.listen: dropped, reconnecting", {
-					cause,
-				}),
-			),
-			Effect.repeat(Schedule.spaced(RECONNECT_DELAY)),
-			Effect.forkScoped,
-		);
+	yield* sql.listen(CHANNEL).pipe(
+		Stream.runForEach(() => Queue.offer(signal, undefined)),
+		Effect.catchCause((cause) =>
+			Effect.logWarning("scheduling.outbox.listen: dropped, reconnecting", {
+				cause,
+			}),
+		),
+		Effect.repeat(Schedule.spaced(RECONNECT_DELAY)),
+		Effect.forkScoped,
+	);
 
-		yield* Effect.gen(function* () {
-			yield* Queue.take(signal);
-			yield* Effect.sleep(DEBOUNCE);
-			yield* drainUntilQuiet();
-		}).pipe(
-			Effect.catchCause((cause) =>
-				Effect.logWarning("scheduling.outbox.drain: pass failed", { cause }),
-			),
-			Effect.forever,
-			Effect.forkScoped,
-		);
-	},
-);
+	yield* Effect.gen(function* () {
+		yield* Queue.take(signal);
+		yield* Effect.sleep(DEBOUNCE);
+		yield* drainUntilQuiet();
+	}).pipe(
+		Effect.catchCause((cause) =>
+			Effect.logWarning("scheduling.outbox.drain: pass failed", { cause }),
+		),
+		Effect.forever,
+		Effect.forkScoped,
+	);
+});
 
-const startOutboxFibers = Effect.fn("scheduling.outbox.startFibers")(
-	function* () {
-		yield* Effect.logInfo("scheduler.imip: starting outbox fibers");
-		yield* startListener();
-		yield* drainUntilQuiet().pipe(
-			Effect.catchCause((cause) =>
-				Effect.logWarning("scheduling.outbox.sweep: failed", { cause }),
-			),
-			Effect.repeat(Schedule.spaced(SWEEP_INTERVAL)),
-			Effect.forkScoped,
-		);
-	},
-);
+const startOutboxFibers = traced("scheduling.outbox.startFibers")(function* () {
+	yield* Effect.logInfo("scheduler.imip: starting outbox fibers");
+	yield* startListener();
+	yield* drainUntilQuiet().pipe(
+		Effect.catchCause((cause) =>
+			Effect.logWarning("scheduling.outbox.sweep: failed", { cause }),
+		),
+		Effect.repeat(Schedule.spaced(SWEEP_INTERVAL)),
+		Effect.forkScoped,
+	);
+});
 
 /** Runs whether or not mail is enabled: without a transport, queued messages fail with 5.2 instead of waiting */
 export const ImipOutboxWorkerLayer = Layer.effectDiscard(startOutboxFibers());

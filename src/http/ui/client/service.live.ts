@@ -4,6 +4,7 @@
 import { Effect, Layer } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { InternalError } from "#src/domain/errors.ts";
+import { traced } from "#src/observability/traced.ts";
 import { FileService } from "#src/platform/file.ts";
 import { strongEtag } from "../asset-etag.ts";
 import { uiAssetPath } from "../asset-root.ts";
@@ -45,7 +46,7 @@ export const cssNameFor = (name: string): string =>
 	name.replace(JS_EXTENSION, ".css");
 
 // Read one compiled asset off disk and record it with a strong ETag
-const loadAsset = Effect.fn("ui.clientJs.loadAsset")(function* (
+const loadAsset = traced("ui.clientJs.loadAsset")(function* (
 	assets: Map<string, ClientAsset>,
 	assetPath: string,
 	name: string,

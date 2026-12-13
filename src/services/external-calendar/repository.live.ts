@@ -12,12 +12,13 @@ import {
 import { runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, PrincipalId, UuidString } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	ExternalCalendarRepository,
 	type SyncResultPatch,
 } from "./repository.ts";
 
-const findById = Effect.fn("ExternalCalendarRepository.findById")(
+const findById = traced("ExternalCalendarRepository.findById")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "external_calendar.id": id });
 		return yield* runDbQuery((db) =>
@@ -35,7 +36,7 @@ const findById = Effect.fn("ExternalCalendarRepository.findById")(
 	),
 );
 
-const findByUrl = Effect.fn("ExternalCalendarRepository.findByUrl")(
+const findByUrl = traced("ExternalCalendarRepository.findByUrl")(
 	function* (url: string) {
 		yield* Effect.annotateCurrentSpan({ "external_calendar.url": url });
 		return yield* runDbQuery((db) =>
@@ -62,7 +63,7 @@ const findByUrl = Effect.fn("ExternalCalendarRepository.findByUrl")(
  * follow-up SELECT. We can't use `onConflictDoNothing` directly because the
  * uniqueness constraint is a partial index (`where deleted_at is null`).
  */
-const upsertByUrl = Effect.fn("ExternalCalendarRepository.upsertByUrl")(
+const upsertByUrl = traced("ExternalCalendarRepository.upsertByUrl")(
 	function* (input: { url: string; syncIntervalS: number }) {
 		yield* Effect.annotateCurrentSpan({
 			"external_calendar.url": input.url,
@@ -119,7 +120,7 @@ const upsertByUrl = Effect.fn("ExternalCalendarRepository.upsertByUrl")(
 	),
 );
 
-const softDelete = Effect.fn("ExternalCalendarRepository.softDelete")(
+const softDelete = traced("ExternalCalendarRepository.softDelete")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "external_calendar.id": id });
 		yield* runDbQuery((db) =>
@@ -134,9 +135,7 @@ const softDelete = Effect.fn("ExternalCalendarRepository.softDelete")(
 	),
 );
 
-const recordSyncResult = Effect.fn(
-	"ExternalCalendarRepository.recordSyncResult",
-)(
+const recordSyncResult = traced("ExternalCalendarRepository.recordSyncResult")(
 	function* (id: UuidString, patch: SyncResultPatch) {
 		yield* Effect.annotateCurrentSpan({ "external_calendar.id": id });
 		yield* runDbQuery((db) =>
@@ -170,7 +169,7 @@ const recordSyncResult = Effect.fn(
 	),
 );
 
-const recomputeSyncInterval = Effect.fn(
+const recomputeSyncInterval = traced(
 	"ExternalCalendarRepository.recomputeSyncInterval",
 )(
 	function* (id: UuidString) {
@@ -198,7 +197,7 @@ const recomputeSyncInterval = Effect.fn(
 	),
 );
 
-const findDue = Effect.fn("ExternalCalendarRepository.findDue")(
+const findDue = traced("ExternalCalendarRepository.findDue")(
 	function* (now: Temporal.Instant) {
 		yield* Effect.annotateCurrentSpan({ now: now.toString() });
 		// `last_sync_at IS NULL OR last_sync_at + sync_interval_s * interval '1 sec' < now`
@@ -226,7 +225,7 @@ const findDue = Effect.fn("ExternalCalendarRepository.findDue")(
 	),
 );
 
-const findClaimById = Effect.fn("ExternalCalendarRepository.findClaimById")(
+const findClaimById = traced("ExternalCalendarRepository.findClaimById")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "claim.id": id });
 		return yield* runDbQuery((db) =>
@@ -242,7 +241,7 @@ const findClaimById = Effect.fn("ExternalCalendarRepository.findClaimById")(
 	),
 );
 
-const findClaimByCollection = Effect.fn(
+const findClaimByCollection = traced(
 	"ExternalCalendarRepository.findClaimByCollection",
 )(
 	function* (collectionId: CollectionId) {
@@ -263,7 +262,7 @@ const findClaimByCollection = Effect.fn(
 	),
 );
 
-const listClaimsForExternal = Effect.fn(
+const listClaimsForExternal = traced(
 	"ExternalCalendarRepository.listClaimsForExternal",
 )(
 	function* (externalCalendarId: UuidString) {
@@ -287,7 +286,7 @@ const listClaimsForExternal = Effect.fn(
 	),
 );
 
-const listClaimsWithExternalForPrincipal = Effect.fn(
+const listClaimsWithExternalForPrincipal = traced(
 	"ExternalCalendarRepository.listClaimsWithExternalForPrincipal",
 )(
 	function* (principalId: PrincipalId) {
@@ -325,7 +324,7 @@ const listClaimsWithExternalForPrincipal = Effect.fn(
 	),
 );
 
-const countClaimsForExternal = Effect.fn(
+const countClaimsForExternal = traced(
 	"ExternalCalendarRepository.countClaimsForExternal",
 )(
 	function* (externalCalendarId: UuidString) {
@@ -350,7 +349,7 @@ const countClaimsForExternal = Effect.fn(
 	),
 );
 
-const insertClaim = Effect.fn("ExternalCalendarRepository.insertClaim")(
+const insertClaim = traced("ExternalCalendarRepository.insertClaim")(
 	function* (input: {
 		externalCalendarId: UuidString;
 		collectionId: CollectionId;
@@ -392,7 +391,7 @@ const insertClaim = Effect.fn("ExternalCalendarRepository.insertClaim")(
 	),
 );
 
-const updateClaim = Effect.fn("ExternalCalendarRepository.updateClaim")(
+const updateClaim = traced("ExternalCalendarRepository.updateClaim")(
 	function* (
 		id: UuidString,
 		patch: {
@@ -437,7 +436,7 @@ const updateClaim = Effect.fn("ExternalCalendarRepository.updateClaim")(
 	),
 );
 
-const clearHttpCache = Effect.fn("ExternalCalendarRepository.clearHttpCache")(
+const clearHttpCache = traced("ExternalCalendarRepository.clearHttpCache")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "external_calendar.id": id });
 		yield* runDbQuery((db) =>
@@ -452,7 +451,7 @@ const clearHttpCache = Effect.fn("ExternalCalendarRepository.clearHttpCache")(
 	),
 );
 
-const deleteClaim = Effect.fn("ExternalCalendarRepository.deleteClaim")(
+const deleteClaim = traced("ExternalCalendarRepository.deleteClaim")(
 	function* (id: UuidString) {
 		yield* Effect.annotateCurrentSpan({ "claim.id": id });
 		yield* runDbQuery((db) =>

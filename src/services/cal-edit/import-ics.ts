@@ -16,6 +16,7 @@ import {
 import { type CollectionId, EntityId } from "#src/domain/ids.ts";
 import { slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { isReadOnlyCollection } from "#src/services/collection/read-only-guard.ts";
 import type { CollectionRepository } from "#src/services/collection/repository.ts";
 import { ComponentRepository } from "#src/services/component/repository.ts";
@@ -113,7 +114,7 @@ const groupByUid = (
 };
 
 /** Soft-deletes any live instance/entity carrying this UID so the import can replace it. */
-const removeExistingForUid = Effect.fn("cal-edit.import.removeExisting")(
+const removeExistingForUid = traced("cal-edit.import.removeExisting")(
 	function* (calendarId: CollectionId, uid: string) {
 		const entityRepo = yield* EntityRepository;
 		const instanceSvc = yield* InstanceService;
@@ -129,54 +130,53 @@ const removeExistingForUid = Effect.fn("cal-edit.import.removeExisting")(
 );
 
 /** Writes one UID group as a fresh entity plus instance, replacing prior rows on request. */
-const writeEventGroup = Effect.fn("cal-edit.import.writeGroup")(
-	function* (input: {
-		readonly calendarId: CollectionId;
-		readonly group: EventGroup;
-		readonly timezones: ReadonlyArray<IrComponent>;
-		readonly replaceExisting: boolean;
-	}) {
-		const componentRepo = yield* ComponentRepository;
-		const entityRepo = yield* EntityRepository;
-		const instanceSvc = yield* InstanceService;
-		if (input.replaceExisting) {
-			yield* removeExistingForUid(input.calendarId, input.group.uid);
-		}
-		const subDoc = wrap([...input.timezones, ...input.group.components]);
-		const canonical = yield* encodeICalendar(subDoc);
-		const etag = ETag(yield* makeEtag(canonical));
-		const contentLength = new TextEncoder().encode(canonical).byteLength;
-		const entityRow = yield* entityRepo.insert({
-			entityType: "icalendar",
-			logicalUid: input.group.uid,
-		});
-		const eid = EntityId(entityRow.id);
-		yield* componentRepo.insertTree(eid, subDoc.root);
-		yield* instanceSvc.put({
-			collectionId: input.calendarId,
-			entityId: eid,
-			contentType: "text/calendar",
-			etag,
-			slug: slugFromUid(input.group.uid, "event", ".ics"),
-			contentLength,
-		});
-	},
-);
+const writeEventGroup = traced("cal-edit.import.writeGroup")(function* (input: {
+	readonly calendarId: CollectionId;
+	readonly group: EventGroup;
+	readonly timezones: ReadonlyArray<IrComponent>;
+	readonly replaceExisting: boolean;
+}) {
+	const componentRepo = yield* ComponentRepository;
+	const entityRepo = yield* EntityRepository;
+	const instanceSvc = yield* InstanceService;
+	if (input.replaceExisting) {
+		yield* removeExistingForUid(input.calendarId, input.group.uid);
+	}
+	const subDoc = wrap([...input.timezones, ...input.group.components]);
+	const canonical = yield* encodeICalendar(subDoc);
+	const etag = ETag(yield* makeEtag(canonical));
+	const contentLength = new TextEncoder().encode(canonical).byteLength;
+	const entityRow = yield* entityRepo.insert({
+		entityType: "icalendar",
+		logicalUid: input.group.uid,
+	});
+	const eid = EntityId(entityRow.id);
+	yield* componentRepo.insertTree(eid, subDoc.root);
+	yield* instanceSvc.put({
+		collectionId: input.calendarId,
+		entityId: eid,
+		contentType: "text/calendar",
+		etag,
+		slug: slugFromUid(input.group.uid, "event", ".ics"),
+		contentLength,
+	});
+});
 
 /** The payload UIDs that already exist in the collection. */
-const findConflictingUids = Effect.fn("cal-edit.import.findConflicts")(
-	function* (calendarId: CollectionId, groups: ReadonlyArray<EventGroup>) {
-		const entityRepo = yield* EntityRepository;
-		const conflicts: Array<string> = [];
-		for (const g of groups) {
-			const exists = yield* entityRepo.existsByUid(calendarId, g.uid);
-			if (exists) {
-				conflicts.push(g.uid);
-			}
+const findConflictingUids = traced("cal-edit.import.findConflicts")(function* (
+	calendarId: CollectionId,
+	groups: ReadonlyArray<EventGroup>,
+) {
+	const entityRepo = yield* EntityRepository;
+	const conflicts: Array<string> = [];
+	for (const g of groups) {
+		const exists = yield* entityRepo.existsByUid(calendarId, g.uid);
+		if (exists) {
+			conflicts.push(g.uid);
 		}
-		return conflicts as ReadonlyArray<string>;
-	},
-);
+	}
+	return conflicts as ReadonlyArray<string>;
+});
 
 export const importIcs = (
 	calendarId: CollectionId,

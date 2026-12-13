@@ -20,6 +20,7 @@ import {
 } from "#src/domain/ids.ts";
 import { Slug, slugFromUid } from "#src/domain/types/path.ts";
 import { ETag } from "#src/domain/types/strings.ts";
+import { traced } from "#src/observability/traced.ts";
 import { CardIndexRepository } from "#src/services/card-index/repository.ts";
 import { CollectionService } from "#src/services/collection/index.ts";
 import { ComponentRepository } from "#src/services/component/index.ts";
@@ -108,7 +109,7 @@ interface BirthdayPayload {
 }
 
 /** Collects the birthday event every card in the principal's addressbooks should have. */
-const collectDesiredBirthdays = Effect.fn("BirthdayService.collectDesired")(
+const collectDesiredBirthdays = traced("BirthdayService.collectDesired")(
 	function* (principalId: PrincipalId) {
 		const cardRepo = yield* CardIndexRepository;
 		const collSvc = yield* CollectionService;
@@ -141,7 +142,7 @@ const collectDesiredBirthdays = Effect.fn("BirthdayService.collectDesired")(
 );
 
 /** Encodes a desired birthday into the canonical iCalendar payload plus its etag. */
-const encodeBirthday = Effect.fn("BirthdayService.encode")(function* (
+const encodeBirthday = traced("BirthdayService.encode")(function* (
 	uid: string,
 	component: IrComponent,
 ) {
@@ -155,7 +156,7 @@ const encodeBirthday = Effect.fn("BirthdayService.encode")(function* (
 });
 
 /** Creates the entity, component tree and instance for a new birthday event. */
-const insertBirthday = Effect.fn("BirthdayService.insert")(function* (
+const insertBirthday = traced("BirthdayService.insert")(function* (
 	targetCollectionId: CollectionId,
 	payload: BirthdayPayload,
 ) {
@@ -178,7 +179,7 @@ const insertBirthday = Effect.fn("BirthdayService.insert")(function* (
 });
 
 /** Rewrites an existing birthday instance's component tree and bumps its etag. */
-const replaceBirthday = Effect.fn("BirthdayService.replace")(function* (
+const replaceBirthday = traced("BirthdayService.replace")(function* (
 	targetCollectionId: CollectionId,
 	payload: BirthdayPayload,
 	prev: ExistingBirthday,

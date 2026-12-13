@@ -8,12 +8,13 @@ import { userEmailCredential } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type { UserId } from "#src/domain/ids.ts";
+import { traced } from "#src/observability/traced.ts";
 import {
 	type NewUserEmailCredential,
 	UserEmailCredentialRepository,
 } from "./repository.ts";
 
-const findByUserId = Effect.fn("UserEmailCredentialRepository.findByUserId")(
+const findByUserId = traced("UserEmailCredentialRepository.findByUserId")(
 	function* (userId: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		const rows = yield* runDbQuery((db) =>
@@ -30,7 +31,7 @@ const findByUserId = Effect.fn("UserEmailCredentialRepository.findByUserId")(
 	),
 );
 
-const upsert = Effect.fn("UserEmailCredentialRepository.upsert")(
+const upsert = traced("UserEmailCredentialRepository.upsert")(
 	function* (input: NewUserEmailCredential) {
 		yield* Effect.annotateCurrentSpan({ "user.id": input.userId });
 		return yield* runDbQuery((db) =>
@@ -68,7 +69,7 @@ const upsert = Effect.fn("UserEmailCredentialRepository.upsert")(
 	),
 );
 
-const del = Effect.fn("UserEmailCredentialRepository.delete")(
+const del = traced("UserEmailCredentialRepository.delete")(
 	function* (userId: UserId) {
 		yield* Effect.annotateCurrentSpan({ "user.id": userId });
 		yield* runDbQuery((db) =>

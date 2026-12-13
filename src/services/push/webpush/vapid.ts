@@ -22,6 +22,7 @@
 import { Effect, Schema } from "effect";
 import { toBase64Url } from "#src/data/base64url.ts";
 import { utf8Bytes } from "#src/data/bytes.ts";
+import { traced } from "#src/observability/traced.ts";
 import type { PushCryptoError } from "#src/services/push/errors.ts";
 import { importVapidPrivateKey } from "./keys.ts";
 import { tryCrypto } from "./try-crypto.ts";
@@ -76,7 +77,7 @@ export interface VapidClaims {
 export const audienceFor = (pushResource: URL): string => pushResource.origin;
 
 /** Signs one JWT with an already-imported key */
-const signToken = Effect.fn("push.vapid.sign")(function* (
+const signToken = traced("push.vapid.sign")(function* (
 	key: CryptoKey,
 	claims: VapidClaims,
 ) {
@@ -108,7 +109,7 @@ const signToken = Effect.fn("push.vapid.sign")(function* (
  *
  * Imports the key on every call; delivery uses `makeVapidSigner` instead.
  */
-export const buildVapidAuthorization = Effect.fn("push.vapid")(function* (
+export const buildVapidAuthorization = traced("push.vapid")(function* (
 	claims: VapidClaims,
 	publicKeyBase64Url: string,
 	privateKeyBase64Url: string,
@@ -133,7 +134,7 @@ interface CachedToken {
  * A signer that holds the imported key and one live token per push service.
  * Built once per process alongside the rest of the push key material.
  */
-export const makeVapidSigner = Effect.fn("push.vapid.makeSigner")(function* (
+export const makeVapidSigner = traced("push.vapid.makeSigner")(function* (
 	publicKeyBase64Url: string,
 	privateKeyBase64Url: string,
 	subject: string,
@@ -141,7 +142,7 @@ export const makeVapidSigner = Effect.fn("push.vapid.makeSigner")(function* (
 	const key = yield* importVapidPrivateKey(privateKeyBase64Url);
 	const cache = new Map<string, CachedToken>();
 
-	const mint = Effect.fn("push.vapid.mint")(function* (audience: string) {
+	const mint = traced("push.vapid.mint")(function* (audience: string) {
 		const now = Temporal.Now.instant();
 		const expiresAt = now.add({ hours: VAPID_TOKEN_LIFETIME_HOURS });
 		const token = yield* signToken(key, { audience, subject, expiresAt });

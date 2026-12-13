@@ -21,6 +21,7 @@ import {
 } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "#src/http/status.ts";
+import { traced } from "#src/observability/traced.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
 import type { InstanceRow } from "#src/services/instance/repository.ts";
 import {
@@ -139,7 +140,7 @@ const putHeaders = (result: ObjectPutResult): Record<string, string> =>
 	]);
 
 /** Read and decode a PUT body; vCard is upgraded to canonical 4.0 on ingest */
-const parsePutBody = Effect.fn("dav.put.parseBody")(function* (
+const parsePutBody = traced("dav.put.parseBody")(function* (
 	req: Request,
 	entityType: EntityType,
 ) {
