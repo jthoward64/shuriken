@@ -15,6 +15,7 @@ import {
 } from "#src/domain/ids.ts";
 import { Authenticated } from "#src/domain/types/dav.ts";
 import {
+	HTTP_BAD_REQUEST,
 	HTTP_METHOD_NOT_ALLOWED,
 	HTTP_MOVED_PERMANENTLY,
 	HTTP_NOT_FOUND,
@@ -621,6 +622,25 @@ describe("davRouter — principal slug resolution", () => {
 			principals: new Map([["@alice", id]]),
 		});
 		expect(res.status).toBe(HTTP_OK);
+	});
+});
+
+describe("davRouter — malformed percent-encoding", () => {
+	it("rejects a bad escape below a known principal with 400", async () => {
+		const res = await run("OPTIONS", "/dav/principals/alice/cal/%zz", {
+			principals: new Map([["alice", crypto.randomUUID()]]),
+		});
+		expect(res.status).toBe(HTTP_BAD_REQUEST);
+	});
+
+	it("rejects a bad escape below an unknown principal with 400", async () => {
+		const res = await run("OPTIONS", "/dav/principals/nobody/cal/bad%");
+		expect(res.status).toBe(HTTP_BAD_REQUEST);
+	});
+
+	it("rejects a bad escape in the first segment with 400", async () => {
+		const res = await run("OPTIONS", "/dav/%E0%A4%A");
+		expect(res.status).toBe(HTTP_BAD_REQUEST);
 	});
 });
 

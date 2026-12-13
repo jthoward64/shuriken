@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Effect, Option } from "effect";
-import { type DavError, notFound } from "#src/domain/errors.ts";
+import { badRequest, type DavError, notFound } from "#src/domain/errors.ts";
 import {
 	GroupId,
 	isUuid,
@@ -20,6 +20,9 @@ import { PrincipalRepository } from "#src/services/principal/index.ts";
 import { UserRepository } from "#src/services/user/index.ts";
 
 const TRAILING_SLASH = /\/$/u;
+
+// RFC 3986 section 2.1: a "%" not followed by two hex digits makes the URI invalid
+const decodeSegment = Option.liftThrowable(decodeURIComponent);
 
 /** "push-subscriptions" plus the registration id, and nothing else */
 const PUSH_SUBSCRIPTION_SEGMENTS = 2;
@@ -94,7 +97,7 @@ const parseGroupPath = Effect.fn("dav.parsePath.group")(function* (
 	}
 
 	// /dav/groups/:slug/members/
-	const seg2 = decodeURIComponent(segments[2] ?? "");
+	const seg2 = segments[2] ?? "";
 	if (seg2 !== "members") {
 		return yield* Effect.fail(notFound(`Unknown DAV path: ${path}`));
 	}
@@ -108,7 +111,7 @@ const parseGroupPath = Effect.fn("dav.parsePath.group")(function* (
 		} satisfies ResolvedDavPath;
 	}
 
-	return yield* parseGroupMember(decodeURIComponent(segments[3] ?? ""), {
+	return yield* parseGroupMember(segments[3] ?? "", {
 		principalId,
 		groupId,
 		groupSeg,
@@ -171,7 +174,7 @@ const parsePushSubscriptionPath = (
 	segments: ReadonlyArray<string>,
 	path: string,
 ): Effect.Effect<ResolvedDavPath, DavError> => {
-	const idSeg = decodeURIComponent(segments[1] ?? "");
+	const idSeg = segments[1] ?? "";
 	return segments.length === PUSH_SUBSCRIPTION_SEGMENTS && isUuid(idSeg)
 		? Effect.succeed({
 				kind: "pushSubscription",
@@ -204,8 +207,25 @@ export const parseDavPath = (
 	const davRelative = path.startsWith(davPrefix)
 		? path.slice(davPrefix.length)
 		: path;
-	const segments = davRelative.split("/").filter(Boolean);
+	return Option.match(
+		Option.all(davRelative.split("/").filter(Boolean).map(decodeSegment)),
+		{
+			onNone: () =>
+				Effect.fail(badRequest(`Malformed percent-encoding in path: ${path}`)),
+			onSome: (segments) => resolveSegments(segments, path),
+		},
+	);
+};
 
+/** Route percent-decoded segments, after the /dav prefix, to a resolved path */
+const resolveSegments = (
+	segments: ReadonlyArray<string>,
+	path: string,
+): Effect.Effect<
+	ResolvedDavPath,
+	DavError | import("#src/domain/errors.ts").DatabaseError,
+	PrincipalRepository | UserRepository | GroupRepository
+> => {
 	// /dav/ or /dav — root DAV collection
 	if (segments.length === 0) {
 		return Effect.succeed({ kind: "root" } satisfies ResolvedDavPath);
@@ -222,7 +242,7 @@ export const parseDavPath = (
 				kind: "userCollection",
 			} satisfies ResolvedDavPath);
 		}
-		const userSeg = decodeURIComponent(segments[1] ?? "");
+		const userSeg = segments[1] ?? "";
 		return Effect.gen(function* () {
 			yield* Effect.logTrace("dav.parsePath: resolving user segment", {
 				segment: userSeg,
@@ -263,11 +283,7 @@ export const parseDavPath = (
 				kind: "groupCollection",
 			} satisfies ResolvedDavPath);
 		}
-		return parseGroupPath(
-			segments,
-			decodeURIComponent(segments[1] ?? ""),
-			path,
-		);
+		return parseGroupPath(segments, segments[1] ?? "", path);
 	}
 
 	if (segments[0] !== "principals") {
@@ -281,7 +297,7 @@ export const parseDavPath = (
 		} satisfies ResolvedDavPath);
 	}
 
-	return parsePrincipalPath(segments, decodeURIComponent(segments[1] ?? ""));
+	return parsePrincipalPath(segments, segments[1] ?? "");
 };
 
 // ---------------------------------------------------------------------------
@@ -296,15 +312,15 @@ const parsePrincipalPath = Effect.fn("dav.parsePath.principal")(function* (
 	yield* Effect.logTrace("dav.parsePath: resolving principal path", {
 		segment: principalSeg,
 	});
-	const namespaceSeg = decodeURIComponent(segments[2] ?? "");
+	const namespaceSeg = segments[2] ?? "";
 	const namespaceOpt = parseCollectionNamespace(namespaceSeg);
 	const collectionSeg =
 		segments.length > SEGMENTS_NAMESPACE
-			? Option.some(decodeURIComponent(segments[3] ?? ""))
+			? Option.some(segments[3] ?? "")
 			: Option.none<string>();
 	const instanceSeg =
 		segments.length > SEGMENTS_COLLECTION
-			? Option.some(decodeURIComponent(segments[4] ?? ""))
+			? Option.some(segments[4] ?? "")
 			: Option.none<string>();
 
 	const principalRepo = yield* PrincipalRepository;
