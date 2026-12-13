@@ -38,7 +38,8 @@ const ALL_PRIVILEGES: ReadonlyArray<DavPrivilege> = [
 ];
 
 export const AclServiceAllowAll = Layer.succeed(AclService, {
-	check: (_principalId, _resourceId, _resourceType, _privilege) => Effect.void,
+	check: (_principalId, _resourceId, _resourceType, _privilege) =>
+		Effect.succeed(ALL_PRIVILEGES),
 	currentUserPrivileges: (_principalId, _resourceId, _resourceType) =>
 		Effect.succeed(ALL_PRIVILEGES),
 	getAces: (_resourceId, _resourceType) => Effect.succeed([]),

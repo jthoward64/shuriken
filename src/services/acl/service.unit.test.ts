@@ -803,3 +803,43 @@ describe("AclService role grants", () => {
 		expect(batch.get(inst)).toEqual([]);
 	});
 });
+
+describe("AclService.check result", () => {
+	it("returns the privileges currentUserPrivileges reports", async () => {
+		const principalId = PrincipalId(crypto.randomUUID());
+		const collectionId = CollectionId(crypto.randomUUID());
+		const inst = InstanceId(crypto.randomUUID());
+
+		const env = makeTestEnv();
+		env.withUser({ principalId, role: "normal" });
+		env.withCollection({ id: collectionId, ownerPrincipalId: principalId });
+		env.withInstance({ id: inst, collectionId });
+		env.withAce({
+			resourceType: "collection",
+			resourceId: collectionId,
+			principalType: "principal",
+			principalId,
+			privilege: "DAV:read",
+		});
+
+		const { checked, current } = await runSuccess(
+			AclService.pipe(
+				Effect.flatMap((s) =>
+					Effect.all({
+						checked: s.check(
+							principalId,
+							inst,
+							"instance",
+							"CALDAV:read-free-busy",
+						),
+						current: s.currentUserPrivileges(principalId, inst, "instance"),
+					}),
+				),
+			).pipe(Effect.orDie),
+			env.toLayer(),
+		);
+
+		expect(checked).toEqual(current);
+		expect(checked).toContain("DAV:read");
+	});
+});

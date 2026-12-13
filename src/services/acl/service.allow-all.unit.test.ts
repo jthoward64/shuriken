@@ -23,7 +23,7 @@ const runtime = ManagedRuntime.make(AclServiceAllowAll);
 // ---------------------------------------------------------------------------
 
 describe("AclServiceAllowAll", () => {
-	it("check returns void for DAV:read", async () => {
+	it("check grants DAV:read with every privilege", async () => {
 		const result = await runtime.runPromise(
 			AclService.pipe(
 				Effect.flatMap((svc) =>
@@ -31,10 +31,10 @@ describe("AclServiceAllowAll", () => {
 				),
 			),
 		);
-		expect(result).toBeUndefined();
+		expect(result).toHaveLength(19);
 	});
 
-	it("check returns void for any other privilege", async () => {
+	it("check grants any other privilege with every privilege", async () => {
 		const result = await runtime.runPromise(
 			AclService.pipe(
 				Effect.flatMap((svc) =>
@@ -42,7 +42,7 @@ describe("AclServiceAllowAll", () => {
 				),
 			),
 		);
-		expect(result).toBeUndefined();
+		expect(result).toHaveLength(19);
 	});
 
 	it("currentUserPrivileges returns all 19 DavPrivilege values", async () => {

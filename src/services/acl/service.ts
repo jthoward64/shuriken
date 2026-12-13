@@ -50,8 +50,9 @@ export interface AclMemberBatch {
 export interface AclServiceShape {
 	/**
 	 * Check whether the given principal has the privilege on the resource.
-	 * Returns `void` on success; fails with `davError(403, "DAV:need-privileges")`
-	 * if the privilege is not granted.
+	 * Succeeds with every privilege the principal holds there, as
+	 * currentUserPrivileges returns them; fails with
+	 * `davError(403, "DAV:need-privileges")` if the privilege is not granted.
 	 *
 	 * `resourceId` must be the UUID of the resource (not a URL path).
 	 * `resourceType` distinguishes principal/collection/instance rows.
@@ -61,7 +62,7 @@ export interface AclServiceShape {
 		resourceId: AclResourceId,
 		resourceType: ResourceType,
 		privilege: DavPrivilege,
-	) => Effect.Effect<void, DavError | DatabaseError>;
+	) => Effect.Effect<ReadonlyArray<DavPrivilege>, DavError | DatabaseError>;
 
 	/**
 	 * Return the set of privileges the principal currently has on the resource.

@@ -202,16 +202,11 @@ export const getHandler = (
 		// 3. ACL check: at least free-busy-only read on the instance. DAV:read
 		// (or DAV:all) also satisfies this via the privilege hierarchy.
 		const acl = yield* AclService;
-		yield* acl.check(
+		const instancePrivileges = yield* acl.check(
 			principal.principalId,
 			path.instanceId,
 			"instance",
 			"CALDAV:read-free-busy",
-		);
-		const instancePrivileges = yield* acl.currentUserPrivileges(
-			principal.principalId,
-			path.instanceId,
-			"instance",
 		);
 		const hasFullRead = instancePrivileges.includes("DAV:read");
 

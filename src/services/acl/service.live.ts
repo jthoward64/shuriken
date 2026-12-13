@@ -274,6 +274,7 @@ export const AclServiceLive = Layer.effect(
 						Metric.withAttributes(aclChecksTotal, { "acl.outcome": "allowed" }),
 						1,
 					);
+					return Arr.fromIterable(expandAllContained(granted));
 				},
 			),
 
