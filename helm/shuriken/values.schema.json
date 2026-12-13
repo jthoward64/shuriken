@@ -598,6 +598,7 @@
 			"$ref": "#/$defs/resources"
 		},
 		"v8MaxOldSpaceMiB": {
+			"description": "Deprecated and ignored: it set a V8 flag, and the server no longer runs on V8. Accepted so existing values files still validate.",
 			"oneOf": [
 				{ "type": "integer", "minimum": 0 },
 				{ "type": "string", "pattern": "^[0-9]*$" }

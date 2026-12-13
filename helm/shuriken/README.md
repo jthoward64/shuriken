@@ -88,6 +88,12 @@ Three modes:
 Liveness / readiness / startup all hit `/.well-known/caldav` (HEAD-safe,
 no auth required). Tune timing in values if your DB cold-start is slow.
 
+## Upgrading from the Deno image
+
+`v8MaxOldSpaceMiB` is ignored: it set `DENO_V8_FLAGS`, and the server now runs
+on Bun. The key is still accepted so existing values files validate; remove it
+at your convenience.
+
 ## Auth & upgrading from proxy auth
 
 Proxy auth (`PROXY_HEADER` / `X-Remote-User` / `PROXY_AUTO_PROVISION`) has been

@@ -22,11 +22,6 @@ data:
   {{- with .Values.config.logLevel }}
   LOG_LEVEL: {{ . | quote }}
   {{- end }}
-  {{- with include "shuriken.v8MaxOldSpaceMiB" . }}
-  {{- if ne . "0" }}
-  DENO_V8_FLAGS: {{ printf "--max-old-space-size=%s" . | quote }}
-  {{- end }}
-  {{- end }}
 
   # ---- RRULE expansion bounds ---------------------------------------------
   RRULE_MAX_OCCURRENCES: {{ .Values.config.recurrence.rruleMaxOccurrences | quote }}

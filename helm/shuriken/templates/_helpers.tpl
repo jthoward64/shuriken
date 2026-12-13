@@ -95,28 +95,3 @@ tag is given so Renovate/Dependabot only have one source of truth.
 {{- printf "%s:%s" .Values.image.repository $tag -}}
 {{- end -}}
 
-{{/*
-V8 old-space limit in MiB: v8MaxOldSpaceMiB when set, else half of
-resources.limits.memory, else empty (V8 keeps its default, sized from the
-node's memory rather than the container's limit).
-*/}}
-{{- define "shuriken.v8MaxOldSpaceMiB" -}}
-{{- if ne (toString .Values.v8MaxOldSpaceMiB) "" -}}
-{{- .Values.v8MaxOldSpaceMiB -}}
-{{- else -}}
-{{- $mem := toString (dig "limits" "memory" "" (.Values.resources | default dict)) -}}
-{{- $units := dict "Ki" 1024 "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 "k" 1000 "M" 1000000 "G" 1000000000 "T" 1000000000000 -}}
-{{- $bytes := 0.0 -}}
-{{- range $suffix, $factor := $units -}}
-{{- if hasSuffix $suffix $mem -}}
-{{- $bytes = mulf (trimSuffix $suffix $mem | float64) $factor -}}
-{{- end -}}
-{{- end -}}
-{{- if and (eq $bytes 0.0) (regexMatch "^[0-9]+$" $mem) -}}
-{{- $bytes = float64 $mem -}}
-{{- end -}}
-{{- if gt $bytes 0.0 -}}
-{{- divf $bytes 2097152 | floor | int -}}
-{{- end -}}
-{{- end -}}
-{{- end -}}
