@@ -51,9 +51,8 @@ export interface ComponentRepositoryShape {
 	) => Effect.Effect<ReadonlyMap<EntityId, IrComponent>, DatabaseError>;
 
 	/**
-	 * Soft-deletes all dav_component rows for the entity.
-	 * dav_property and dav_parameter rows are naturally invisible to loadTree
-	 * afterwards since loadTree always starts from active component IDs.
+	 * Deletes the entity's component tree; properties, parameters and index
+	 * rows go with it by cascade.
 	 */
 	readonly deleteByEntity: (
 		entityId: EntityId,

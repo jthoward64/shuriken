@@ -668,5 +668,10 @@ export const davTombstone = pgTable(
 			"btree",
 			table.deletedAt.asc().nullsLast(),
 		),
+		// Purging an entity sets this to NULL on its tombstones
+		index("idx_dav_tombstone_entity").using(
+			"btree",
+			table.entityId.asc().nullsLast(),
+		),
 	],
 );

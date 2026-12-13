@@ -26,6 +26,7 @@ import { DatabaseError } from "#src/domain/errors.ts";
 import type { CollectionId, PrincipalId } from "#src/domain/ids.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import { traced } from "#src/observability/traced.ts";
+import { deleteUnreferencedEntities } from "#src/services/entity/unreferenced.ts";
 import {
 	type CollectionPropertyChanges,
 	CollectionRepository,
@@ -453,8 +454,11 @@ const hardDelete = traced("CollectionRepository.hardDelete")(
 				// first (dav_tombstone accumulates one row per soft-deleted instance
 				// via the sync_token_on_instance_change trigger, so it outlives the
 				// instances themselves).
-				yield* runDbQuery((db) =>
-					db.delete(davInstance).where(eq(davInstance.collectionId, id)),
+				const removed = yield* runDbQuery((db) =>
+					db
+						.delete(davInstance)
+						.where(eq(davInstance.collectionId, id))
+						.returning({ entityId: davInstance.entityId }),
 				);
 				yield* runDbQuery((db) =>
 					db.delete(davTombstone).where(eq(davTombstone.collectionId, id)),
@@ -462,6 +466,7 @@ const hardDelete = traced("CollectionRepository.hardDelete")(
 				yield* runDbQuery((db) =>
 					db.delete(davCollection).where(eq(davCollection.id, id)),
 				);
+				yield* deleteUnreferencedEntities(removed.map((r) => r.entityId));
 			}),
 		);
 	},

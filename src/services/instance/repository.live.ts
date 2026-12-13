@@ -18,6 +18,7 @@ import type { IrDeadProperties } from "#src/data/ir.ts";
 import { DatabaseClient } from "#src/db/client.ts";
 import { davCollection, davInstance } from "#src/db/drizzle/schema/index.ts";
 import { preparedQuery, runDbQuery } from "#src/db/query.ts";
+import { withTransaction } from "#src/db/transaction.ts";
 import { DatabaseError } from "#src/domain/errors.ts";
 import type {
 	CollectionId,
@@ -28,6 +29,7 @@ import type {
 import type { Slug } from "#src/domain/types/path.ts";
 import type { ETag } from "#src/domain/types/strings.ts";
 import { traced } from "#src/observability/traced.ts";
+import { deleteUnreferencedEntities } from "#src/services/entity/unreferenced.ts";
 import {
 	InstanceRepository,
 	type MemberRefs,
@@ -419,9 +421,18 @@ const hardDelete = traced("InstanceRepository.hardDelete")(
 	function* (id: InstanceId) {
 		yield* Effect.annotateCurrentSpan({ "instance.id": id });
 		yield* Effect.logTrace("repo.instance.hardDelete", { id });
-		return yield* runDbQuery((db) =>
-			db.delete(davInstance).where(eq(davInstance.id, id)),
-		).pipe(Effect.asVoid);
+		yield* withTransaction(
+			runDbQuery((db) =>
+				db
+					.delete(davInstance)
+					.where(eq(davInstance.id, id))
+					.returning({ entityId: davInstance.entityId }),
+			).pipe(
+				Effect.flatMap((rows) =>
+					deleteUnreferencedEntities(rows.map((r) => r.entityId)),
+				),
+			),
+		);
 	},
 	Effect.tapError((e) =>
 		Effect.logWarning("repo.instance.hardDelete failed", e.cause),

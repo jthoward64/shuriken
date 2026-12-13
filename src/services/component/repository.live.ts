@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { InferSelectModel, SQL } from "drizzle-orm";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Effect, Layer, Match, Metric, Option, Schema } from "effect";
 import { isKnownIcalProperty } from "#src/data/icalendar/known.ts";
 import {
@@ -593,15 +593,7 @@ const deleteByEntity = traced("ComponentRepository.deleteByEntity")(
 		yield* Effect.annotateCurrentSpan({ "entity.id": entityId });
 		yield* Effect.logTrace("repo.component.deleteByEntity", { entityId });
 		return yield* runDbQuery((db) =>
-			db
-				.update(davComponent)
-				.set({ deletedAt: sql`now()` })
-				.where(
-					and(
-						eq(davComponent.entityId, entityId),
-						isNull(davComponent.deletedAt),
-					),
-				),
+			db.delete(davComponent).where(eq(davComponent.entityId, entityId)),
 		).pipe(Effect.asVoid, trackDuration(opDuration("deleteByEntity")));
 	},
 	Effect.tapError((e) =>
