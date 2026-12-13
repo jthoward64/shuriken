@@ -3,10 +3,8 @@
 
 import { Effect, Layer } from "effect";
 import { AppConfigService } from "#src/config.ts";
-import { InternalError } from "#src/domain/errors.ts";
-import { FileService } from "#src/platform/file.ts";
-import { strongEtag } from "../asset-etag.ts";
 import { uiAssetPath } from "../asset-root.ts";
+import { loadEncodedAsset } from "../encoded-asset.ts";
 import { CssService } from "./service.ts";
 
 // ---------------------------------------------------------------------------
@@ -23,30 +21,17 @@ import { CssService } from "./service.ts";
 export const CssServiceLive = Layer.effect(
 	CssService,
 	Effect.gen(function* () {
-		const files = yield* FileService;
 		const config = yield* AppConfigService;
 		const appCss = uiAssetPath(config, "app.css");
-
-		const css = yield* files.readText(appCss).pipe(
-			Effect.catch((cause: InternalError) =>
-				Effect.fail(
-					new InternalError({
-						cause: new Error(
-							`missing compiled stylesheet at ${appCss} — run \`bun run ui:css\``,
-							{ cause },
-						),
-					}),
-				),
-			),
+		const asset = yield* loadEncodedAsset(
+			appCss,
+			`missing compiled stylesheet at ${appCss} — run \`bun run ui:assets\``,
 		);
-
-		const etag = yield* strongEtag(css);
-
 		yield* Effect.logInfo("loaded UI stylesheet", {
-			bytes: css.length,
-			etag,
+			bytes: asset.identity.body.length,
+			etag: asset.identity.etag,
+			codings: Array.from(asset.encoded.keys()),
 		});
-
-		return { css, etag };
+		return { asset };
 	}),
 );

@@ -50,3 +50,7 @@ src/http/ui/static/date-picker.js
 src/http/ui/static/detail-pane.js
 src/http/ui/static/tasks.js
 src/http/ui/static/htmx.js
+# Precompressed copies of the above, written by `bun run ui:compress`
+src/http/ui/static/*.br
+src/http/ui/static/*.zst
+src/http/ui/static/*.gz

@@ -166,7 +166,12 @@ export const makeScriptRunnerLayer = (overrides?: Partial<AppConfigType>) => {
 			exists: () => Effect.succeed(false),
 			mimeType: () => undefined,
 		}),
-		Layer.succeed(CssService, { css: "", etag: '"test"' }),
+		Layer.succeed(CssService, {
+			asset: {
+				identity: { body: new Uint8Array(), etag: '"test"' },
+				encoded: new Map(),
+			},
+		}),
 		Layer.succeed(ClientJsService, { assets: new Map() }),
 		PageCacheServiceLive,
 	);

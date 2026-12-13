@@ -3,12 +3,11 @@
 
 import { Effect, Layer } from "effect";
 import { AppConfigService } from "#src/config.ts";
-import { InternalError } from "#src/domain/errors.ts";
 import { traced } from "#src/observability/traced.ts";
 import { FileService } from "#src/platform/file.ts";
-import { strongEtag } from "../asset-etag.ts";
 import { uiAssetPath } from "../asset-root.ts";
-import { type ClientAsset, ClientJsService } from "./service.ts";
+import { type EncodedAsset, loadEncodedAsset } from "../encoded-asset.ts";
+import { ClientJsService } from "./service.ts";
 
 const JS_EXTENSION = /\.js$/u;
 
@@ -45,31 +44,22 @@ export const ENTRIES: ReadonlyArray<{
 export const cssNameFor = (name: string): string =>
 	name.replace(JS_EXTENSION, ".css");
 
-// Read one compiled asset off disk and record it with a strong ETag
+// Read one compiled asset and its precompressed variants off disk
 const loadAsset = traced("ui.clientJs.loadAsset")(function* (
-	assets: Map<string, ClientAsset>,
+	assets: Map<string, EncodedAsset>,
 	assetPath: string,
 	name: string,
 ) {
-	const files = yield* FileService;
-	const code = yield* files.readText(assetPath).pipe(
-		Effect.catch((cause: InternalError) =>
-			Effect.fail(
-				new InternalError({
-					cause: new Error(
-						`missing compiled client asset at ${assetPath} - run \`bun run ui:js\``,
-						{ cause },
-					),
-				}),
-			),
-		),
+	const asset = yield* loadEncodedAsset(
+		assetPath,
+		`missing compiled client asset at ${assetPath} - run \`bun run ui:assets\``,
 	);
-	const etag = yield* strongEtag(code);
-	assets.set(name, { code, etag });
+	assets.set(name, asset);
 	yield* Effect.logInfo("loaded client asset", {
 		name,
-		bytes: code.length,
-		etag,
+		bytes: asset.identity.body.length,
+		etag: asset.identity.etag,
+		codings: Array.from(asset.encoded.keys()),
 	});
 });
 
@@ -78,7 +68,7 @@ export const ClientJsServiceLive = Layer.effect(
 	Effect.gen(function* () {
 		const files = yield* FileService;
 		const config = yield* AppConfigService;
-		const assets = new Map<string, ClientAsset>();
+		const assets = new Map<string, EncodedAsset>();
 
 		for (const { name } of ENTRIES) {
 			yield* loadAsset(assets, uiAssetPath(config, name), name);

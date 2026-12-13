@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Context } from "effect";
+import type { EncodedAsset } from "../encoded-asset.ts";
 
 // ---------------------------------------------------------------------------
 // ClientJsService — the bundled browser scripts.
@@ -12,13 +13,6 @@ import { Context } from "effect";
 // handler; nothing rebundles per request. Mirrors CssService.
 // ---------------------------------------------------------------------------
 
-export interface ClientAsset {
-	/** The bundled, minified script or CSS source. */
-	readonly code: string;
-	/** Strong ETag (quoted) derived from the code. */
-	readonly etag: string;
-}
-
 export interface ClientJsServiceShape {
 	/**
 	 * Bundled assets keyed by served filename (e.g. "calendar.js"). Also holds
@@ -27,7 +21,7 @@ export interface ClientJsServiceShape {
 	 * `import "fullcalendar/skeleton.css"`) — same map, same asset shape, the
 	 * content-type is decided at the serving edge by file extension.
 	 */
-	readonly assets: ReadonlyMap<string, ClientAsset>;
+	readonly assets: ReadonlyMap<string, EncodedAsset>;
 }
 
 export class ClientJsService extends Context.Service<

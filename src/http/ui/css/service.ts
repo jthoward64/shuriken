@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Context } from "effect";
+import type { EncodedAsset } from "../encoded-asset.ts";
 
 // ---------------------------------------------------------------------------
 // CssService — the compiled, minified design-system stylesheet.
@@ -12,10 +13,8 @@ import { Context } from "effect";
 // ---------------------------------------------------------------------------
 
 export interface CssServiceShape {
-	/** The compiled + minified CSS bundle. */
-	readonly css: string;
-	/** Strong ETag (quoted) derived from the css contents. */
-	readonly etag: string;
+	/** The compiled + minified CSS bundle and its precompressed variants. */
+	readonly asset: EncodedAsset;
 }
 
 export class CssService extends Context.Service<CssService, CssServiceShape>()(

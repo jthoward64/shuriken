@@ -31,7 +31,8 @@
 		"hooks": "git config core.hooksPath .husky",
 		"ui:css": "bun scripts/build-css.ts",
 		"ui:js": "bun scripts/build-client-js.ts",
-		"ui:assets": "bun run ui:css && bun run ui:js",
+		"ui:compress": "bun scripts/compress-assets.ts",
+		"ui:assets": "bun run ui:css && bun run ui:js && bun run ui:compress",
 		"version-bump": "bun scripts/version-bump.ts",
 		"icons": "bun scripts/generate-icons.ts",
 		"fallow": "bun scripts/fallow-summary.ts"
