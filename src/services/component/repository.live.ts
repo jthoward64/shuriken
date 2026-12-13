@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { InferSelectModel, SQL } from "drizzle-orm";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { Effect, Layer, Match, Metric, Option, Schema } from "effect";
 import { isKnownIcalProperty } from "#src/data/icalendar/known.ts";
 import {
@@ -384,29 +384,20 @@ interface PropertyRows {
 	readonly parameters: Array<ParameterRow>;
 }
 
-// Active properties of the active components matching `entityFilter`, with
-// their active parameters. Shared by loadTree/loadTreesByIds.
+// Properties of the components matching `entityFilter`, with their
+// parameters. Shared by loadTree/loadTreesByIds.
 const propertyRowsQuery = (db: DbClient, entityFilter: SQL) =>
 	db
 		.select({ property: davProperty, parameter: davParameter })
 		.from(davProperty)
-		.leftJoin(
-			davParameter,
-			and(
-				eq(davParameter.propertyId, davProperty.id),
-				isNull(davParameter.deletedAt),
-			),
-		)
+		.leftJoin(davParameter, eq(davParameter.propertyId, davProperty.id))
 		.where(
-			and(
-				inArray(
-					davProperty.componentId,
-					db
-						.select({ id: davComponent.id })
-						.from(davComponent)
-						.where(and(entityFilter, isNull(davComponent.deletedAt))),
-				),
-				isNull(davProperty.deletedAt),
+			inArray(
+				davProperty.componentId,
+				db
+					.select({ id: davComponent.id })
+					.from(davComponent)
+					.where(entityFilter),
 			),
 		)
 		.orderBy(davProperty.ordinal, davProperty.id, davParameter.ordinal);
@@ -442,12 +433,7 @@ const entityComponents = preparedQuery(["entityId"], (db, p) =>
 	db
 		.select()
 		.from(davComponent)
-		.where(
-			and(
-				eq(davComponent.entityId, p("entityId")),
-				isNull(davComponent.deletedAt),
-			),
-		)
+		.where(eq(davComponent.entityId, p("entityId")))
 		.orderBy(davComponent.ordinal)
 		.prepare(),
 );
@@ -547,7 +533,7 @@ const loadTreesByIds = traced("ComponentRepository.loadTreesByIds")(
 					db
 						.select()
 						.from(davComponent)
-						.where(and(entityFilter, isNull(davComponent.deletedAt)))
+						.where(entityFilter)
 						.orderBy(davComponent.ordinal),
 				),
 				rows: loadPropertyRows(entityFilter),
@@ -585,7 +571,7 @@ const loadTreesByIds = traced("ComponentRepository.loadTreesByIds")(
 );
 
 // ---------------------------------------------------------------------------
-// deleteByEntity — soft-delete all component rows for an entity
+// deleteByEntity — delete an entity's component tree
 // ---------------------------------------------------------------------------
 
 const deleteByEntity = traced("ComponentRepository.deleteByEntity")(

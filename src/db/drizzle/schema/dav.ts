@@ -198,7 +198,6 @@ export const davComponent = pgTable(
 		name: text().notNull(),
 		ordinal: integer().default(0).notNull(),
 		updatedAt: timestampTz("updated_at").default(sql`now()`).notNull(),
-		deletedAt: timestampTz("deleted_at"),
 	},
 	(table) => [
 		foreignKey({
@@ -206,10 +205,6 @@ export const davComponent = pgTable(
 			foreignColumns: [table.id],
 			name: "dav_component_parent_component_id_fkey",
 		}).onDelete("cascade"),
-		index("idx_dav_component_deleted_at").using(
-			"btree",
-			table.deletedAt.asc().nullsLast(),
-		),
 		index("idx_dav_component_entity").using(
 			"btree",
 			table.entityId.asc().nullsLast(),
@@ -273,7 +268,6 @@ export const davProperty = pgTable(
 		valueJson: jsonb("value_json"),
 		ordinal: integer().default(0).notNull(),
 		updatedAt: timestampTz("updated_at").default(sql`now()`).notNull(),
-		deletedAt: timestampTz("deleted_at"),
 		groupName: text("group_name"),
 		valueTextArray: text("value_text_array").array(),
 		valueDateArray: dateStr("value_date_array").array(),
@@ -301,10 +295,6 @@ export const davProperty = pgTable(
 			"btree",
 			table.componentId.asc().nullsLast(),
 			table.name.asc().nullsLast(),
-		),
-		index("idx_dav_property_deleted_at").using(
-			"btree",
-			table.deletedAt.asc().nullsLast(),
 		),
 		index("idx_dav_property_name").using("btree", table.name.asc().nullsLast()),
 		check(
@@ -383,13 +373,8 @@ export const davParameter = pgTable(
 		value: text().notNull(),
 		ordinal: integer().default(0).notNull(),
 		updatedAt: timestampTz("updated_at").default(sql`now()`).notNull(),
-		deletedAt: timestampTz("deleted_at"),
 	},
 	(table) => [
-		index("idx_dav_parameter_deleted_at").using(
-			"btree",
-			table.deletedAt.asc().nullsLast(),
-		),
 		index("idx_dav_parameter_name").using(
 			"btree",
 			table.name.asc().nullsLast(),

@@ -25,8 +25,8 @@ export interface ComponentRepositoryShape {
 
 	/**
 	 * Loads and reconstructs the IrComponent tree for an entity.
-	 * Returns Option.none() if no active component rows exist (entity not found
-	 * or already deleted via deleteByEntity).
+	 * Returns Option.none() if the entity has no component rows (not found, or
+	 * deleted via deleteByEntity).
 	 * entityType is required to derive isKnown for each property at load time.
 	 */
 	readonly loadTree: (
@@ -40,7 +40,7 @@ export interface ComponentRepositoryShape {
 	 * regardless of how many entities are requested, instead of 3×N.
 	 *
 	 * Returns a map from entityId to its reconstructed tree. Entities with no
-	 * active component rows are simply absent from the map (mirrors loadTree's
+	 * component rows are simply absent from the map (mirrors loadTree's
 	 * Option.none()). The map has no guaranteed iteration order — callers that
 	 * need ordering should order their own id list (ideally in SQL) and look
 	 * each entity up by id.
