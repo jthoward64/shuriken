@@ -45,7 +45,7 @@ async function makePgLiteInstance(): Promise<PGlite> {
 			needGenerateDump = true;
 			return undefined;
 		});
-	const pg = new PGlite({
+	const pg = await PGlite.create({
 		fs: memoryFs,
 		loadDataDir: dumpData,
 		...(await instanceOptions()),
