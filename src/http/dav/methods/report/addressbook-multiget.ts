@@ -15,7 +15,7 @@ import type { DatabaseError, DavError } from "#src/domain/errors.ts";
 import { methodNotAllowed, unauthorized } from "#src/domain/errors.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
-import { AclService } from "#src/services/acl/index.ts";
+import type { AclService } from "#src/services/acl/index.ts";
 import type { ComponentRepository } from "#src/services/component/index.ts";
 import type { InstanceService } from "#src/services/instance/index.ts";
 import {
@@ -52,14 +52,6 @@ export const addressbookMultigetHandler = (
 		}
 		const actingPrincipalId = ctx.auth.principal.principalId;
 
-		const acl = yield* AclService;
-		yield* acl.check(
-			actingPrincipalId,
-			path.collectionId,
-			"collection",
-			"DAV:read",
-		);
-
 		const hrefs = extractHrefs(tree);
 		if (hrefs.length === 0) {
 			yield* Effect.logWarning(
@@ -83,6 +75,7 @@ export const addressbookMultigetHandler = (
 			hrefs,
 			collectionId: path.collectionId,
 			actingPrincipalId,
+			collectionPrivilege: "DAV:read",
 			propNames,
 			entityType: "vcard",
 			davRoot: ctx.davRoot,

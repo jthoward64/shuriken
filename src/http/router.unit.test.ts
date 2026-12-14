@@ -176,7 +176,7 @@ const stubLayers = Layer.mergeAll(
 		currentUserPrivileges: () => Effect.succeed([]),
 		batchCurrentUserPrivileges: die,
 		batchMemberPrivileges: die,
-		batchCheckMembers: die,
+		checkMembers: die,
 		getAces: die,
 		setAces: die,
 	}),

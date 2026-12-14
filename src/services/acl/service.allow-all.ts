@@ -48,6 +48,6 @@ export const AclServiceAllowAll = Layer.succeed(AclService, {
 		Effect.succeed(new Map(resourceIds.map((id) => [id, ALL_PRIVILEGES]))),
 	batchMemberPrivileges: (_principalId, { memberIds }) =>
 		Effect.succeed(new Map(memberIds.map((id) => [id, ALL_PRIVILEGES]))),
-	batchCheckMembers: (_principalId, { memberIds }, _privilege) =>
-		Effect.succeed(new Set(memberIds)),
+	checkMembers: (_principalId, { memberIds }, _privilege) =>
+		Effect.succeed(new Map(memberIds.map((id) => [id, ALL_PRIVILEGES]))),
 });

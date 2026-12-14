@@ -17,7 +17,7 @@ import type { DatabaseError, DavError } from "#src/domain/errors.ts";
 import { methodNotAllowed, unauthorized } from "#src/domain/errors.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
-import { AclService } from "#src/services/acl/index.ts";
+import type { AclService } from "#src/services/acl/index.ts";
 import { CollectionRepository } from "#src/services/collection/index.ts";
 import type { ComponentRepository } from "#src/services/component/index.ts";
 import type { InstanceService } from "#src/services/instance/index.ts";
@@ -60,14 +60,6 @@ export const calendarMultigetHandler = (
 		}
 		const actingPrincipalId = ctx.auth.principal.principalId;
 
-		const acl = yield* AclService;
-		yield* acl.check(
-			actingPrincipalId,
-			path.collectionId,
-			"collection",
-			"CALDAV:read-free-busy",
-		);
-
 		const hrefs = extractHrefs(tree);
 		if (hrefs.length === 0) {
 			// Diagnostic: a multiget with no resolvable hrefs returns an empty
@@ -109,6 +101,7 @@ export const calendarMultigetHandler = (
 			hrefs,
 			collectionId: path.collectionId,
 			actingPrincipalId,
+			collectionPrivilege: "CALDAV:read-free-busy",
 			propNames,
 			entityType: "icalendar",
 			davRoot: ctx.davRoot,

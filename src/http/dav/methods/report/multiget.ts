@@ -15,6 +15,7 @@ import type { EntityType } from "#src/db/drizzle/schema/index.ts";
 import type { DatabaseError, DavError } from "#src/domain/errors.ts";
 import type { CollectionId, EntityId, PrincipalId } from "#src/domain/ids.ts";
 import { InstanceId, isUuid } from "#src/domain/ids.ts";
+import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import type { Slug } from "#src/domain/types/path.ts";
 import {
 	buildInstanceProps,
@@ -38,6 +39,8 @@ export interface MultigetParams {
 	readonly collectionId: CollectionId;
 	/** Acting principal (for ACL checks). */
 	readonly actingPrincipalId: PrincipalId;
+	/** Privilege the principal must hold on the collection, else the REPORT is a 403 */
+	readonly collectionPrivilege: DavPrivilege;
 	/** Prop names from <D:prop> in the body (empty set → allprop). */
 	readonly propNames: ReadonlySet<ClarkName>;
 	/** Entity type to pass to ComponentRepository.loadTree. */
@@ -108,43 +111,32 @@ export const multigetHandler = (
 			inst: (id === undefined ? bySlug.get(seg) : byId.get(id)) ?? null,
 		}));
 
+		// The collection check and every member's privileges in one batch (every
+		// member shares this collection as its ACL parent); per-resource 403s per
+		// RFC 4791 §7.9.1. CALDAV:read-free-busy (or DAV:read) gates a member at
+		// all, DAV:read whether its body is redacted.
+		const memberIds = resolved.flatMap((r) =>
+			r.inst === null ? [] : [InstanceId(r.inst.id)],
+		);
+		const memberPrivileges = yield* acl.checkMembers(
+			params.actingPrincipalId,
+			{
+				parentId: params.collectionId,
+				parentType: "collection",
+				memberIds,
+				memberType: "instance",
+			},
+			params.collectionPrivilege,
+		);
+		const holds = (id: InstanceId, privilege: DavPrivilege) =>
+			(memberPrivileges.get(id) ?? []).includes(privilege);
+
 		// Batch-load trees for every resolved instance.
 		const trees = yield* compRepo.loadTreesByIds(
 			resolved.flatMap((r) =>
 				r.inst === null ? [] : [r.inst.entityId as unknown as EntityId],
 			),
 			params.entityType,
-		);
-
-		// Authorize all resolved members in one batch (every member shares this
-		// collection as its ACL parent) instead of a per-href check. Preserves the
-		// per-resource 403 semantics of RFC 4791 §7.9.1. Two batches (both
-		// role-bypass-aware via batchCheckMembers, unlike batchMemberPrivileges)
-		// rather than one: `readable` gates enumeration at all (satisfied by
-		// CALDAV:read-free-busy or DAV:read), `fullReadable` gates whether the
-		// body is redacted.
-		const memberIds = resolved.flatMap((r) =>
-			r.inst === null ? [] : [InstanceId(r.inst.id)],
-		);
-		const readable = yield* acl.batchCheckMembers(
-			params.actingPrincipalId,
-			{
-				parentId: params.collectionId,
-				parentType: "collection",
-				memberIds,
-				memberType: "instance",
-			},
-			"CALDAV:read-free-busy",
-		);
-		const fullReadable = yield* acl.batchCheckMembers(
-			params.actingPrincipalId,
-			{
-				parentId: params.collectionId,
-				parentType: "collection",
-				memberIds,
-				memberType: "instance",
-			},
-			"DAV:read",
 		);
 
 		// Pass 2 — build a response per href, preserving request order.
@@ -159,11 +151,11 @@ export const multigetHandler = (
 			}
 
 			// ACL check — per-resource 403 on failure (RFC 4791 §7.9.1)
-			const hasFullRead = fullReadable.has(InstanceId(inst.id));
+			const hasFullRead = holds(InstanceId(inst.id), "DAV:read");
 			// Free-busy-only access has no meaning for CardDAV contacts — treat as
 			// unreadable rather than leak the full vCard.
 			if (
-				!readable.has(InstanceId(inst.id)) ||
+				!holds(InstanceId(inst.id), "CALDAV:read-free-busy") ||
 				(params.entityType !== "icalendar" && !hasFullRead)
 			) {
 				responses.push({

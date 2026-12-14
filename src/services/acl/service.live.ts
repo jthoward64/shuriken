@@ -152,30 +152,49 @@ const grantedTo = traced("AclService.grantedTo")(function* (
 	return [...roleGrants(role), ...privileges];
 });
 
-// Effective privileges for sibling members sharing one parent, computed
-// with a single parent resolution + one batched direct-ACE query. A
-// member's effective set = its direct ACEs ∪ the parent's effective set
-// (which already includes the parent's own ancestors and role grants).
-// Shared by batchMemberPrivileges and batchCheckMembers.
-const computeMemberPrivileges = traced("AclService.computeMemberPrivileges")(
+/** Fails with DAV:need-privileges unless `granted` holds `privilege`, counting the outcome */
+const requirePrivilege = traced("AclService.requirePrivilege")(function* (
+	granted: ReadonlyArray<DavPrivilege>,
+	privilege: DavPrivilege,
+	principalId: PrincipalId,
+	resourceId: AclResourceId,
+) {
+	const containers = expandContainers(privilege);
+	if (!granted.some((p) => containers.includes(p))) {
+		yield* Effect.logDebug("acl.check: denied", {
+			principalId,
+			resourceId,
+			privilege,
+		});
+		yield* Metric.update(
+			Metric.withAttributes(aclChecksTotal, { "acl.outcome": "denied" }),
+			1,
+		);
+		return yield* Effect.fail(needPrivileges());
+	}
+	yield* Metric.update(
+		Metric.withAttributes(aclChecksTotal, { "acl.outcome": "allowed" }),
+		1,
+	);
+});
+
+// Effective privileges for sibling members under a parent whose effective set
+// is already known, with one batched direct-ACE query. A member's effective
+// set = its direct ACEs ∪ the parent's effective set (which already includes
+// the parent's own ancestors and role grants).
+const memberPrivilegesUnder = traced("AclService.memberPrivilegesUnder")(
 	function* (
 		repo: AclRepositoryShape,
 		principalId: PrincipalId,
 		batch: AclMemberBatch,
+		inheritedExpanded: ReadonlySet<DavPrivilege>,
 	) {
-		const { parentId, parentType, memberIds, memberType } = batch;
+		const { memberIds, memberType } = batch;
 		const result = new Map<AclResourceId, ReadonlyArray<DavPrivilege>>();
 		if (memberIds.length === 0) {
 			return result as ReadonlyMap<AclResourceId, ReadonlyArray<DavPrivilege>>;
 		}
 		const principalIds = yield* resolvePrincipalIds(repo, principalId);
-
-		const inheritedExpanded = expandAllContained(
-			yield* grantedTo(repo, principalId, {
-				resourceId: parentId,
-				resourceType: parentType,
-			}),
-		);
 
 		const directRaw = yield* repo.batchGetGrantedPrivileges(
 			principalIds,
@@ -197,6 +216,31 @@ const computeMemberPrivileges = traced("AclService.computeMemberPrivileges")(
 			);
 		}
 		return result as ReadonlyMap<AclResourceId, ReadonlyArray<DavPrivilege>>;
+	},
+);
+
+const computeMemberPrivileges = traced("AclService.computeMemberPrivileges")(
+	function* (
+		repo: AclRepositoryShape,
+		principalId: PrincipalId,
+		batch: AclMemberBatch,
+	) {
+		if (batch.memberIds.length === 0) {
+			return new Map() as ReadonlyMap<
+				AclResourceId,
+				ReadonlyArray<DavPrivilege>
+			>;
+		}
+		const parentGranted = yield* grantedTo(repo, principalId, {
+			resourceId: batch.parentId,
+			resourceType: batch.parentType,
+		});
+		return yield* memberPrivilegesUnder(
+			repo,
+			principalId,
+			batch,
+			expandAllContained(parentGranted),
+		);
 	},
 );
 
@@ -257,25 +301,7 @@ export const AclServiceLive = Layer.effect(
 						resourceId,
 						resourceType,
 					});
-					const containers = expandContainers(privilege);
-					if (!granted.some((p) => containers.includes(p))) {
-						yield* Effect.logDebug("acl.check: denied", {
-							principalId,
-							resourceId,
-							privilege,
-						});
-						yield* Metric.update(
-							Metric.withAttributes(aclChecksTotal, {
-								"acl.outcome": "denied",
-							}),
-							1,
-						);
-						return yield* Effect.fail(needPrivileges());
-					}
-					yield* Metric.update(
-						Metric.withAttributes(aclChecksTotal, { "acl.outcome": "allowed" }),
-						1,
-					);
+					yield* requirePrivilege(granted, privilege, principalId, resourceId);
 					return Arr.fromIterable(expandAllContained(granted));
 				},
 			),
@@ -354,10 +380,10 @@ export const AclServiceLive = Layer.effect(
 				},
 			),
 
-			batchCheckMembers: traced("AclService.batchCheckMembers")(
+			checkMembers: traced("AclService.checkMembers")(
 				function* (principalId, batch, privilege) {
 					const { parentId, parentType, memberIds, memberType } = batch;
-					yield* Effect.logTrace("acl.batchCheckMembers", {
+					yield* Effect.logTrace("acl.checkMembers", {
 						principalId,
 						parentId,
 						parentType,
@@ -365,26 +391,22 @@ export const AclServiceLive = Layer.effect(
 						privilege,
 						memberCount: memberIds.length,
 					});
-					const allowed = new Set<AclResourceId>();
-					if (memberIds.length === 0) {
-						return allowed;
-					}
-
-					// A member passes iff its effective privilege set
-					// contains the requested privilege — equivalent to check() but
-					// computed for every member in a bounded number of queries.
-					const privMap = yield* computeMemberPrivileges(
+					const parentGranted = yield* grantedTo(repo, principalId, {
+						resourceId: parentId,
+						resourceType: parentType,
+					});
+					yield* requirePrivilege(
+						parentGranted,
+						privilege,
+						principalId,
+						parentId,
+					);
+					return yield* memberPrivilegesUnder(
 						repo,
 						principalId,
 						batch,
+						expandAllContained(parentGranted),
 					);
-					for (const id of memberIds) {
-						const privs = privMap.get(id) ?? [];
-						if ((privs as ReadonlyArray<string>).includes(privilege)) {
-							allowed.add(id);
-						}
-					}
-					return allowed;
 				},
 			),
 		};

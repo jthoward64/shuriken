@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { DavError } from "#src/domain/errors.ts";
 import { CollectionId, InstanceId, PrincipalId } from "#src/domain/ids.ts";
+import type { DavPrivilege } from "#src/domain/types/dav.ts";
 import { HTTP_FORBIDDEN } from "#src/http/status.ts";
 import { runFailure, runSuccess } from "#src/testing/effect.ts";
 import { makeTestEnv } from "#src/testing/env.ts";
@@ -615,11 +616,32 @@ describe("AclService.batchMemberPrivileges", () => {
 });
 
 // ---------------------------------------------------------------------------
-// AclService.batchCheckMembers — must match per-member check() (incl. bypass)
+// AclService.checkMembers — check() on the parent, then each member's privileges
 // ---------------------------------------------------------------------------
 
-describe("AclService.batchCheckMembers", () => {
-	it("returns the members on which the principal holds the privilege", async () => {
+const checkMembers = (
+	principalId: PrincipalId,
+	collectionId: CollectionId,
+	memberIds: ReadonlyArray<InstanceId>,
+	privilege: DavPrivilege,
+) =>
+	AclService.pipe(
+		Effect.flatMap((s) =>
+			s.checkMembers(
+				principalId,
+				{
+					parentId: collectionId,
+					parentType: "collection",
+					memberIds,
+					memberType: "instance",
+				},
+				privilege,
+			),
+		),
+	);
+
+describe("AclService.checkMembers", () => {
+	it("adds a member's direct grants to what it inherits", async () => {
 		const principalId = PrincipalId(crypto.randomUUID());
 		const collectionId = CollectionId(crypto.randomUUID());
 		const granted = InstanceId(crypto.randomUUID());
@@ -630,7 +652,14 @@ describe("AclService.batchCheckMembers", () => {
 		env.withCollection({ id: collectionId, ownerPrincipalId: principalId });
 		env.withInstance({ id: granted, collectionId });
 		env.withInstance({ id: ungranted, collectionId });
-		// Direct read on `granted` only; nothing inherited from the collection.
+		env.withAce({
+			resourceType: "collection",
+			resourceId: collectionId,
+			principalType: "principal",
+			principalId,
+			privilege: "CALDAV:read-free-busy",
+			grantDeny: "grant",
+		});
 		env.withAce({
 			resourceType: "instance",
 			resourceId: granted,
@@ -640,27 +669,19 @@ describe("AclService.batchCheckMembers", () => {
 			grantDeny: "grant",
 		});
 
-		const allowed = await runSuccess(
-			AclService.pipe(
-				Effect.flatMap((s) =>
-					s.batchCheckMembers(
-						principalId,
-						{
-							parentId: collectionId,
-							parentType: "collection",
-							memberIds: [granted, ungranted],
-							memberType: "instance",
-						},
-						"DAV:read",
-					),
-				),
-				Effect.orDie,
-			),
+		const privileges = await runSuccess(
+			checkMembers(
+				principalId,
+				collectionId,
+				[granted, ungranted],
+				"CALDAV:read-free-busy",
+			).pipe(Effect.orDie),
 			env.toLayer(),
 		);
 
-		expect(allowed.has(granted)).toBe(true);
-		expect(allowed.has(ungranted)).toBe(false);
+		expect(privileges.get(granted)).toContain("DAV:read");
+		expect(privileges.get(ungranted)).toContain("CALDAV:read-free-busy");
+		expect(privileges.get(ungranted)).not.toContain("DAV:read");
 	});
 
 	it("honours inherited collection privileges for all members", async () => {
@@ -674,7 +695,6 @@ describe("AclService.batchCheckMembers", () => {
 		env.withCollection({ id: collectionId, ownerPrincipalId: principalId });
 		env.withInstance({ id: instA, collectionId });
 		env.withInstance({ id: instB, collectionId });
-		// Read granted on the parent collection → inherited by both members.
 		env.withAce({
 			resourceType: "collection",
 			resourceId: collectionId,
@@ -684,30 +704,18 @@ describe("AclService.batchCheckMembers", () => {
 			grantDeny: "grant",
 		});
 
-		const allowed = await runSuccess(
-			AclService.pipe(
-				Effect.flatMap((s) =>
-					s.batchCheckMembers(
-						principalId,
-						{
-							parentId: collectionId,
-							parentType: "collection",
-							memberIds: [instA, instB],
-							memberType: "instance",
-						},
-						"DAV:read",
-					),
-				),
+		const privileges = await runSuccess(
+			checkMembers(principalId, collectionId, [instA, instB], "DAV:read").pipe(
 				Effect.orDie,
 			),
 			env.toLayer(),
 		);
 
-		expect(allowed.has(instA)).toBe(true);
-		expect(allowed.has(instB)).toBe(true);
+		expect(privileges.get(instA)).toContain("DAV:read");
+		expect(privileges.get(instB)).toContain("DAV:read");
 	});
 
-	it("super_admin bypass grants every member without an ACE", async () => {
+	it("gives a super_admin every member without an ACE", async () => {
 		const principalId = PrincipalId(crypto.randomUUID());
 		const collectionId = CollectionId(crypto.randomUUID());
 		const inst = InstanceId(crypto.randomUUID());
@@ -716,27 +724,43 @@ describe("AclService.batchCheckMembers", () => {
 		env.withUser({ principalId, role: "super_admin" });
 		env.withCollection({ id: collectionId, ownerPrincipalId: principalId });
 		env.withInstance({ id: inst, collectionId });
-		// No ACEs anywhere — only the role bypass can allow this.
 
-		const allowed = await runSuccess(
-			AclService.pipe(
-				Effect.flatMap((s) =>
-					s.batchCheckMembers(
-						principalId,
-						{
-							parentId: collectionId,
-							parentType: "collection",
-							memberIds: [inst],
-							memberType: "instance",
-						},
-						"DAV:read",
-					),
-				),
-			).pipe(Effect.orDie),
+		const privileges = await runSuccess(
+			checkMembers(principalId, collectionId, [inst], "DAV:read").pipe(
+				Effect.orDie,
+			),
 			env.toLayer(),
 		);
 
-		expect(allowed.has(inst)).toBe(true);
+		expect(privileges.get(inst)).toContain("DAV:read");
+	});
+
+	it("fails with 403 DAV:need-privileges when the parent lacks the privilege", async () => {
+		const principalId = PrincipalId(crypto.randomUUID());
+		const collectionId = CollectionId(crypto.randomUUID());
+		const inst = InstanceId(crypto.randomUUID());
+
+		const env = makeTestEnv();
+		env.withUser({ principalId });
+		env.withCollection({ id: collectionId, ownerPrincipalId: principalId });
+		env.withInstance({ id: inst, collectionId });
+		env.withAce({
+			resourceType: "instance",
+			resourceId: inst,
+			principalType: "principal",
+			principalId,
+			privilege: "DAV:read",
+			grantDeny: "grant",
+		});
+
+		const err = asDavError(
+			await runFailure(
+				checkMembers(principalId, collectionId, [inst], "DAV:read"),
+				env.toLayer(),
+			),
+		);
+		expect(err.status).toBe(HTTP_FORBIDDEN);
+		expect(err.precondition).toBe("DAV:need-privileges");
 	});
 });
 
