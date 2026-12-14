@@ -40,9 +40,50 @@ import { ComponentRepository } from "./repository.ts";
 // Type aliases for row types
 // ---------------------------------------------------------------------------
 
-type ComponentRow = InferSelectModel<typeof davComponent>;
-type PropertyRow = InferSelectModel<typeof davProperty>;
-type ParameterRow = InferSelectModel<typeof davParameter>;
+// The columns tree assembly reads; ordinals only order the queries
+const componentColumns = {
+	id: davComponent.id,
+	entityId: davComponent.entityId,
+	parentComponentId: davComponent.parentComponentId,
+	name: davComponent.name,
+};
+const propertyColumns = {
+	id: davProperty.id,
+	componentId: davProperty.componentId,
+	name: davProperty.name,
+	valueType: davProperty.valueType,
+	valueText: davProperty.valueText,
+	valueInt: davProperty.valueInt,
+	valueFloat: davProperty.valueFloat,
+	valueBool: davProperty.valueBool,
+	valueDate: davProperty.valueDate,
+	valueTstz: davProperty.valueTstz,
+	valuePlainDatetime: davProperty.valuePlainDatetime,
+	valueBytes: davProperty.valueBytes,
+	valueJson: davProperty.valueJson,
+	valueTextArray: davProperty.valueTextArray,
+	valueDateArray: davProperty.valueDateArray,
+	valueDatetimeList: davProperty.valueDatetimeList,
+	valueInterval: davProperty.valueInterval,
+};
+const parameterColumns = {
+	propertyId: davParameter.propertyId,
+	name: davParameter.name,
+	value: davParameter.value,
+};
+
+type ComponentRow = Pick<
+	InferSelectModel<typeof davComponent>,
+	keyof typeof componentColumns
+>;
+type PropertyRow = Pick<
+	InferSelectModel<typeof davProperty>,
+	keyof typeof propertyColumns
+>;
+type ParameterRow = Pick<
+	InferSelectModel<typeof davParameter>,
+	keyof typeof parameterColumns
+>;
 
 // ---------------------------------------------------------------------------
 // irValueToDbColumns — maps an IrValue to the single DB value column to set.
@@ -388,7 +429,7 @@ interface PropertyRows {
 // parameters. Shared by loadTree/loadTreesByIds.
 const propertyRowsQuery = (db: DbClient, entityFilter: SQL) =>
 	db
-		.select({ property: davProperty, parameter: davParameter })
+		.select({ property: propertyColumns, parameter: parameterColumns })
 		.from(davProperty)
 		.leftJoin(davParameter, eq(davParameter.propertyId, davProperty.id))
 		.where(
@@ -431,7 +472,7 @@ const loadPropertyRows = (
 
 const entityComponents = preparedQuery(["entityId"], (db, p) =>
 	db
-		.select()
+		.select(componentColumns)
 		.from(davComponent)
 		.where(eq(davComponent.entityId, p("entityId")))
 		.orderBy(davComponent.ordinal)
@@ -531,7 +572,7 @@ const loadTreesByIds = traced("ComponentRepository.loadTreesByIds")(
 			{
 				components: runDbQuery((db) =>
 					db
-						.select()
+						.select(componentColumns)
 						.from(davComponent)
 						.where(entityFilter)
 						.orderBy(davComponent.ordinal),
