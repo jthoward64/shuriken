@@ -24,7 +24,7 @@ A CalDAV/CardDAV server implementation in TypeScript.
 - **Scripts**: in `package.json`, run via `bun run <name>`: `start` (Bun, from source; loads `.env`), `dev` (builds the UI assets, then `scripts/dev.ts` rebuilds them and restarts the server on change), `build` (the AOT executable `dist/shuriken`), `bundle:node`/`start:node`, `test:unit` (`*.unit.test.ts`, no `.env`, no DB), `test:integration` (`*.integration.test.ts`, loads `.env`), `test:node:unit`/`test:node:integration` (the same on Node), `check` (`tsc`), `lint`/`format`/`fix` (Biome), `verify` (`check` + Biome `check` - run this before considering work done), `migrations:gen`/`migrations:run` (drizzle-kit), `db:reset`/`db:seed`, `studio` (drizzle-kit studio), `ui:css`/`ui:js`/`ui:compress`/`ui:assets` (UI asset build), `hooks` (installs the `.husky` git hooks path).
 - **Commands**: the server (`src/cli.ts`) applies pending migrations and then serves; `migrate` only applies them. Nobody migrates by hand: the container's default command does it.
 - **TypeScript**: TypeScript 7 (`tsc`, the native compiler), configured by `tsconfig.json`. Strict mode (plus `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`). No `any` ever. Use `unknown` and then narrow with runtime checks as needed. The only time `any` is allowed is internal to very small functions in order to satisfy _extremely_ complex generics.
-- **Biome**: Use Biome (`biome.jsonc`) for linting and formatting, pinned to 2.5.14 in `package.json`. Warnings, errors, and infos should all be fixed. Prefer using Biome's autofix features (`bun run fix`) where possible, but feel free to make manual adjustments as needed. Disabling or ignoring lint rules requires express approval from the user.
+- **Biome**: Use Biome (`biome.jsonc`) for linting and formatting, pinned to 2.6.10 in `package.json`. Warnings, errors, and infos should all be fixed. Prefer using Biome's autofix features (`bun run fix`) where possible, but feel free to make manual adjustments as needed. Disabling or ignoring lint rules requires express approval from the user.
 
 ## Effect
 
@@ -56,7 +56,7 @@ All application logic must use [Effect](https://effect.website) (`effect` 4.2.1,
 
 - The web UI has migrated off Handlebars: pages are now typed **JSX/TSX components** (`preact`, server-rendered via `preact-render-to-string`, see `src/http/ui/view/render.tsx`) rendered inside `Effect`. There is no client-side hydration — components render to static HTML.
 - Interactivity is added progressively with **HTMX**. Handlers detect HTMX requests (`isHtmxRequest`, `src/http/ui/helpers/htmx.ts`) and return just the content fragment instead of the full `Layout`-wrapped page.
-- Styling is plain **Tailwind CSS** (`npm:tailwindcss`), built via `bun run ui:css` (`scripts/build-css.ts`). TW Elements is no longer used/referenced in the codebase - don't reintroduce it without checking with the user first.
+- Styling is **Tailwind CSS 4** via `@tailwindcss/postcss`, configured in CSS (`src/http/ui/styles/theme.css`: theme colours, class sources, custom utilities), built via `bun run ui:css` (`scripts/build-css.ts`). TW Elements is no longer used/referenced in the codebase - don't reintroduce it without checking with the user first.
 - A couple of legacy files still reference `handlebars`/`.hbs` (`src/http/ui/css/service.live.ts`, `src/http/ui/helpers/acl-panel.ts`) — treat these as remnants, not the current pattern, when touching that area.
 - HTMX docs are available at https://four.htmx.org/reference
 - **Shared components live in `src/http/ui/view/components/`** and are rendered live
@@ -87,8 +87,8 @@ All application logic must use [Effect](https://effect.website) (`effect` 4.2.1,
   Button/LinkButton equivalent, such as a `<summary>` trigger.
 - Progressive-enhancement contract: `html.js [data-nojs-only]` and
   `html:not(.js) [data-js-only]` hide the inapplicable half. Both rules must stay
-  **unlayered and physically after `@tailwind utilities`** in
-  `src/http/ui/styles/input.css`, or Tailwind's display utilities win.
+  **unlayered** in `src/http/ui/styles/input.css` (unlayered CSS beats
+  Tailwind's cascade layers), or Tailwind's display utilities win.
 - The scripted controls use `appearance: base-select`. Avoid `<select multiple>` and
   `<select size>` styling - Firefox and Safari do not support those parts yet.
 - CSS and client JS are built ahead of time into `src/http/ui/static/` (client JS with

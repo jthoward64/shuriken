@@ -16,9 +16,8 @@
  * explicit `.light` class always wins, letting the toggle force light.
  */
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss" source(none);
+@import "./theme.css";
 
 /* ------------------------------------------------------------------ */
 /* Theme tokens                                                        */
@@ -162,8 +161,8 @@
 
 	/* NOTE: visibility-state helpers ([hidden], .htmx-indicator, no-JS-only
 	   controls, the theme-icon swap) intentionally live OUTSIDE @layer, near the
-	   end of this file — see the "Visibility state" section. They must sit after
-	   `@tailwind utilities` so a stray display utility can't defeat them. */
+	   end of this file — see the "Visibility state" section. Unlayered rules beat
+	   every cascade layer, so a stray display utility can't defeat them. */
 
 	/* Raw form controls — many pages predate the .form-* classes and ship
 	   inputs with no background, which renders as browser-default white and goes
@@ -198,7 +197,7 @@
 
 	/* Consistent, visible keyboard focus everywhere. */
 	:focus-visible {
-		@apply outline-none ring-2 ring-offset-2;
+		@apply outline-hidden ring-2 ring-offset-2;
 		--tw-ring-color: rgb(var(--ring));
 		--tw-ring-offset-color: rgb(var(--canvas));
 	}
@@ -302,10 +301,10 @@
 		@apply opacity-50 pointer-events-none;
 	}
 	.btn-sm {
-		@apply px-2.5 py-1 text-xs;
+		@apply px-2.5 py-1 text-xs leading-4;
 	}
 	.btn-lg {
-		@apply px-5 py-2.5 text-base;
+		@apply px-5 py-2.5 text-base leading-6;
 	}
 
 	.btn-primary {
@@ -404,7 +403,7 @@
 	.form-input:focus,
 	.form-select:focus,
 	.form-textarea:focus {
-		@apply outline-none ring-2 ring-offset-0;
+		@apply outline-hidden ring-2 ring-offset-0;
 		border-color: rgb(var(--ring));
 		--tw-ring-color: rgb(var(--ring) / 0.35);
 	}
@@ -766,19 +765,16 @@
 /* ------------------------------------------------------------------ */
 /* Visibility state — UNLAYERED ON PURPOSE                             */
 /*                                                                     */
-/* Rules that toggle an element between hidden and shown. Tailwind v3   */
-/* flattens `@layer base/components` AHEAD of the utilities in the      */
-/* compiled CSS, so a `display: none` written in @layer base loses, at  */
-/* equal specificity, to any display utility (`flex`, `inline-flex`,    */
-/* `block`, `grid`, …) a template happens to put on the same element.   */
-/* That footgun left `[hidden]` copy spans and the htmx `Importing…`    */
-/* indicator permanently visible without JS.                           */
+/* Rules that toggle an element between hidden and shown. Tailwind      */
+/* emits base, components and utilities into cascade layers, and the    */
+/* utilities layer comes last, so a `display: none` written in          */
+/* @layer base/components loses to any display utility (`flex`,         */
+/* `inline-flex`, `block`, `grid`, …) on the same element.              */
 /*                                                                      */
-/* Keeping these OUTSIDE every `@layer` and physically after            */
-/* `@tailwind utilities` (like the FullCalendar block below) makes them */
-/* land after the utilities in the output, so later-wins settles it —   */
-/* no `!important`, no specificity hacks. Add any new hide/show helper  */
-/* HERE, never in @layer base/components.                              */
+/* Unlayered rules beat every layer, so these stay OUTSIDE every        */
+/* `@layer` (like the FullCalendar block below): no `!important`, no    */
+/* specificity hacks. Add any new hide/show helper HERE, never in       */
+/* @layer base/components.                                              */
 /* ------------------------------------------------------------------ */
 
 /* The `hidden` attribute always beats a display utility. */
@@ -852,8 +848,8 @@ html:not(.js) [data-js-only] {
 /*                                                                     */
 /* The drawer/pane are <dialog>s. On desktop they must display as      */
 /* static columns, overriding the UA `dialog:not([open]){display:none}`*/
-/* rule and beating any Tailwind display utility, so these live here    */
-/* after `@tailwind utilities`.                                        */
+/* rule and beating any Tailwind display utility, so these stay        */
+/* unlayered.                                                          */
 /* ------------------------------------------------------------------ */
 /* Address-book drawer: a persistent inline column only at xl+, so it doesn't
    cramp beside the list/preview split on mid-size screens. Below xl it stays
@@ -959,7 +955,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.form-check-input {
 		accent-color: rgb(var(--brand));
-		@apply mt-0.5 h-4 w-4 rounded;
+		@apply mt-0.5 h-4 w-4 rounded-sm;
 	}
 	.form-check-text {
 		@apply space-y-0.5;
@@ -1027,7 +1023,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.form-select option {
 		color: rgb(var(--fg));
-		@apply flex items-start gap-2 rounded px-2 py-1.5 text-sm;
+		@apply flex items-start gap-2 rounded-sm px-2 py-1.5 text-sm;
 	}
 	.form-select option:hover,
 	.form-select option:focus {
@@ -1149,7 +1145,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.datepicker-preset {
 		color: rgb(var(--muted));
-		@apply rounded px-2 py-1.5 text-left text-xs;
+		@apply rounded-sm px-2 py-1.5 text-left text-xs;
 	}
 	.datepicker-preset:hover {
 		background-color: rgb(var(--surface-2));
@@ -1163,7 +1159,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.datepicker-nav-btn {
 		color: rgb(var(--muted));
-		@apply flex h-7 w-7 items-center justify-center rounded text-base leading-none;
+		@apply flex h-7 w-7 items-center justify-center rounded-sm text-base leading-none;
 	}
 	.datepicker-nav-btn:hover {
 		background-color: rgb(var(--surface-2));
@@ -1190,7 +1186,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.datepicker-day {
 		color: rgb(var(--fg));
-		@apply flex h-8 w-8 items-center justify-center rounded text-xs;
+		@apply flex h-8 w-8 items-center justify-center rounded-sm text-xs;
 	}
 	.datepicker-day:hover:not(:disabled) {
 		background-color: rgb(var(--surface-2));
@@ -1255,7 +1251,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.listbox-option {
 		color: rgb(var(--fg));
-		@apply flex cursor-pointer flex-col rounded px-2 py-1.5 text-sm;
+		@apply flex cursor-pointer flex-col rounded-sm px-2 py-1.5 text-sm;
 	}
 	.listbox-option:hover,
 	.listbox-option.is-active {
@@ -1315,14 +1311,14 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	.tag-token {
 		background-color: rgb(var(--surface-2));
 		color: rgb(var(--fg));
-		@apply inline-flex max-w-full items-center gap-1 rounded py-0.5 pl-2 pr-1 text-xs font-medium;
+		@apply inline-flex max-w-full items-center gap-1 rounded-sm py-0.5 pl-2 pr-1 text-xs font-medium;
 	}
 	.tag-token-label {
 		@apply truncate;
 	}
 	.tag-token-remove {
 		color: rgb(var(--subtle));
-		@apply flex h-4 w-4 shrink-0 items-center justify-center rounded leading-none;
+		@apply flex h-4 w-4 shrink-0 items-center justify-center rounded-sm leading-none;
 	}
 	.tag-token-remove:hover {
 		background-color: rgb(var(--danger) / 0.15);
@@ -1338,7 +1334,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.richtext-btn {
 		color: rgb(var(--muted));
-		@apply flex h-7 min-w-[1.75rem] items-center justify-center rounded px-1.5 text-xs;
+		@apply flex h-7 min-w-[1.75rem] items-center justify-center rounded-sm px-1.5 text-xs;
 	}
 	.richtext-btn:hover {
 		background-color: rgb(var(--surface));
@@ -1358,7 +1354,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	.richtext-surface:focus {
 		border-color: rgb(var(--ring));
 		--tw-ring-color: rgb(var(--ring) / 0.35);
-		@apply outline-none ring-2;
+		@apply outline-hidden ring-2;
 	}
 	.richtext.is-empty .richtext-surface::before {
 		content: attr(data-placeholder);
@@ -1400,7 +1396,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	.richtext-surface pre,
 	.rich-content pre {
 		background-color: rgb(var(--surface-2));
-		@apply my-1 overflow-auto rounded p-2 text-xs;
+		@apply my-1 overflow-auto rounded-sm p-2 text-xs;
 	}
 	.richtext-surface a,
 	.rich-content a {
@@ -1431,7 +1427,7 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 	}
 	.modal-close {
 		color: rgb(var(--subtle));
-		@apply flex h-7 w-7 items-center justify-center rounded text-lg leading-none;
+		@apply flex h-7 w-7 items-center justify-center rounded-sm text-lg leading-none;
 	}
 	.modal-close:hover {
 		background-color: rgb(var(--surface-2));

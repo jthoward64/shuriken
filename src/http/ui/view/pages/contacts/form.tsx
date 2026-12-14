@@ -230,7 +230,7 @@ const RowSection = ({
 	addLabel: string;
 }): VNode => (
 	<Section title={title}>
-		<div class="space-y-2" data-row-list={field}>
+		<div class="flex flex-col gap-2" data-row-list={field}>
 			{rows}
 		</div>
 		<template data-row-template={field}>{blankRow}</template>
@@ -302,7 +302,7 @@ const TypedValueRow = ({
 	const { checked, other } = splitKnownTypes(value.types, options);
 	return (
 		<div
-			class="border-line space-y-2 rounded-md border p-3"
+			class="border-line flex flex-col gap-2 rounded-md border p-3"
 			data-row-item
 			data-nojs-only={nojsOnly ? "" : undefined}
 		>
@@ -1032,7 +1032,7 @@ export const ContactFormPage = ({
 							<code>NAME=value;NAME=value</code>. Clear the name to remove a
 							row.
 						</p>
-						<div class="space-y-2" data-row-list="other">
+						<div class="flex flex-col gap-2" data-row-list="other">
 							{form.otherProps.map((p, i) => (
 								<OtherPropRow key={`other-${i}`} value={p} />
 							))}

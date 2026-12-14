@@ -261,7 +261,7 @@ const AddressbookList = ({
 									<button
 										type="submit"
 										aria-label={`Move ${a.displayName} up`}
-										class="text-subtle hover:bg-surface-2 hover:text-fg shrink-0 rounded p-0.5"
+										class="text-subtle hover:bg-surface-2 hover:text-fg shrink-0 rounded-sm p-0.5"
 									>
 										<IconChevronDown class="size-3.5 rotate-180" />
 									</button>
@@ -275,7 +275,7 @@ const AddressbookList = ({
 									<button
 										type="submit"
 										aria-label={`Move ${a.displayName} down`}
-										class="text-subtle hover:bg-surface-2 hover:text-fg shrink-0 rounded p-0.5"
+										class="text-subtle hover:bg-surface-2 hover:text-fg shrink-0 rounded-sm p-0.5"
 									>
 										<IconChevronDown class="size-3.5" />
 									</button>
@@ -343,7 +343,7 @@ const ImportForm = ({
 				name="mode"
 				disabled={disabled}
 				options={DUPLICATE_MODE_OPTIONS}
-				class="focus-visible:bg-surface-2 basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+				class="focus-visible:bg-surface-2 basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0"
 				aria-label="How to handle duplicate contacts"
 				title="How to handle duplicate contacts"
 			/>
@@ -689,7 +689,7 @@ export const ContactsListPage = ({
 							value={query}
 							placeholder="Search contacts…"
 							aria-label="Search contacts"
-							class="text-fg placeholder:text-subtle w-full border-0 bg-transparent py-2 pr-2 pl-9 text-base focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none"
+							class="text-fg placeholder:text-subtle w-full border-0 bg-transparent py-2 pr-2 pl-9 text-base focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-hidden"
 						/>
 					</form>
 				</div>

@@ -163,7 +163,9 @@ export const ComponentGalleryPage = (): VNode => (
 				</p>
 				<p>
 					Dropdowns use{" "}
-					<code class="bg-surface-2 rounded px-1">appearance: base-select</code>
+					<code class="bg-surface-2 rounded-sm px-1">
+						appearance: base-select
+					</code>
 					. In Chrome and Edge they render the styled picker below, with icons
 					and description lines. Firefox and Safari fall back to the native
 					dropdown showing the labels only - both are correct.
@@ -333,17 +335,6 @@ export const ComponentGalleryPage = (): VNode => (
 			title="Overlays"
 			note="Both are JavaScript-free: the modal is a native dialog opened by a command button, the menu is a native details element."
 		>
-			<Row>
-				<ModalTrigger modalId="demo-modal" class={buttonClass("secondary")}>
-					Open modal
-				</ModalTrigger>
-				<Menu label="Actions" triggerClass={buttonClass("secondary")}>
-					<MenuLabel>Collection</MenuLabel>
-					<MenuItem href="#top">Edit</MenuItem>
-					<MenuItem href="#top">Duplicate</MenuItem>
-					<MenuItem href="#top">Export</MenuItem>
-				</Menu>
-			</Row>
 			<Modal
 				id="demo-modal"
 				title="Delete this calendar?"
@@ -365,6 +356,17 @@ export const ComponentGalleryPage = (): VNode => (
 					Everything in it moves to the trash and can be restored for 30 days.
 				</p>
 			</Modal>
+			<Row>
+				<ModalTrigger modalId="demo-modal" class={buttonClass("secondary")}>
+					Open modal
+				</ModalTrigger>
+				<Menu label="Actions" triggerClass={buttonClass("secondary")}>
+					<MenuLabel>Collection</MenuLabel>
+					<MenuItem href="#top">Edit</MenuItem>
+					<MenuItem href="#top">Duplicate</MenuItem>
+					<MenuItem href="#top">Export</MenuItem>
+				</Menu>
+			</Row>
 		</Section>
 
 		<form

@@ -26,7 +26,7 @@ export const FormSection = ({
 	readonly open: boolean;
 	readonly children: ComponentChildren;
 }): VNode => (
-	<details class="border-line rounded border" open={open}>
+	<details class="border-line rounded-sm border" open={open}>
 		<summary class="text-fg cursor-pointer px-4 py-2.5 text-sm font-semibold">
 			{title}
 		</summary>

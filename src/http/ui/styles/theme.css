@@ -1,0 +1,45 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+@source "../**/*.{ts,tsx}";
+
+@theme inline {
+	/* Static indigo scale for `*-brand-*` utilities; component classes use the `--brand` token so they can brighten in dark mode */
+	--color-brand-50: rgb(238 242 255);
+	--color-brand-100: rgb(224 231 255);
+	--color-brand-200: rgb(199 210 254);
+	--color-brand-300: rgb(165 180 252);
+	--color-brand-400: rgb(129 140 248);
+	--color-brand-500: rgb(99 102 241);
+	--color-brand-600: rgb(79 70 229);
+	--color-brand-700: rgb(67 56 202);
+	--color-brand-800: rgb(55 48 163);
+	--color-brand-900: rgb(49 46 129);
+	--color-brand-950: rgb(30 27 75);
+
+	/* Dark-mode-reactive design tokens (input.css) as utilities, e.g. bg-ink or bg-accent/10 */
+	--color-ink: rgb(var(--ink));
+	--color-ink-hover: rgb(var(--ink-hover));
+	--color-ink-fg: rgb(var(--ink-fg));
+	--color-accent: rgb(var(--brand));
+	--color-accent-hover: rgb(var(--brand-hover));
+	--color-accent-fg: rgb(var(--brand-fg));
+	--color-canvas: rgb(var(--canvas));
+	--color-surface: rgb(var(--surface));
+	--color-surface-2: rgb(var(--surface-2));
+	--color-line: rgb(var(--line));
+	--color-line-strong: rgb(var(--line-strong));
+	--color-fg: rgb(var(--fg));
+	--color-muted: rgb(var(--muted));
+	--color-subtle: rgb(var(--subtle));
+	--color-ring: rgb(var(--ring));
+	--color-danger: rgb(var(--danger));
+	--color-success: rgb(var(--success));
+	--color-warning: rgb(var(--warning));
+}
+
+@utility scrollbar-gutter-stable {
+	scrollbar-gutter: stable;
+}

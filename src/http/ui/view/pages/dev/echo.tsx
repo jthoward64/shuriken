@@ -31,7 +31,7 @@ const Value = ({ children }: { children: string }): VNode =>
 	children === "" ? (
 		<span class="text-subtle italic">empty</span>
 	) : (
-		<code class="bg-surface-2 rounded px-1 text-xs">{children}</code>
+		<code class="bg-surface-2 rounded-sm px-1 text-xs">{children}</code>
 	);
 
 const Line = ({
@@ -101,7 +101,7 @@ export const ComponentEchoPanel = ({
 				{data.descriptionText === "" ? (
 					<span class="text-subtle italic">empty</span>
 				) : (
-					<pre class="bg-surface-2 rounded p-2 text-xs whitespace-pre-wrap">
+					<pre class="bg-surface-2 rounded-sm p-2 text-xs whitespace-pre-wrap">
 						{data.descriptionText}
 					</pre>
 				)}
@@ -112,7 +112,7 @@ export const ComponentEchoPanel = ({
 			<div class="space-y-1">
 				<p class="text-muted text-xs font-medium">Sanitized markup, rendered</p>
 				<div
-					class="rich-content border-line rounded border p-3 text-sm"
+					class="rich-content border-line rounded-sm border p-3 text-sm"
 					dangerouslySetInnerHTML={{
 						// biome-ignore lint/style/useNamingConvention: preact's own prop name
 						__html: data.descriptionHtml,

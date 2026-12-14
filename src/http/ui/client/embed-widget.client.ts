@@ -22,7 +22,7 @@ const MUTED_HOVER_CLASS =
 	"hover:bg-[var(--fc-forma-muted)] active:bg-[var(--fc-forma-strong)]";
 const buttonClass = (info: { readonly isDisabled: boolean }): string =>
 	joinClassNames(
-		"py-1.5 px-3 rounded-sm text-sm border border-[var(--fc-forma-border)] transition-colors",
+		"py-1.5 px-3 rounded-xs text-sm border border-[var(--fc-forma-border)] transition-colors",
 		info.isDisabled
 			? "cursor-not-allowed opacity-50"
 			: `hover:border-[var(--fc-forma-strong-border)] ${MUTED_HOVER_CLASS}`,
@@ -36,15 +36,15 @@ const dayCellTopInnerClass = (info: { readonly isToday: boolean }): string =>
 	joinClassNames(
 		"flex items-center justify-center my-1 h-6 px-2 text-sm whitespace-nowrap",
 		info.isToday &&
-			"rounded-e-sm font-bold ms-1 bg-[var(--fc-forma-primary)] text-[var(--fc-forma-primary-foreground)]",
+			"rounded-e-xs font-bold ms-1 bg-[var(--fc-forma-primary)] text-[var(--fc-forma-primary-foreground)]",
 	);
 
 const BLOCK_EVENT_CLASS =
-	"rounded-sm overflow-hidden [background-color:color-mix(in_oklab,var(--fc-event-color)_30%,var(--fc-forma-background))]";
+	"rounded-xs overflow-hidden [background-color:color-mix(in_oklab,var(--fc-event-color)_30%,var(--fc-forma-background))]";
 const BLOCK_EVENT_INNER_CLASS =
 	"px-1 py-0.5 text-xs whitespace-nowrap overflow-hidden";
 const LIST_ITEM_EVENT_CLASS =
-	"border-s-4 pl-2 rounded-sm [border-color:var(--fc-event-color)] [background-color:color-mix(in_oklab,var(--fc-event-color)_15%,transparent)] hover:[background-color:color-mix(in_oklab,var(--fc-event-color)_25%,transparent)]";
+	"border-s-4 pl-2 rounded-xs [border-color:var(--fc-event-color)] [background-color:color-mix(in_oklab,var(--fc-event-color)_15%,transparent)] hover:[background-color:color-mix(in_oklab,var(--fc-event-color)_25%,transparent)]";
 
 document.addEventListener("DOMContentLoaded", () => {
 	const el = document.querySelector<HTMLElement>("#fullcalendar-embed");

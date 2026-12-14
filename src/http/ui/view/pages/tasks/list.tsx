@@ -160,7 +160,7 @@ const taskColumns = (writable: boolean): ReadonlyArray<Column<TaskRow>> => [
 						type="submit"
 						disabled={!writable}
 						aria-label={t.completed ? "Mark as not done" : "Mark as done"}
-						class="border-line flex size-5 items-center justify-center rounded border text-xs disabled:opacity-40"
+						class="border-line flex size-5 items-center justify-center rounded-sm border text-xs disabled:opacity-40"
 					>
 						{t.completed ? "✓" : ""}
 					</button>

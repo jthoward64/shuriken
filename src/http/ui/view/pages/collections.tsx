@@ -213,7 +213,7 @@ const CalendarOnlyFields = ({
 					id="color"
 					name="color"
 					value={calendarColor}
-					class="border-line bg-surface-2 h-9 w-14 cursor-pointer rounded border p-1"
+					class="border-line bg-surface-2 h-9 w-14 cursor-pointer rounded-sm border p-1"
 				/>
 				<span class="text-muted text-xs">
 					Shown as the event colour in the calendar and in CalDAV clients.

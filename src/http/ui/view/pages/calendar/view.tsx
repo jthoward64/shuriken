@@ -263,7 +263,7 @@ const CalendarListItem = ({
 						hx-swap="innerHTML"
 						data-popover={CALENDAR_POPOVER_ID}
 						aria-label={`Edit ${c.displayName}`}
-						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded p-0.5"
+						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded-sm p-0.5"
 					>
 						<IconEdit class="size-3.5" />
 					</a>
@@ -277,7 +277,7 @@ const CalendarListItem = ({
 						formaction={`/ui/api/collections/${c.id}/move/up`}
 						data-nojs-only
 						aria-label={`Move ${c.displayName} up`}
-						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded p-0.5"
+						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded-sm p-0.5"
 					>
 						<IconChevronDown class="size-3.5 rotate-180" />
 					</button>
@@ -287,7 +287,7 @@ const CalendarListItem = ({
 						formaction={`/ui/api/collections/${c.id}/move/down`}
 						data-nojs-only
 						aria-label={`Move ${c.displayName} down`}
-						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded p-0.5"
+						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded-sm p-0.5"
 					>
 						<IconChevronDown class="size-3.5" />
 					</button>
@@ -429,7 +429,7 @@ const ImportForm = ({
 				name="mode"
 				disabled={disabled}
 				options={DUPLICATE_MODE_OPTIONS}
-				class="focus-visible:bg-surface-2 basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+				class="focus-visible:bg-surface-2 basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0"
 				aria-label="How to handle duplicate events"
 				title="How to handle duplicate events"
 			/>

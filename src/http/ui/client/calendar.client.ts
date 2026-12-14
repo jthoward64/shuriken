@@ -174,7 +174,7 @@ const buttonClass = (info: {
 	readonly buttonGroup?: { readonly hasSelection: boolean } | null;
 }): string =>
 	joinClassNames(
-		"group py-1.5 rounded-sm flex items-center text-sm transition-colors",
+		"group py-1.5 rounded-xs flex items-center text-sm transition-colors",
 		info.isIconOnly ? "px-2" : "px-3",
 		info.isDisabled && "cursor-not-allowed opacity-50",
 		info.isIconOnly
@@ -197,7 +197,7 @@ const dayCellClass = (info: { readonly isToday: boolean }): string =>
 const dayCellTopInnerClass = (info: { readonly isToday: boolean }): string =>
 	joinClassNames(
 		"flex items-center justify-center my-1 h-6 px-2 text-sm whitespace-nowrap",
-		info.isToday && "rounded-e-sm font-bold ms-1",
+		info.isToday && "rounded-e-xs font-bold ms-1",
 		info.isToday && PRIMARY_CLASS,
 	);
 
@@ -222,7 +222,7 @@ const isSingleDaySegment = (info: {
 const DOT_CLASS =
 	"shrink-0 self-center rounded-full border-4 [border-color:var(--fc-event-color)]";
 const DOT_ROW_CLASS =
-	"flex items-center rounded-sm p-2 gap-2 hover:bg-[var(--fc-forma-muted)]";
+	"flex items-center rounded-xs p-2 gap-2 hover:bg-[var(--fc-forma-muted)]";
 const DOT_ROW_INNER_CLASS = "flex items-center gap-2 text-sm overflow-hidden";
 
 const rowEventClass = (info: {
@@ -232,9 +232,9 @@ const rowEventClass = (info: {
 	isSingleDaySegment(info)
 		? DOT_ROW_CLASS
 		: joinClassNames(
-				"rounded-sm p-2 overflow-hidden [background-color:var(--fc-event-color)] [color:var(--fc-event-contrast-color)]",
-				info.isStart && "rounded-s-sm",
-				info.isEnd && "rounded-e-sm",
+				"rounded-xs p-2 overflow-hidden [background-color:var(--fc-event-color)] [color:var(--fc-event-contrast-color)]",
+				info.isStart && "rounded-s-xs",
+				info.isEnd && "rounded-e-xs",
 			);
 const rowEventBeforeClass = (info: {
 	readonly isStart: boolean;
@@ -246,17 +246,17 @@ const rowEventInnerClass = (info: {
 }): string => (isSingleDaySegment(info) ? DOT_ROW_INNER_CLASS : "text-sm");
 
 const COLUMN_EVENT_CLASS =
-	"rounded-sm border-s-4 [border-color:var(--fc-event-color)] [background-color:color-mix(in_oklab,var(--fc-event-color)_20%,var(--fc-forma-background))]";
+	"rounded-xs border-s-4 [border-color:var(--fc-event-color)] [background-color:color-mix(in_oklab,var(--fc-event-color)_20%,var(--fc-forma-background))]";
 const COLUMN_EVENT_INNER_CLASS = "flex flex-col px-1 text-xs";
 // List view keeps the classic dot-marker look (colour on a small circle, not
 // a tinted background block) rather than the block/column events' fill.
 const LIST_ITEM_EVENT_CLASS = DOT_ROW_CLASS;
 const LIST_ITEM_EVENT_BEFORE_CLASS = DOT_CLASS;
-const MORE_LINK_CLASS = `mb-px border rounded-sm border-transparent ${MUTED_HOVER_CLASS}`;
+const MORE_LINK_CLASS = `mb-px border rounded-xs border-transparent ${MUTED_HOVER_CLASS}`;
 
 const popoverClass =
 	"border border-[var(--fc-forma-border)] bg-[var(--fc-forma-background)] text-[var(--fc-forma-foreground)] shadow-md min-w-55";
-const popoverCloseClass = `absolute top-1 end-1 p-1 rounded-sm ${FAINT_HOVER_CLASS}`;
+const popoverCloseClass = `absolute top-1 end-1 p-1 rounded-xs ${FAINT_HOVER_CLASS}`;
 
 // --- HTMX global (used to load the edit fragment on FullCalendar clicks) ----
 type HtmxAjax = (
