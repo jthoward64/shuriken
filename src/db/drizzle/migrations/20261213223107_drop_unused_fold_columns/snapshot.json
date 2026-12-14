@@ -1,0 +1,87 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "f35bbb0a-5372-47bb-b6e9-995b088441b1",
+	"prevIds": ["12ece0e6-b440-467e-aae9-c54922d9b469"],
+	"footprints": [
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"cal_index",
+				"metadata_ascii_fold"
+			],
+			"writes": [
+				"s|col|public.cal_index.metadata_ascii_fold",
+				"n|col|public.cal_index.metadata_ascii_fold",
+				"e|col|public.cal_index.metadata_ascii_fold"
+			],
+			"reads": ["n|tbl|public.cal_index", "n|sch|public"]
+		},
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"cal_index",
+				"metadata_unicode_fold"
+			],
+			"writes": [
+				"s|col|public.cal_index.metadata_unicode_fold",
+				"n|col|public.cal_index.metadata_unicode_fold",
+				"e|col|public.cal_index.metadata_unicode_fold"
+			],
+			"reads": ["n|tbl|public.cal_index", "n|sch|public"]
+		},
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"dav_property",
+				"value_text_ascii_fold"
+			],
+			"writes": [
+				"s|col|public.dav_property.value_text_ascii_fold",
+				"n|col|public.dav_property.value_text_ascii_fold",
+				"e|col|public.dav_property.value_text_ascii_fold"
+			],
+			"reads": ["n|tbl|public.dav_property", "n|sch|public"]
+		},
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"dav_property",
+				"value_text_unicode_fold"
+			],
+			"writes": [
+				"s|col|public.dav_property.value_text_unicode_fold",
+				"n|col|public.dav_property.value_text_unicode_fold",
+				"e|col|public.dav_property.value_text_unicode_fold"
+			],
+			"reads": ["n|tbl|public.dav_property", "n|sch|public"]
+		}
+	],
+	"deltas": [
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"public\",\"cal_index\",\"metadata_ascii_fold\"]"
+		},
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"public\",\"cal_index\",\"metadata_unicode_fold\"]"
+		},
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"public\",\"dav_property\",\"value_text_ascii_fold\"]"
+		},
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"public\",\"dav_property\",\"value_text_unicode_fold\"]"
+		}
+	]
+}

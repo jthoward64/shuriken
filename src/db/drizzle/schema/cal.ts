@@ -82,12 +82,6 @@ export const calIndex = pgTable(
 		searchTsv: tsvector("search_tsv").generatedAlwaysAs(
 			sql`to_tsvector('english'::regconfig, ((((COALESCE((metadata ->> 'summary'::text), ''::text) || ' '::text) || COALESCE((metadata ->> 'location'::text), ''::text)) || ' '::text) || COALESCE((metadata ->> 'description'::text), ''::text)))`,
 		),
-		metadataAsciiFold: jsonb("metadata_ascii_fold").generatedAlwaysAs(
-			sql`jsonb_ascii_casemap(metadata)`,
-		),
-		metadataUnicodeFold: jsonb("metadata_unicode_fold").generatedAlwaysAs(
-			sql`jsonb_unicode_casemap_nfc(metadata)`,
-		),
 	},
 	(table) => [
 		primaryKey({

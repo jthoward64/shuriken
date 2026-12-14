@@ -279,12 +279,6 @@ export const davProperty = pgTable(
 		valueDatetimeList: datetimeList("value_datetime_list"),
 		valuePlainDatetime: timestampStr("value_plain_datetime"),
 		valueInterval: interval("value_interval"),
-		valueTextAsciiFold: text("value_text_ascii_fold").generatedAlwaysAs(
-			sql`ascii_casemap(value_text)`,
-		),
-		valueTextUnicodeFold: text("value_text_unicode_fold").generatedAlwaysAs(
-			sql`unicode_casemap_nfc(value_text)`,
-		),
 	},
 	(table) => [
 		index("idx_dav_property_component").using(
