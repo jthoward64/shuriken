@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
+	index,
 	pgTable,
 	primaryKey,
 	text,
@@ -24,20 +25,26 @@ export type ShareLinkVisibility = GetDrizzleEnumType<
 	typeof shareLinkVisibilityEnum
 >;
 
-export const shareLink = pgTable("share_link", {
-	id: uuid().default(sql`uuidv7()`).primaryKey().$type<UuidString>(),
-	enabled: boolean().default(true).notNull(),
-	userId: uuid("user_id")
-		.notNull()
-		.references(() => user.id, { onDelete: "cascade" })
-		.$type<UuidString>(),
-	// URL-safe random token used by /feed/<token>.ics — unique across rows.
-	token: text("token").notNull().unique(),
-	// Human label shown in the management UI and used for the .ics filename.
-	displayName: text("display_name"),
-	updatedAt: timestampTz("updated_at").default(sql`now()`).notNull(),
-	expiresAt: timestampTz("expires_at"),
-});
+export const shareLink = pgTable(
+	"share_link",
+	{
+		id: uuid().default(sql`uuidv7()`).primaryKey().$type<UuidString>(),
+		enabled: boolean().default(true).notNull(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" })
+			.$type<UuidString>(),
+		// URL-safe random token used by /feed/<token>.ics — unique across rows.
+		token: text("token").notNull().unique(),
+		// Human label shown in the management UI and used for the .ics filename.
+		displayName: text("display_name"),
+		updatedAt: timestampTz("updated_at").default(sql`now()`).notNull(),
+		expiresAt: timestampTz("expires_at"),
+	},
+	(table) => [
+		index("idx_share_link_user").using("btree", table.userId.asc().nullsLast()),
+	],
+);
 
 export const shareLinkCalendars = pgTable(
 	"share_link_calendars",
@@ -61,6 +68,10 @@ export const shareLinkCalendars = pgTable(
 			columns: [table.shareLinkId, table.calendarId],
 			name: "share_link_calendars_pkey",
 		}),
+		index("idx_share_link_calendars_calendar").using(
+			"btree",
+			table.calendarId.asc().nullsLast(),
+		),
 		check("share_link_visibility_check", shareLinkVisibilityEnum.sql),
 	],
 );

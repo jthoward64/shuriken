@@ -92,6 +92,10 @@ export const davAcl = pgTable(
 			table.principalId.asc().nullsLast(),
 			table.privilege.asc().nullsLast(),
 		),
+		index("idx_dav_acl_principal").using(
+			"btree",
+			table.principalId.asc().nullsLast(),
+		),
 		// PROPFIND DAV:acl: all ACEs for a resource, in evaluation order
 		index("idx_dav_acl_resource_ordinal").using(
 			"btree",

@@ -153,6 +153,14 @@ export const davCollection = pgTable(
 			"btree",
 			table.deletedAt.asc().nullsLast(),
 		),
+		index("idx_dav_collection_parent").using(
+			"btree",
+			table.parentCollectionId.asc().nullsLast(),
+		),
+		index("idx_dav_collection_schedule_default_calendar").using(
+			"btree",
+			table.scheduleDefaultCalendarId.asc().nullsLast(),
+		),
 		index("idx_dav_collection_owner").using(
 			"btree",
 			table.ownerPrincipalId.asc().nullsLast(),
@@ -506,6 +514,14 @@ export const davScheduleMessage = pgTable(
 		deletedAt: timestampTz("deleted_at"),
 	},
 	(table) => [
+		index("idx_dav_schedule_message_entity").using(
+			"btree",
+			table.entityId.asc().nullsLast(),
+		),
+		index("idx_dav_schedule_message_sender_user").using(
+			"btree",
+			table.senderUserId.asc().nullsLast(),
+		),
 		index("idx_dav_schedule_message_collection").using(
 			"btree",
 			table.collectionId.asc().nullsLast(),

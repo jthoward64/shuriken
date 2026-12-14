@@ -1,0 +1,355 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "074bcef3-efa9-4fba-a50b-7394d2e7c660",
+	"prevIds": ["f35bbb0a-5372-47bb-b6e9-995b088441b1"],
+	"footprints": [
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"dav_acl",
+				"idx_dav_acl_principal"
+			],
+			"writes": [
+				"s|idx|public.idx_dav_acl_principal",
+				"n|idx|public.idx_dav_acl_principal",
+				"e|idx|public.idx_dav_acl_principal",
+				"n|rel|public.idx_dav_acl_principal"
+			],
+			"reads": [
+				"n|tbl|public.dav_acl",
+				"n|sch|public",
+				"n|col|public.dav_acl.principal_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"bulk_job",
+				"idx_bulk_job_collection"
+			],
+			"writes": [
+				"s|idx|public.idx_bulk_job_collection",
+				"n|idx|public.idx_bulk_job_collection",
+				"e|idx|public.idx_bulk_job_collection",
+				"n|rel|public.idx_bulk_job_collection"
+			],
+			"reads": [
+				"n|tbl|public.bulk_job",
+				"n|sch|public",
+				"n|col|public.bulk_job.collection_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"dav_collection",
+				"idx_dav_collection_parent"
+			],
+			"writes": [
+				"s|idx|public.idx_dav_collection_parent",
+				"n|idx|public.idx_dav_collection_parent",
+				"e|idx|public.idx_dav_collection_parent",
+				"n|rel|public.idx_dav_collection_parent"
+			],
+			"reads": [
+				"n|tbl|public.dav_collection",
+				"n|sch|public",
+				"n|col|public.dav_collection.parent_collection_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"dav_collection",
+				"idx_dav_collection_schedule_default_calendar"
+			],
+			"writes": [
+				"s|idx|public.idx_dav_collection_schedule_default_calendar",
+				"n|idx|public.idx_dav_collection_schedule_default_calendar",
+				"e|idx|public.idx_dav_collection_schedule_default_calendar",
+				"n|rel|public.idx_dav_collection_schedule_default_calendar"
+			],
+			"reads": [
+				"n|tbl|public.dav_collection",
+				"n|sch|public",
+				"n|col|public.dav_collection.schedule_default_calendar_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"dav_schedule_message",
+				"idx_dav_schedule_message_entity"
+			],
+			"writes": [
+				"s|idx|public.idx_dav_schedule_message_entity",
+				"n|idx|public.idx_dav_schedule_message_entity",
+				"e|idx|public.idx_dav_schedule_message_entity",
+				"n|rel|public.idx_dav_schedule_message_entity"
+			],
+			"reads": [
+				"n|tbl|public.dav_schedule_message",
+				"n|sch|public",
+				"n|col|public.dav_schedule_message.entity_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"dav_schedule_message",
+				"idx_dav_schedule_message_sender_user"
+			],
+			"writes": [
+				"s|idx|public.idx_dav_schedule_message_sender_user",
+				"n|idx|public.idx_dav_schedule_message_sender_user",
+				"e|idx|public.idx_dav_schedule_message_sender_user",
+				"n|rel|public.idx_dav_schedule_message_sender_user"
+			],
+			"reads": [
+				"n|tbl|public.dav_schedule_message",
+				"n|sch|public",
+				"n|col|public.dav_schedule_message.sender_user_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"share_link",
+				"idx_share_link_user"
+			],
+			"writes": [
+				"s|idx|public.idx_share_link_user",
+				"n|idx|public.idx_share_link_user",
+				"e|idx|public.idx_share_link_user",
+				"n|rel|public.idx_share_link_user"
+			],
+			"reads": [
+				"n|tbl|public.share_link",
+				"n|sch|public",
+				"n|col|public.share_link.user_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"public",
+				"share_link_calendars",
+				"idx_share_link_calendars_calendar"
+			],
+			"writes": [
+				"s|idx|public.idx_share_link_calendars_calendar",
+				"n|idx|public.idx_share_link_calendars_calendar",
+				"e|idx|public.idx_share_link_calendars_calendar",
+				"n|rel|public.idx_share_link_calendars_calendar"
+			],
+			"reads": [
+				"n|tbl|public.share_link_calendars",
+				"n|sch|public",
+				"n|col|public.share_link_calendars.calendar_id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "dav_acl",
+				"name": "idx_dav_acl_principal",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "principal_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "bulk_job",
+				"name": "idx_bulk_job_collection",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "collection_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "dav_collection",
+				"name": "idx_dav_collection_parent",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "parent_collection_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "dav_collection",
+				"name": "idx_dav_collection_schedule_default_calendar",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "schedule_default_calendar_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "dav_schedule_message",
+				"name": "idx_dav_schedule_message_entity",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "entity_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "dav_schedule_message",
+				"name": "idx_dav_schedule_message_sender_user",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "sender_user_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "share_link",
+				"name": "idx_share_link_user",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "user_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "share_link_calendars",
+				"name": "idx_share_link_calendars_calendar",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "calendar_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		}
+	]
+}

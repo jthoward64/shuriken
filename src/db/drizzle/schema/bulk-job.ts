@@ -63,6 +63,10 @@ export const bulkJob = pgTable(
 	(table) => [
 		index("idx_bulk_job_owner").using("btree", table.ownerPrincipalId.asc()),
 		index("idx_bulk_job_status").using("btree", table.status.asc()),
+		index("idx_bulk_job_collection").using(
+			"btree",
+			table.collectionId.asc().nullsLast(),
+		),
 		check(
 			"bulk_job_kind_check",
 			drizzleEnum("kind", [...BULK_JOB_KINDS], "text").sql,
