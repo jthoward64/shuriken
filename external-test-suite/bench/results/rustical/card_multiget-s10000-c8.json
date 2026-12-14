@@ -1,0 +1,25 @@
+{
+  "server": "rustical",
+  "scenario": "card_multiget",
+  "size": 10000,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 10388,
+  "failed_rate": 0,
+  "rps": 519.4,
+  "latency_ms": {
+    "med": 7.694034,
+    "p(90)": 18.5729143,
+    "p(95)": 21.482920749999998,
+    "p(99)": 26.135947859999995,
+    "max": 32.229421,
+    "count": 10388,
+    "avg": 9.908884709664974,
+    "min": 2.748828
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 20776,
+    "fails": 0
+  }
+}

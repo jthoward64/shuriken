@@ -1,0 +1,25 @@
+{
+  "server": "baikal",
+  "scenario": "card_create",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 920,
+  "failed_rate": 0,
+  "rps": 46,
+  "latency_ms": {
+    "min": 9.688001,
+    "med": 21.356216,
+    "p(90)": 23.287988700000003,
+    "p(95)": 24.3639372,
+    "p(99)": 30.474440119999983,
+    "max": 54.27301,
+    "count": 920,
+    "avg": 21.597394568478236
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 920,
+    "fails": 0
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "server": "sabredav",
+  "scenario": "recur_override",
+  "size": 100,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 239,
+  "failed_rate": 0,
+  "rps": 11.95,
+  "latency_ms": {
+    "p(90)": 7477.6528736,
+    "p(95)": 9812.148947299998,
+    "p(99)": 13645.576539200001,
+    "max": 16219.268356,
+    "count": 239,
+    "avg": 2781.5496539079504,
+    "min": 420.142003,
+    "med": 1326.194896
+  },
+  "checks": {
+    "passes": 239,
+    "fails": 0,
+    "rate": 1
+  }
+}

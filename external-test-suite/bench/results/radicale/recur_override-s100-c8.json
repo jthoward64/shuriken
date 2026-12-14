@@ -1,0 +1,25 @@
+{
+  "server": "radicale",
+  "scenario": "recur_override",
+  "size": 100,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 586,
+  "failed_rate": 0,
+  "rps": 29.3,
+  "latency_ms": {
+    "max": 617.246092,
+    "count": 586,
+    "avg": 274.7131549505117,
+    "min": 32.653145,
+    "med": 274.42641100000003,
+    "p(90)": 403.4322765,
+    "p(95)": 443.60575625,
+    "p(99)": 487.47689969999976
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 586,
+    "fails": 0
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "server": "rustical",
+  "scenario": "recur_override",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 3032,
+  "failed_rate": 0,
+  "rps": 151.6,
+  "latency_ms": {
+    "med": 6.1336355000000005,
+    "p(90)": 6.815203,
+    "p(95)": 7.594104549999998,
+    "p(99)": 14.302400900000004,
+    "max": 34.578047,
+    "count": 3032,
+    "avg": 6.466165499670183,
+    "min": 5.6904
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 3032,
+    "fails": 0
+  }
+}

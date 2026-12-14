@@ -1,0 +1,25 @@
+{
+  "server": "rustical",
+  "scenario": "sync_initial",
+  "size": 10000,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 82,
+  "failed_rate": 0,
+  "rps": 4.1,
+  "latency_ms": {
+    "p(95)": 1889.66778545,
+    "p(99)": 2055.8455192599995,
+    "max": 2125.652902,
+    "count": 82,
+    "avg": 1367.3771562560978,
+    "min": 535.10712,
+    "med": 1414.197802,
+    "p(90)": 1735.6107838
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 164,
+    "fails": 0
+  }
+}

@@ -1,0 +1,16 @@
+{
+	"server": "shuriken",
+	"scenario": "propfind_d1",
+	"size": 10000,
+	"vus": 32,
+	"duration_s": 20,
+	"ok": 0,
+	"failed_rate": 1,
+	"rps": 0,
+	"latency_ms": null,
+	"checks": {
+		"fails": 16280,
+		"rate": 0,
+		"passes": 0
+	}
+}

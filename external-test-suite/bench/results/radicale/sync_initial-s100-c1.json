@@ -1,0 +1,25 @@
+{
+  "server": "radicale",
+  "scenario": "sync_initial",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 883,
+  "failed_rate": 0,
+  "rps": 44.15,
+  "latency_ms": {
+    "avg": 17.993285451868616,
+    "min": 17.432163,
+    "med": 17.873298,
+    "p(90)": 18.3671668,
+    "p(95)": 18.6904576,
+    "p(99)": 19.31941402,
+    "max": 40.556579,
+    "count": 883
+  },
+  "checks": {
+    "passes": 1766,
+    "fails": 0,
+    "rate": 1
+  }
+}

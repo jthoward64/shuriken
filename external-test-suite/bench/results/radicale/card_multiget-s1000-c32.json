@@ -1,0 +1,25 @@
+{
+  "server": "radicale",
+  "scenario": "card_multiget",
+  "size": 1000,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 1530,
+  "failed_rate": 0,
+  "rps": 76.5,
+  "latency_ms": {
+    "max": 1563.48393,
+    "count": 1530,
+    "avg": 416.7683727699343,
+    "min": 147.038599,
+    "med": 340.282617,
+    "p(90)": 646.6900415,
+    "p(95)": 689.83514525,
+    "p(99)": 1086.9767402700156
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 3060,
+    "fails": 0
+  }
+}

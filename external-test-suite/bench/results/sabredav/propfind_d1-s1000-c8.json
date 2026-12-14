@@ -1,0 +1,25 @@
+{
+  "server": "sabredav",
+  "scenario": "propfind_d1",
+  "size": 1000,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 259,
+  "failed_rate": 0,
+  "rps": 12.95,
+  "latency_ms": {
+    "p(99)": 754.98287568,
+    "max": 811.22654,
+    "count": 259,
+    "avg": 561.164366050193,
+    "min": 358.526484,
+    "med": 545.144551,
+    "p(90)": 621.8191426,
+    "p(95)": 638.0435813
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 518,
+    "fails": 0
+  }
+}

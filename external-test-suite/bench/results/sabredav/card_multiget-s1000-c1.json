@@ -1,0 +1,25 @@
+{
+  "server": "sabredav",
+  "scenario": "card_multiget",
+  "size": 1000,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 148,
+  "failed_rate": 0,
+  "rps": 7.4,
+  "latency_ms": {
+    "p(99)": 135.68768405,
+    "max": 136.377132,
+    "count": 148,
+    "avg": 132.9748938581081,
+    "min": 131.914087,
+    "med": 132.7876235,
+    "p(90)": 133.8822704,
+    "p(95)": 134.51020695
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 296,
+    "fails": 0
+  }
+}

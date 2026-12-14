@@ -54,3 +54,6 @@ src/http/ui/static/htmx.js
 src/http/ui/static/*.br
 src/http/ui/static/*.zst
 src/http/ui/static/*.gz
+# Raw k6 output from bench runs; the summarized results are committed
+external-test-suite/bench/*.log
+external-test-suite/bench/**/*.log

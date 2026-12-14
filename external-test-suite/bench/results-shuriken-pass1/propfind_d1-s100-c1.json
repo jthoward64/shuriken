@@ -1,0 +1,25 @@
+{
+	"server": "shuriken",
+	"scenario": "propfind_d1",
+	"size": 100,
+	"vus": 1,
+	"duration_s": 20,
+	"ok": 1260,
+	"failed_rate": 0,
+	"rps": 63,
+	"latency_ms": {
+		"p(99)": 27.059535940000284,
+		"max": 35.290129,
+		"count": 1260,
+		"avg": 10.401261335714283,
+		"min": 9.202072,
+		"med": 9.979809,
+		"p(90)": 10.9906728,
+		"p(95)": 11.7339432
+	},
+	"checks": {
+		"rate": 1,
+		"passes": 2520,
+		"fails": 0
+	}
+}

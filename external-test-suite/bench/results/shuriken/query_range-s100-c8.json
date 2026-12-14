@@ -1,0 +1,25 @@
+{
+  "server": "shuriken",
+  "scenario": "query_range",
+  "size": 100,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 1841,
+  "failed_rate": 0,
+  "rps": 92.05,
+  "latency_ms": {
+    "count": 1841,
+    "avg": 85.4936037316674,
+    "min": 31.821964,
+    "med": 80.446537,
+    "p(90)": 119.379787,
+    "p(95)": 137.263902,
+    "p(99)": 160.7964844,
+    "max": 186.050561
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 3682,
+    "fails": 0
+  }
+}

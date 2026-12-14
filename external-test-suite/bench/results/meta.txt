@@ -1,0 +1,22 @@
+date: 2026-12-10T23:18:26-05:00
+shuriken: v0.9.1-dirty
+k6: k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)
+sizes: 100 1000 10000  vus: 1 8 32  duration: 20s  warmup: 3s
+
+# shuriken rerun with restart: on-failure
+date: 2026-12-11T04:59:15-05:00
+shuriken: v0.9.1-dirty
+k6: k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)
+sizes: 100 1000 10000  vus: 1 8 32  duration: 20s  warmup: 3s
+
+# radicale retry: multiget  sizes 100  vus 1 8 32 
+date: 2026-12-11T05:53:59-05:00
+shuriken: v0.9.1-dirty
+k6: k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)
+sizes: 100   vus: 1 8 32   duration: 20s  warmup: 3s
+
+# baikal retry: card_get card_multiget create delete edit query_range  sizes 100 10000  vus 1 8 32 
+date: 2026-12-11T05:55:25-05:00
+shuriken: v0.9.1-dirty
+k6: k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)
+sizes: 100 10000   vus: 1 8 32   duration: 20s  warmup: 3s

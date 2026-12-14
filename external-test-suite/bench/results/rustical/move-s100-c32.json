@@ -1,0 +1,16 @@
+{
+  "server": "rustical",
+  "scenario": "move",
+  "size": 100,
+  "vus": 32,
+  "duration_s": 0.192,
+  "ok": 0,
+  "failed_rate": 1,
+  "rps": 0,
+  "latency_ms": null,
+  "checks": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 400
+  }
+}

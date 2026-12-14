@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+system:
+    configured_version: '0.13.1'
+    timezone: 'UTC'
+    card_enabled: true
+    cal_enabled: true
+    invite_from: ''
+    dav_auth_type: 'Basic'
+    admin_passwordhash: 'unused-admin-ui-disabled'
+    failed_access_message: 'user %u authentication failure for Baikal'
+    auth_realm: BaikalDAV
+    base_uri: ''
+database:
+    encryption_key: 0123456789abcdef0123456789abcdef
+    backend: 'mysql'
+    mysql_host: 'baikal-db'
+    mysql_dbname: 'baikal'
+    mysql_username: 'baikal'
+    mysql_password: 'baikal'

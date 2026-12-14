@@ -1,0 +1,25 @@
+{
+  "server": "radicale",
+  "scenario": "card_sync_initial",
+  "size": 1000,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 72,
+  "failed_rate": 0,
+  "rps": 3.6,
+  "latency_ms": {
+    "count": 72,
+    "avg": 10518.973411236115,
+    "min": 8475.962918,
+    "med": 8694.3637285,
+    "p(90)": 15877.009846899997,
+    "p(95)": 16161.3711684,
+    "p(99)": 16259.50163474,
+    "max": 16286.292424
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 144,
+    "fails": 0
+  }
+}

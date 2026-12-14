@@ -1,0 +1,16 @@
+{
+  "server": "radicale",
+  "scenario": "propfind_d1",
+  "size": 10000,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 0,
+  "failed_rate": 1,
+  "rps": 0,
+  "latency_ms": null,
+  "checks": {
+    "rate": 0.5,
+    "passes": 20,
+    "fails": 20
+  }
+}

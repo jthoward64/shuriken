@@ -1,0 +1,25 @@
+{
+  "server": "shuriken",
+  "scenario": "card_multiget",
+  "size": 1000,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 976,
+  "failed_rate": 0,
+  "rps": 48.8,
+  "latency_ms": {
+    "p(95)": 232.112414,
+    "p(99)": 270.68366875,
+    "max": 363.255755,
+    "count": 976,
+    "avg": 160.76561070491823,
+    "min": 69.075662,
+    "med": 157.14860099999999,
+    "p(90)": 214.8167645
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 1952,
+    "fails": 0
+  }
+}

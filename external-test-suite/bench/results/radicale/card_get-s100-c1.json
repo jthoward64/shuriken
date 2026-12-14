@@ -1,0 +1,25 @@
+{
+  "server": "radicale",
+  "scenario": "card_get",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 10041,
+  "failed_rate": 0,
+  "rps": 502.05,
+  "latency_ms": {
+    "p(99)": 2.280219400000001,
+    "max": 3.957963,
+    "count": 10041,
+    "avg": 1.8959242353351147,
+    "min": 1.721606,
+    "med": 1.824322,
+    "p(90)": 2.088124,
+    "p(95)": 2.155312
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 20082,
+    "fails": 0
+  }
+}

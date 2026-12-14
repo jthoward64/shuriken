@@ -1,0 +1,25 @@
+{
+  "server": "sabredav",
+  "scenario": "create",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 123,
+  "failed_rate": 0,
+  "rps": 6.15,
+  "latency_ms": {
+    "min": 148.079354,
+    "med": 162.579264,
+    "p(90)": 166.3508706,
+    "p(95)": 170.9193305,
+    "p(99)": 177.20477888,
+    "max": 179.835584,
+    "count": 123,
+    "avg": 163.42514747967488
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 123,
+    "fails": 0
+  }
+}

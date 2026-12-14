@@ -1,0 +1,16 @@
+{
+  "server": "radicale",
+  "scenario": "sync_initial",
+  "size": 10000,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 0,
+  "failed_rate": 1,
+  "rps": 0,
+  "latency_ms": null,
+  "checks": {
+    "passes": 8,
+    "fails": 8,
+    "rate": 0.5
+  }
+}

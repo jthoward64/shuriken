@@ -1,0 +1,25 @@
+{
+  "server": "sabredav",
+  "scenario": "card_edit",
+  "size": 100,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 132,
+  "failed_rate": 0,
+  "rps": 6.6,
+  "latency_ms": {
+    "med": 627.5320345,
+    "p(90)": 704.2270571,
+    "p(95)": 736.77509375,
+    "p(99)": 792.3287059300001,
+    "max": 827.506649,
+    "count": 132,
+    "avg": 628.9288520681819,
+    "min": 259.352245
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 132,
+    "fails": 0
+  }
+}

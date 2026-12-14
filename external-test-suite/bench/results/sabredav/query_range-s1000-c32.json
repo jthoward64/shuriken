@@ -1,0 +1,25 @@
+{
+  "server": "sabredav",
+  "scenario": "query_range",
+  "size": 1000,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 215,
+  "failed_rate": 0,
+  "rps": 10.75,
+  "latency_ms": {
+    "p(99)": 6613.38043567999,
+    "max": 7360.016801,
+    "count": 215,
+    "avg": 3153.4274872325595,
+    "min": 1653.043562,
+    "med": 2895.849947,
+    "p(90)": 4500.9863458,
+    "p(95)": 5277.0429501
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 430,
+    "fails": 0
+  }
+}

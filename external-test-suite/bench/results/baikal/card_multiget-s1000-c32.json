@@ -1,0 +1,25 @@
+{
+  "server": "baikal",
+  "scenario": "card_multiget",
+  "size": 1000,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 37,
+  "failed_rate": 0,
+  "rps": 1.85,
+  "latency_ms": {
+    "min": 2317.069453,
+    "med": 33015.755222,
+    "p(90)": 37691.3036124,
+    "p(95)": 38402.324769,
+    "p(99)": 38600.28502068,
+    "max": 38706.440358,
+    "count": 37,
+    "avg": 27678.669387864866
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 74,
+    "fails": 0
+  }
+}

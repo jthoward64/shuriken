@@ -1,0 +1,25 @@
+{
+  "server": "radicale",
+  "scenario": "propfind_d1",
+  "size": 1000,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 105,
+  "failed_rate": 0,
+  "rps": 5.25,
+  "latency_ms": {
+    "p(90)": 143.9717596,
+    "p(95)": 145.3249362,
+    "p(99)": 149.9710192,
+    "max": 361.754954,
+    "count": 105,
+    "avg": 144.20654838095243,
+    "min": 139.542464,
+    "med": 141.756771
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 210,
+    "fails": 0
+  }
+}

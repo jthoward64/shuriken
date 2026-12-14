@@ -1,0 +1,12 @@
+{
+	"server": "shuriken",
+	"scenario": "card_get",
+	"size": 100,
+	"vus": 1,
+	"duration_s": 20,
+	"ok": 0,
+	"failed_rate": null,
+	"rps": 0,
+	"latency_ms": null,
+	"checks": null
+}

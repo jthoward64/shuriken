@@ -4,6 +4,8 @@
 # Per-run output (raw logs, normalized snapshots, junit xml). Baselines live
 # next to each suite (caldav-server-tester/baseline.txt, etc.) and ARE tracked.
 results/
+# The bench's summarized results are tracked; its raw logs are ignored at the root
+!bench/results/
 
 # litmus writes these debug artifacts into its suite dir at runtime
 litmus/*.log

@@ -1,0 +1,25 @@
+{
+  "server": "rustical",
+  "scenario": "propfind_d1",
+  "size": 100,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 8952,
+  "failed_rate": 0,
+  "rps": 447.6,
+  "latency_ms": {
+    "max": 34.545929,
+    "count": 8952,
+    "avg": 8.862868240951709,
+    "min": 2.268212,
+    "med": 8.0542685,
+    "p(90)": 14.4968309,
+    "p(95)": 16.6938009,
+    "p(99)": 21.14515665999999
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 17904,
+    "fails": 0
+  }
+}

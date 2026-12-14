@@ -1,0 +1,25 @@
+{
+  "server": "rustical",
+  "scenario": "card_sync_initial",
+  "size": 1000,
+  "vus": 8,
+  "duration_s": 20,
+  "ok": 829,
+  "failed_rate": 0,
+  "rps": 41.45,
+  "latency_ms": {
+    "min": 34.130198,
+    "med": 111.750225,
+    "p(90)": 157.967422,
+    "p(95)": 172.52842579999998,
+    "p(99)": 209.1360043200002,
+    "max": 257.159656,
+    "count": 829,
+    "avg": 112.20180169601927
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 1658,
+    "fails": 0
+  }
+}

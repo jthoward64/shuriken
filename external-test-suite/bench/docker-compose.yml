@@ -1,0 +1,126 @@
+# SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: dav-bench
+
+# Five CalDAV/CardDAV servers, one compose profile per stack so ./run.sh can
+# bring them up one at a time (`--profile <server>`). Each stack gets
+# 2 CPUs / 1 GiB in total; stacks with a separate database split it
+# 1.5 CPU / 768 MiB (app) + 0.5 CPU / 256 MiB (db).
+#
+# Users on every server (created by ./bootstrap.sh where not seeded here):
+#   alice / alice-bench-pw     bob / bob-bench-pw
+
+x-app-limits: &app-limits
+  deploy:
+    resources:
+      limits: { cpus: "1.5", memory: 768M }
+
+x-solo-limits: &solo-limits
+  deploy:
+    resources:
+      limits: { cpus: "2", memory: 1G }
+
+x-db-limits: &db-limits
+  deploy:
+    resources:
+      limits: { cpus: "0.5", memory: 256M }
+
+services:
+  # --- Shuriken (Postgres) ---
+  shuriken-db:
+    profiles: [shuriken]
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    environment:
+      POSTGRES_USER: shuriken
+      POSTGRES_PASSWORD: shuriken
+      POSTGRES_DB: shuriken
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shuriken -d shuriken"]
+      interval: 2s
+      retries: 30
+    <<: *db-limits
+
+  shuriken:
+    profiles: [shuriken]
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+    environment:
+      PORT: "3000"
+      DATABASE_URL: postgresql://shuriken:shuriken@shuriken-db:5432/shuriken
+      BASIC_AUTH_ENABLED: "true"
+      ADMIN_EMAIL: alice@example.com
+      ADMIN_PASSWORD: alice-bench-pw
+      ADMIN_SLUG: alice
+      MAIL_ENABLED: "false"
+      LMTP_ENABLED: "false"
+      LOG_LEVEL: Warning
+      # V8 sizes its heap from host memory, not the container limit
+      DENO_V8_FLAGS: --max-old-space-size=384
+    depends_on:
+      shuriken-db: { condition: service_healthy }
+    ports: ["127.0.0.1:18001:3000"]
+    restart: on-failure
+    <<: *app-limits
+
+  # --- Radicale (filesystem) ---
+  # Upstream's own Dockerfile at v3.9.3; the published image lacks the cheroot extra
+  radicale:
+    profiles: [radicale]
+    build:
+      context: https://github.com/Kozea/Radicale.git#e0df0598a9454a7306d086e357f372736bf44d48
+      args:
+        VERSION: v3.9.3
+        DEPENDENCIES: bcrypt,h2,oauth2,rabbitmq,cheroot
+    command: ["--config", "/etc/radicale/config"]
+    volumes:
+      - ./servers/radicale/config:/etc/radicale/config:ro
+      - ./servers/radicale/users:/etc/radicale/users:ro
+    ports: ["127.0.0.1:18002:5232"]
+    <<: *solo-limits
+
+  # --- Baikal (MariaDB) ---
+  baikal-db:
+    profiles: [baikal]
+    build:
+      context: ./servers/baikal
+      target: db
+    environment:
+      MARIADB_ROOT_PASSWORD: baikal
+      MARIADB_DATABASE: baikal
+      MARIADB_USER: baikal
+      MARIADB_PASSWORD: baikal
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 30
+    <<: *db-limits
+
+  baikal:
+    profiles: [baikal]
+    build:
+      context: ./servers/baikal
+      target: app
+    depends_on:
+      baikal-db: { condition: service_healthy }
+    ports: ["127.0.0.1:18003:80"]
+    <<: *app-limits
+
+  # --- SabreDAV groupware example (SQLite) ---
+  sabredav:
+    profiles: [sabredav]
+    build: ./servers/sabredav
+    ports: ["127.0.0.1:18004:80"]
+    <<: *solo-limits
+
+  # --- RustiCal (SQLite) ---
+  rustical:
+    profiles: [rustical]
+    image: ghcr.io/lennart-k/rustical:0.20.1@sha256:516985c734c6b159279199a28bf80e11bc3f61761fcfb9bbeeabe9086bcf9f28
+    volumes: ["rustical-data:/var/lib/rustical"]
+    ports: ["127.0.0.1:18005:4000"]
+    <<: *solo-limits
+
+volumes:
+  rustical-data:

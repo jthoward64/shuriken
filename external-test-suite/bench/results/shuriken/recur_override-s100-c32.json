@@ -1,0 +1,25 @@
+{
+  "server": "shuriken",
+  "scenario": "recur_override",
+  "size": 100,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 880,
+  "failed_rate": 0,
+  "rps": 44,
+  "latency_ms": {
+    "min": 516.199185,
+    "med": 736.8761385,
+    "p(90)": 804.1369729,
+    "p(95)": 870.7320563499998,
+    "p(99)": 990.8361441000003,
+    "max": 1583.616869,
+    "count": 880,
+    "avg": 738.8516731579538
+  },
+  "checks": {
+    "rate": 1,
+    "passes": 880,
+    "fails": 0
+  }
+}

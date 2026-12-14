@@ -1,0 +1,16 @@
+{
+  "server": "radicale",
+  "scenario": "card_multiget",
+  "size": 10000,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 0,
+  "failed_rate": 1,
+  "rps": 0,
+  "latency_ms": null,
+  "checks": {
+    "fails": 1837,
+    "rate": 0.5,
+    "passes": 1837
+  }
+}

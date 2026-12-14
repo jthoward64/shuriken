@@ -1,0 +1,16 @@
+{
+  "server": "radicale",
+  "scenario": "query_range",
+  "size": 10000,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 0,
+  "failed_rate": 1,
+  "rps": 0,
+  "latency_ms": null,
+  "checks": {
+    "rate": 0.5,
+    "passes": 32,
+    "fails": 32
+  }
+}

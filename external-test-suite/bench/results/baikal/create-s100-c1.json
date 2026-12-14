@@ -1,0 +1,25 @@
+{
+  "server": "baikal",
+  "scenario": "create",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 990,
+  "failed_rate": 0,
+  "rps": 49.5,
+  "latency_ms": {
+    "count": 990,
+    "avg": 20.04240019494951,
+    "min": 13.691549,
+    "med": 20.12696,
+    "p(90)": 22.3503301,
+    "p(95)": 23.03116055,
+    "p(99)": 30.164420990000004,
+    "max": 52.37751
+  },
+  "checks": {
+    "passes": 990,
+    "fails": 0,
+    "rate": 1
+  }
+}

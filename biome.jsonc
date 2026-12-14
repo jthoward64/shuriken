@@ -28,7 +28,9 @@
 			"!docs-site/build",
 			"!docs-site/.docusaurus",
 			// standalone image assets, not authored markup
-			"!**/*.svg"
+			"!**/*.svg",
+			// k6 scripts: k6 requires a default export and resolves its own k6/* modules
+			"!external-test-suite/bench"
 		]
 	},
 	"formatter": {

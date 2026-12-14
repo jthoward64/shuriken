@@ -1,0 +1,25 @@
+{
+  "server": "baikal",
+  "scenario": "recur_override",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 3200,
+  "failed_rate": 0,
+  "rps": 160,
+  "latency_ms": {
+    "count": 3200,
+    "avg": 6.1354212003124955,
+    "min": 5.292395,
+    "med": 5.774599,
+    "p(90)": 7.3589432,
+    "p(95)": 7.60560355,
+    "p(99)": 7.972121529999998,
+    "max": 45.307285
+  },
+  "checks": {
+    "passes": 3200,
+    "fails": 0,
+    "rate": 1
+  }
+}

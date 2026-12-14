@@ -1,0 +1,25 @@
+{
+  "server": "baikal",
+  "scenario": "propfind_d1",
+  "size": 1000,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 324,
+  "failed_rate": 0,
+  "rps": 16.2,
+  "latency_ms": {
+    "avg": 17.26587923148148,
+    "min": 16.322106,
+    "med": 17.249733,
+    "p(90)": 17.7633072,
+    "p(95)": 18.1310183,
+    "p(99)": 18.897827559999996,
+    "max": 19.189502,
+    "count": 324
+  },
+  "checks": {
+    "passes": 648,
+    "fails": 0,
+    "rate": 1
+  }
+}

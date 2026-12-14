@@ -1,0 +1,25 @@
+{
+  "server": "rustical",
+  "scenario": "edit",
+  "size": 100,
+  "vus": 1,
+  "duration_s": 20,
+  "ok": 2726,
+  "failed_rate": 0,
+  "rps": 136.3,
+  "latency_ms": {
+    "p(95)": 6.57917675,
+    "p(99)": 14.103810249999999,
+    "max": 52.658955,
+    "count": 2726,
+    "avg": 6.30990689655173,
+    "min": 5.587596,
+    "med": 6.0496065,
+    "p(90)": 6.39448
+  },
+  "checks": {
+    "fails": 0,
+    "rate": 1,
+    "passes": 2726
+  }
+}

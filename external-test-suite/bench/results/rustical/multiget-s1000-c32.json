@@ -1,0 +1,25 @@
+{
+  "server": "rustical",
+  "scenario": "multiget",
+  "size": 1000,
+  "vus": 32,
+  "duration_s": 20,
+  "ok": 8368,
+  "failed_rate": 0,
+  "rps": 418.4,
+  "latency_ms": {
+    "p(99)": 94.09180448,
+    "max": 160.611305,
+    "count": 8368,
+    "avg": 71.15702732875205,
+    "min": 27.529505,
+    "med": 71.977659,
+    "p(90)": 86.2367515,
+    "p(95)": 88.74458375
+  },
+  "checks": {
+    "fails": 0,
+    "rate": 1,
+    "passes": 16736
+  }
+}
