@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import cssnano from "cssnano";
+import defaultPreset from "cssnano/presets/default";
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
 
@@ -237,7 +238,7 @@ export const compileCss = async ({
 
 	const plugins = [
 		(tw as (c: unknown) => postcss.AcceptedPlugin)(config),
-		...(minify ? [cssnano({ preset: "default" })] : []),
+		...(minify ? [cssnano({ preset: defaultPreset })] : []),
 	];
 
 	const result = await postcss(plugins).process(input, { from: undefined });

@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { JSX, VNode } from "preact";
+import type {
+	ButtonHTMLAttributes,
+	PartialAnchorHTMLAttributes,
+	VNode,
+} from "preact";
 import { cx } from "./cx.ts";
 
 // ---------------------------------------------------------------------------
@@ -36,7 +40,7 @@ const SIZE_CLASS: Record<ButtonSize, string | undefined> = {
 };
 
 export type ButtonProps = Omit<
-	JSX.ButtonHTMLAttributes<HTMLButtonElement>,
+	ButtonHTMLAttributes<HTMLButtonElement>,
 	"class" | "type"
 > & {
 	readonly variant?: ButtonVariant;
@@ -63,8 +67,8 @@ export const Button = ({
 );
 
 export type LinkButtonProps = Omit<
-	JSX.AnchorHTMLAttributes<HTMLAnchorElement>,
-	"class"
+	PartialAnchorHTMLAttributes<HTMLAnchorElement>,
+	"class" | "role"
 > & {
 	readonly href: string;
 	readonly variant?: ButtonVariant;

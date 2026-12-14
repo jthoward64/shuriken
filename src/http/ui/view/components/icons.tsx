@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { JSX } from "preact";
+import type { SVGAttributes } from "preact";
 import { REPEAT_ICON_PATHS } from "./repeat-icon-paths.ts";
 
 // ---------------------------------------------------------------------------
@@ -10,7 +10,7 @@ import { REPEAT_ICON_PATHS } from "./repeat-icon-paths.ts";
 // override any default.
 // ---------------------------------------------------------------------------
 
-type IconProps = JSX.SVGAttributes<SVGSVGElement>;
+type IconProps = SVGAttributes<SVGSVGElement>;
 
 const Svg = ({ children, ...props }: IconProps) => (
 	<svg

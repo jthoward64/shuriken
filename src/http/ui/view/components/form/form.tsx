@@ -1,7 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { ComponentChildren, JSX, VNode } from "preact";
+import type {
+	ComponentChildren,
+	PartialInputHTMLAttributes,
+	TextareaHTMLAttributes,
+	VNode,
+} from "preact";
 import { cx } from "../cx.ts";
 
 // ---------------------------------------------------------------------------
@@ -79,32 +84,40 @@ export type TextInputType =
 	| "search"
 	| "date";
 
-export type TextInputProps = Omit<
-	JSX.InputHTMLAttributes<HTMLInputElement>,
-	"class" | "type"
-> & {
-	readonly type?: TextInputType;
+type InputBase = Omit<
+	PartialInputHTMLAttributes<HTMLInputElement>,
+	"class" | "type" | "role" | "list"
+>;
+
+// One member per type, since preact's <input> ties role and list to a literal type
+export type TextInputProps = (
+	| { [T in TextInputType]: InputBase & { readonly type: T } }[TextInputType]
+	| (InputBase & {
+			readonly type?: undefined;
+			/** Id of a <datalist> of suggestions */
+			readonly list?: string;
+	  })
+) & {
 	readonly class?: string;
 	/** Renders the invalid styling; pair with the matching `Field` error. */
 	readonly invalid?: boolean;
 };
 
 export const TextInput = ({
-	type = "text",
 	class: cls,
 	invalid = false,
 	...rest
 }: TextInputProps): VNode => (
 	<input
+		type="text"
 		{...rest}
-		type={type}
 		aria-invalid={invalid ? "true" : undefined}
 		class={cx("form-input", cls)}
 	/>
 );
 
 export type TextareaProps = Omit<
-	JSX.TextareaHTMLAttributes<HTMLTextAreaElement>,
+	TextareaHTMLAttributes<HTMLTextAreaElement>,
 	"class"
 > & {
 	readonly class?: string;
@@ -126,8 +139,8 @@ export const Textarea = ({
 );
 
 export type CheckboxProps = Omit<
-	JSX.InputHTMLAttributes<HTMLInputElement>,
-	"class" | "type"
+	PartialInputHTMLAttributes<HTMLInputElement>,
+	"class" | "type" | "role"
 > & {
 	readonly id: string;
 	readonly label: string;
@@ -156,8 +169,8 @@ export const Checkbox = ({
 );
 
 export type FileInputProps = Omit<
-	JSX.InputHTMLAttributes<HTMLInputElement>,
-	"class" | "type"
+	PartialInputHTMLAttributes<HTMLInputElement>,
+	"class" | "type" | "role"
 > & {
 	readonly class?: string;
 };

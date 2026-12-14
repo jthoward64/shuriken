@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { ComponentChildren, JSX, VNode } from "preact";
+import type { ComponentChildren, HTMLAttributes, VNode } from "preact";
 import { cx } from "./cx.ts";
 
 // ---------------------------------------------------------------------------
@@ -23,7 +23,7 @@ const TONE_CLASS: Record<BadgeTone, string | undefined> = {
 	warning: "badge-warning",
 };
 
-export type BadgeProps = Omit<JSX.HTMLAttributes<HTMLSpanElement>, "class"> & {
+export type BadgeProps = Omit<HTMLAttributes<HTMLSpanElement>, "class"> & {
 	readonly tone?: BadgeTone;
 	readonly class?: string;
 	readonly children: ComponentChildren;
@@ -133,7 +133,7 @@ export const Table = <T,>({
 	);
 };
 
-export type CardProps = Omit<JSX.HTMLAttributes<HTMLDivElement>, "class"> & {
+export type CardProps = Omit<HTMLAttributes<HTMLDivElement>, "class"> & {
 	readonly title?: string;
 	readonly actions?: ComponentChildren;
 	readonly pad?: boolean;

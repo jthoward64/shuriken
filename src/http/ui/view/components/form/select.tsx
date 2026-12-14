@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { JSX, VNode } from "preact";
+import type {
+	HTMLAttributes,
+	PartialSelectHTMLAttributes,
+	VNode,
+} from "preact";
 import { cx } from "../cx.ts";
 
 // ---------------------------------------------------------------------------
@@ -33,7 +37,7 @@ declare module "preact" {
 	namespace JSX {
 		interface IntrinsicElements {
 			/** Clone of the selected <option>'s content, shown inside the trigger. */
-			selectedcontent: JSX.HTMLAttributes<HTMLElement>;
+			selectedcontent: HTMLAttributes<HTMLElement>;
 		}
 	}
 }
@@ -49,8 +53,8 @@ export interface SelectOption {
 }
 
 export type SelectProps = Omit<
-	JSX.SelectHTMLAttributes<HTMLSelectElement>,
-	"class" | "value" | "children"
+	PartialSelectHTMLAttributes<HTMLSelectElement>,
+	"class" | "value" | "children" | "role" | "multiple" | "size"
 > & {
 	/** Omit for a client-side-only control, so it submits nothing of its own. */
 	readonly name?: string;

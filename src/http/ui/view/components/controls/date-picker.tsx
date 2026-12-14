@@ -35,7 +35,7 @@ export type DateFieldMode = "date" | "datetime";
  */
 const FLOATING_TIME_NOTE = "Local time, saved without a timezone.";
 
-const NATIVE_TYPE: Record<DateFieldMode, string> = {
+const NATIVE_TYPE: Record<DateFieldMode, "date" | "datetime-local"> = {
 	date: "date",
 	datetime: "datetime-local",
 };
