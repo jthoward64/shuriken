@@ -24,7 +24,7 @@
 		"fix": "biome check --write",
 		"verify": "tsc -p . && biome check",
 		"reuse": "mise exec -- reuse lint",
-		"migrations:gen": "drizzle-kit generate && rm -f src/testing/test-db-cache.tar.gz",
+		"migrations:gen": "rm -f src/testing/test-db-cache.tar.gz && drizzle-kit generate",
 		"migrations:run": "drizzle-kit migrate",
 		"db:reset": "bun scripts/db-reset.ts && bun run migrations:run",
 		"db:seed": "bun scripts/db-seed.ts",
