@@ -28,7 +28,7 @@ export const RecurrenceLine = ({
 }: {
 	readonly label: string;
 }): VNode => (
-	<p class="flex items-center gap-1.5 text-muted text-sm">
+	<p class="text-muted flex items-center gap-1.5 text-sm">
 		<IconRepeat class="size-3.5 shrink-0" />
 		{label}
 	</p>
@@ -40,13 +40,13 @@ const Person = ({ person }: { readonly person: PersonView }): VNode => {
 		<li class="flex items-center gap-2">
 			<div class="min-w-0 flex-1 text-sm">
 				{person.name !== "" && (
-					<span class="mr-1.5 text-fg">{person.name}</span>
+					<span class="text-fg mr-1.5">{person.name}</span>
 				)}
 				<a href={`mailto:${person.address}`} class="link break-words">
 					{person.address}
 				</a>
 				{person.optional ? (
-					<span class="ml-2 text-subtle text-xs">optional</span>
+					<span class="text-subtle ml-2 text-xs">optional</span>
 				) : null}
 			</div>
 			{Option.match(badge, {
@@ -84,14 +84,14 @@ export const ItemSections = ({
 		)}
 		{detail.location !== "" && (
 			<PaneSection title="Location">
-				<p class="break-words text-fg text-sm">
+				<p class="text-fg text-sm break-words">
 					<Linkified text={detail.location} />
 				</p>
 			</PaneSection>
 		)}
 		{detail.description !== "" && (
 			<PaneSection title="Description">
-				<p class="whitespace-pre-wrap break-words text-fg text-sm">
+				<p class="text-fg text-sm break-words whitespace-pre-wrap">
 					<Linkified text={detail.description} />
 				</p>
 			</PaneSection>

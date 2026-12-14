@@ -7,14 +7,14 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 Projects, done in order. Each one ships on its own.
 
-| | Project | Depends on |
-|-|-|-|
-| A | Recurrence foundation: correct reads, lossless saves (done, branch `calendar-recurrence-foundation`) | - |
-| B | UI rework: linkify, detail pane, edit form, tasks parity (done, same branch) | A |
-| S | Structured property values: lossless `;`-separated fields | - |
-| R | REPLY processing: per instance, REQUEST-STATUS, out-of-order replies | S |
-| C0 | One scheduling path: shared write path, iMIP outbox | - |
-| C | Recurrence editing: this / this-and-future / all | A, B, C0 |
+|     | Project                                                                                              | Depends on |
+| --- | ---------------------------------------------------------------------------------------------------- | ---------- |
+| A   | Recurrence foundation: correct reads, lossless saves (done, branch `calendar-recurrence-foundation`) | -          |
+| B   | UI rework: linkify, detail pane, edit form, tasks parity (done, same branch)                         | A          |
+| S   | Structured property values: lossless `;`-separated fields                                            | -          |
+| R   | REPLY processing: per instance, REQUEST-STATUS, out-of-order replies                                 | S          |
+| C0  | One scheduling path: shared write path, iMIP outbox                                                  | -          |
+| C   | Recurrence editing: this / this-and-future / all                                                     | A, B, C0   |
 
 ## Decisions already made
 
@@ -45,11 +45,13 @@ Projects, done in order. Each one ships on its own.
 ### Design
 
 **Series helpers** (`src/data/icalendar/series.ts`, pure):
+
 - `seriesOf(root, name)`: the master (no `RECURRENCE-ID`) plus its overrides.
 - `editTargetOf(root, name)`: the master, otherwise the first component (an orphan override from an invitation to a single occurrence).
 - `replaceComponent(root, from, to)`: swaps one component and keeps every sibling and root property.
 
 **Server-side expansion** (`src/data/icalendar/occurrences.ts`, pure). This replaces the browser-side rrule plugin.
+
 - Input: the `VCALENDAR` root, the component name, a window (`Instant`s) and the resolution zone.
 - Output: one occurrence per slot. Each has the component that supplies its fields (master or override), `kind` (`single` / `occurrence` / `override`), a `recurrenceId` key, and a typed start/end (`date` / `floating` / `zoned`).
 - Uses the existing `getOccurrenceInstantsInRange`, which already honors `EXDATE`, `RDATE` and overridden slots.
@@ -63,6 +65,7 @@ Projects, done in order. Each one ships on its own.
 - Not handled (rare): `RANGE=THISANDFUTURE` overrides and `PERIOD`-valued `RDATE`.
 
 **Feed** (`collect-events.ts`, `toFullCalendarEvent`):
+
 - `CalendarEventView` becomes one entry per occurrence, with typed times and `instanceId`/`recurrenceId`/`kind`. `rruleRaw` stays, for the "Repeats weekly" label.
 - FullCalendar gets plain `start`/`end`:
   - `DATE` and floating values have no offset, so the browser shows wall time.
@@ -73,6 +76,7 @@ Projects, done in order. Each one ships on its own.
 - The shared-events path expands through the same code, and `filterViewsByRange` goes away.
 
 **Lossless save** (events and tasks):
+
 - `EventFormData`/`TaskFormData` gain `timeZone`: `""` (floating), `"UTC"`, or the original `TZID` verbatim.
   - `parse-*` fills it in.
   - `build-*` writes `DTSTART`/`DTEND`/`DUE` in that form (keeping the `TZID` param).
@@ -123,20 +127,21 @@ Status: done.
 
 **Routes are addressed by instance.** Today every event URL carries a `:cid` segment that the page, update and delete handlers ignore. The client fills it from the FullCalendar source id, which is `shared-events` (not a UUID) for individually shared events, so those 404. The collection id now appears only where it is genuinely an input (create, import, export, the feed); everything else hangs off the instance, as `/ui/tasks/:iid` already does. `?recurrence=<key>` selects one occurrence; when it is missing, the series is shown.
 
-| Method | Path | Returns |
-|-|-|-|
-| GET | `/ui/calendar/events/:iid/preview?variant=hover` | hover card fragment |
-| GET | `/ui/calendar/events/:iid/preview` (htmx) | detail pane fragment |
-| GET | `/ui/calendar/events/:iid/preview` (plain) | standalone detail page (no-JS) |
-| GET | `/ui/calendar/events/:iid` | edit form: dialog fragment (htmx) or page |
-| POST | `/ui/api/calendar/events/:iid/update`, `/delete` | write |
-| GET | `/ui/tasks/:iid/preview` | the same three variants for tasks |
-| GET | `/ui/tasks/:iid` | task edit: dialog fragment (htmx) or page |
-| POST | `/ui/api/tasks/:iid/update`, `/delete`, `/toggle` | write |
+| Method | Path                                              | Returns                                   |
+| ------ | ------------------------------------------------- | ----------------------------------------- |
+| GET    | `/ui/calendar/events/:iid/preview?variant=hover`  | hover card fragment                       |
+| GET    | `/ui/calendar/events/:iid/preview` (htmx)         | detail pane fragment                      |
+| GET    | `/ui/calendar/events/:iid/preview` (plain)        | standalone detail page (no-JS)            |
+| GET    | `/ui/calendar/events/:iid`                        | edit form: dialog fragment (htmx) or page |
+| POST   | `/ui/api/calendar/events/:iid/update`, `/delete`  | write                                     |
+| GET    | `/ui/tasks/:iid/preview`                          | the same three variants for tasks         |
+| GET    | `/ui/tasks/:iid`                                  | task edit: dialog fragment (htmx) or page |
+| POST   | `/ui/api/tasks/:iid/update`, `/delete`, `/toggle` | write                                     |
 
 Create stays `/ui/api/calendar/:cid/events/create` and `/ui/api/tasks/:cid/tasks/create`. The old `:cid` page and write URLs are removed; the UI is the only caller.
 
 **Permissions match DAV.**
+
 - Read, preview and edit-form checks are on the instance (already the case for events; added for tasks).
 - Update checks `DAV:write-content` on the instance, as DAV `PUT` does. Today the UI checks the collection, so an instance-level write grant works over DAV but not in the UI. Instance checks inherit from the collection, so every grant that works today still works.
 - Delete checks `DAV:unbind` on the collection, as DAV `DELETE` does (unchanged).
@@ -145,17 +150,20 @@ Create stays `/ui/api/calendar/:cid/events/create` and `/ui/api/tasks/:cid/tasks
 **Occurrence view.** `occurrenceAt(root, name, key, zone)` in `occurrences.ts` returns the occurrence with that `RecurrenceKey`, whether a generated slot or an override. The pane and hover card show its times and, for an override, its fields. The "Repeats …" line comes from the master. A missing or unknown key falls back to the series.
 
 **Linkify** (`src/http/ui/view/components/linkify.tsx`, pure):
+
 - `linkSegments(text)` splits text into `text | url | email` segments. Matches are `https?://…` (trailing `.,;:!?)` trimmed unless a `(` in the URL balances it) and bare `addr@host.tld`. A `mailto:` prefix is absorbed into the email segment.
 - `<Linkified text>` renders the segments as text nodes and `<a class="link">` elements. URLs get `target="_blank" rel="noopener noreferrer"`. Preact escapes the text, so there is no HTML injection.
 - Used for description and location in the hover card and the pane. Organizer and attendee addresses render as `mailto:` links.
 - Has unit tests: punctuation, parentheses, multiple links, `mailto:`, and non-http schemes (`javascript:` stays text).
 
 **Hover card** (`event-hover-card.tsx`):
+
 - Title, a recurring icon with "Repeats weekly", when, location (linkified) and a description clamped to about 6 lines (linkified).
 - The links are clickable. The card already stays open while hovered, so the pointer can reach them.
 - The Edit button is replaced by an "Open" button that opens the pane.
 
 **Detail pane** (`event-detail.tsx`, `task-detail.tsx`):
+
 - Header: title, the calendar's colour dot and name, then Edit (if writable) and a close button (mobile: Back, as in contacts).
 - Sections render only when they have content:
   - When: full date range, the zone id for zoned events, and "Repeats …"
@@ -170,6 +178,7 @@ Create stays `/ui/api/calendar/:cid/events/create` and `/ui/api/tasks/:cid/tasks
 - One generic pane container, `<dialog id="detail-pane" popover="auto" class="detail-pane">`, gets the CSS currently written for `.contacts-pane`. Contacts keeps its ids and switches to the generic classes.
 
 **Client**:
+
 - Calendar:
   - `eventClick` opens the pane for every event, readable or not (preview URL + `recurrence`). The pane's Edit opens the existing edit dialog.
   - Preview and edit URLs are built from `extendedProps.instanceId` alone, so shared-events items work like any other.
@@ -179,6 +188,7 @@ Create stays `/ui/api/calendar/:cid/events/create` and `/ui/api/tasks/:cid/tasks
 **Recurring icon:** a new `IconRepeat` in `icons.tsx`. An `eventContent` hook renders the time, the icon (`aria-label="Repeats"`) and the title, but only when `extendedProps.recurring` is true; other events keep FullCalendar's default content. The no-JS list and the tasks table use the same icon in place of the badge / "(repeats)".
 
 **Edit form** (events; tasks share the pieces). Sections, top to bottom:
+
 1. Title.
 2. When:
    - `DateRangeField` (`startName="start"`, `endName="end"` or `"due"`, no presets), with the all-day checkbox switching `mode` between `datetime` and `date`. The checkbox handler lives in `forms.client.ts`; without JS the native inputs accept both forms, as today.
@@ -195,6 +205,7 @@ Create stays `/ui/api/calendar/:cid/events/create` and `/ui/api/tasks/:cid/tasks
 The form still posts the same field names, so `event-write.ts`, `task-write.ts`, `parse*Form` and A's lossless merge are untouched.
 
 **Tasks edit dialog:**
+
 - Add an htmx branch to `handlers/tasks/edit.tsx` and a `TaskEditPopoverForm` fragment.
 - Writes go through `hx-post`, triggering `shuriken:tasks-refresh`.
 - The toggle button stays a plain form, with `hx-post` added so it refreshes in place.
@@ -265,6 +276,7 @@ Status: S1 and S1b done (migration `20261020190035_structured_value`). S2 not st
 ### Build order
 
 **S1. IR, DB and codecs.** Consumers keep compiling and behave exactly as today.
+
 1. IR variant, DB enum and constraints, repository mapping, migration with data conversion and the trigger.
 2. Codecs: vCard and iCalendar decode/encode, `known.ts` defaults.
 3. Consumers moved onto fields with unchanged behavior: card-edit parse/build/merge, contact-cleanup, contact-merge dedup key, filters, v3/v4 conversion, `extractReplies`.
@@ -273,12 +285,14 @@ Status: S1 and S1b done (migration `20261020190035_structured_value`). S2 not st
 S1 also fixed the synthesized v3 `N`: it is built as fields, so a `;` in `FN` is escaped. Grouped properties stay raw `TEXT` until S2; `getFields` / `fieldsValueFor` in `vcard/prop.ts` read and write both shapes so their behavior is unchanged.
 
 **S1b. Fields of values.**
+
 1. IR value becomes fields of values; storage moves to `value_json`; the migration's constraint, conversion and trigger follow.
 2. Codecs split and join values; consumers join values with `,`.
 3. Form: `ORG` and the `GENDER` identity save as one escaped value.
 4. Tests: a literal comma in `ORG` round-trips escaped, an `N` with two given names keeps them as two values, the DB round trip, the migration conversion.
 
 **S2. Form, display and the remaining RFC 6350 fixes** (after R and C0):
+
 - Grouped properties resolve their type by the name after the group prefix. `getFields` and `fieldsValueFor` then lose their `TEXT` branch.
 - `ORG`: the form edits field 0 and keeps the units; the pane and list show the fields joined with `, `; `card_index.org` holds field 0. (Proposed, to confirm.)
 - `GENDER`: the select drives field 0 and keeps the identity field. (Proposed, to confirm.)
@@ -332,11 +346,13 @@ Status: done (migration `20261020192737_schedule_reply_state`, uncommitted).
 Status: done (uncommitted; see `overnight-2026-12-10.md` for steps 5 to 7 and the decisions taken in them).
 
 Also done in step 3:
+
 - `build-message.ts` renders a whole iTIP document (a series and its overrides, plus VTIMEZONEs), anchoring floating times in every component, instead of one VEVENT.
 - An organizer PUT that leaves the object without attendees still CANCELs the attendees it had (RFC 6638 §3.2.1.2). It used to skip scheduling, since the result is not a scheduling object.
 - A message that cannot be queued (no sender Inbox or user) records `SCHEDULE-STATUS` `5.2`.
 
 Also done in step 4:
+
 - A missing sender is recorded as rejected with its own reason, not as mail disabled.
 - The worker patch writes through `updateExistingSor`, so the ETag follows the content and the Schedule-Tag stays.
 
@@ -357,6 +373,7 @@ Resolved after step 4: the stored ETag now follows the stored content, and a PUT
 ### Design
 
 **One write path** (`src/services/cal-object/`, new):
+
 - `CalObjectWriter.put` and `CalObjectWriter.remove` hold what `put.ts` does today after parsing:
   - ACL check
   - UID uniqueness and the unique-scheduling-object check
@@ -372,11 +389,13 @@ Resolved after step 4: the stored ETag now follows the stored content, and a PUT
 - `fireAndForgetDispatch`, its calls in `event-write.ts` and `ImipDispatchService` are removed. `build-message.ts` stays as the iMIP formatter (it anchors floating times to the calendar's zone).
 
 **Scheduling reaches every attendee** (`SchedulingService`):
+
 - The organizer branch splits attendees by `findPrincipalByCalAddress`: on-server gets inbox delivery (unchanged), off-server gets an outbox row. This covers REQUEST, CANCEL for removed attendees, and CANCEL on delete.
 - The attendee branch queues a REPLY to an off-server organizer, on update and on a DECLINED delete.
 - The message is built when queued, so a CANCEL does not depend on the event still existing.
 
 **Outbox** (`dav_schedule_message`, migration):
+
 - New columns:
   - `payload`: the full iMIP message, already rendered
   - `attempts`
@@ -394,13 +413,13 @@ Resolved after step 4: the stored ETag now follows the stored content, and a PUT
 
 **Outcomes:**
 
-| Outcome | Row | `SCHEDULE-STATUS` |
-|-|-|-|
-| Queued | pending | `1.0` |
-| SMTP accepted | delivered | `1.1` (sent, iMIP gives no delivery receipt) |
-| SMTP rejected the recipient | failed | `5.2` |
-| Transport error | retry at 1m, 5m, 15m, 1h, 4h | `1.0`, then `5.1` once attempts run out |
-| Mail disabled | failed | `5.2` |
+| Outcome                     | Row                          | `SCHEDULE-STATUS`                            |
+| --------------------------- | ---------------------------- | -------------------------------------------- |
+| Queued                      | pending                      | `1.0`                                        |
+| SMTP accepted               | delivered                    | `1.1` (sent, iMIP gives no delivery receipt) |
+| SMTP rejected the recipient | failed                       | `5.2`                                        |
+| Transport error             | retry at 1m, 5m, 15m, 1h, 4h | `1.0`, then `5.1` once attempts run out      |
+| Mail disabled               | failed                       | `5.2`                                        |
 
 - On-server inbox delivery writes `1.2`. A recorded REPLY keeps `2.0` (RFC 6638 section 4). These become separate constants.
 - The worker patches `SCHEDULE-STATUS` onto the stored resource in its own transaction:

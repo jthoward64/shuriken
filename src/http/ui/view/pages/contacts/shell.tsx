@@ -60,7 +60,7 @@ export const ContactsShell = ({
 				<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
 					{drawerTop}
 				</div>
-				<div class="shrink-0 space-y-2 border-line border-t p-3">
+				<div class="border-line shrink-0 space-y-2 border-t p-3">
 					{drawerBottom}
 				</div>
 			</div>

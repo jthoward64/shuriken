@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Option } from "effect";
+import { Option, Order } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	adrProp,
@@ -151,7 +151,7 @@ describe("buildVcardComponent / parseVcardToForm round-trip", () => {
 			...emptyContactForm,
 			fn: "X",
 		});
-		const names = vcard.properties.map((p) => p.name).sort();
+		const names = vcard.properties.map((p) => p.name).sort(Order.String);
 		expect(names).toEqual(["FN", "UID", "VERSION"]);
 	});
 

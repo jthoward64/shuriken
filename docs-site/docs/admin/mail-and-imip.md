@@ -1,8 +1,10 @@
 ---
+
 # SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+
 # SPDX-License-Identifier: AGPL-3.0-or-later
-sidebar_position: 7
----
+
+## sidebar_position: 7
 
 # Outbound mail (SMTP) and inbound iMIP (LMTP)
 
@@ -20,14 +22,16 @@ Credential resolution, in priority order, per send:
    SMTP creds (`/ui/profile/email-credentials`).
 2. **Server-wide regex-scoped profiles** — `SMTP_PROFILES_JSON`, a JSON
    array like:
+
    ```json
    [{"pattern":"^.*@example\\.com$","host":"smtp.example.com","port":587,
      "username":"relay@example.com","password":"…","security":"starttls"}]
    ```
+
    The first entry whose `pattern` matches the sending user's email
    wins; malformed entries are silently dropped rather than crashing
    boot. Useful when you host mail for your users and want messages to
-   go out *as* them with zero per-user setup.
+   go out _as_ them with zero per-user setup.
 3. **Default fallback** — `SMTP_HOST`/`SMTP_PORT`/`SMTP_USERNAME`/
    `SMTP_PASSWORD`/`SMTP_SECURITY` (`none`|`starttls`|`tls`) and
    `SMTP_FROM_ADDRESS`/`SMTP_FROM_NAME`; mail goes out as the default

@@ -184,7 +184,7 @@ export const EventEditPopoverForm = ({
 			data-confirm="Delete this event?"
 			class="hidden"
 		/>
-		<div class="mt-4 border-line border-t pt-4">
+		<div class="border-line mt-4 border-t pt-4">
 			<SharePanel data={sharePanel} />
 		</div>
 	</>

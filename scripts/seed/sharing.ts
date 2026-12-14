@@ -7,7 +7,6 @@
 // ---------------------------------------------------------------------------
 
 import { Effect } from "effect";
-import type { CollectionId } from "#src/domain/ids.ts";
 import { AclRepository } from "#src/services/acl/repository.ts";
 import { ShareLinkService } from "#src/services/share-link/service.ts";
 import { chance, intBetween, pick, sampleDistinct } from "./random.ts";
@@ -34,7 +33,7 @@ export const seedDirectShare = Effect.fn("seed.seedDirectShare")(function* (
 	if (shareable.length === 0) {
 		return;
 	}
-	const calendarId = pick(shareable) as CollectionId;
+	const calendarId = pick(shareable);
 	const otherUsers = allUsers.filter((u) => u.userId !== owner.userId);
 	const targets = sampleDistinct(
 		otherUsers,

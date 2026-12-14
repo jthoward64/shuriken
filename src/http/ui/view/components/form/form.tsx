@@ -45,7 +45,7 @@ export const Field = ({
 			<label for={htmlFor} class="form-label">
 				{label}
 				{required ? (
-					<span class="ml-0.5 text-danger" aria-hidden="true">
+					<span class="text-danger ml-0.5" aria-hidden="true">
 						*
 					</span>
 				) : null}
@@ -177,7 +177,7 @@ export const FormErrors = ({ errors }: { errors: Record<string, string> }) => {
 	return (
 		<div
 			role="alert"
-			class="mb-4 rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-danger text-sm"
+			class="border-danger/40 bg-danger/10 text-danger mb-4 rounded-md border px-4 py-3 text-sm"
 		>
 			<p class="mb-1 font-medium">Please correct the following errors:</p>
 			<ul class="list-inside list-disc space-y-0.5">

@@ -16,7 +16,7 @@ Content lives in `docs/admin/` (Administrator Guide) and `docs/user/`
 (User Guide). Some code blocks are imported live from real files
 elsewhere in the repo (e.g. `docker/docker-compose.example.yaml`,
 `package.json`) via [`remark-code-import`](https://github.com/kevin940726/remark-code-import)
-— look for `` ```lang file=<rootDir>/... ``` `` fences before editing a
+— look for ` ```lang file=<rootDir>/... ``` ` fences before editing a
 code sample by hand.
 
 ## Installation

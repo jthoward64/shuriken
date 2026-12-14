@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import type {
 	DatabaseError,
@@ -135,7 +135,10 @@ export const contactsMergeHandler = (
 				count: members.length,
 				members: members.map((m) => ({
 					instanceId: m.instanceId,
-					fn: m.fn || "(no name)",
+					fn: Option.fromNullishOr(m.fn).pipe(
+						Option.filter((fn) => fn !== ""),
+						Option.getOrElse(() => "(no name)"),
+					),
 					email: m.emails[0] ?? "",
 					tel: m.phones[0] ?? "",
 					addressbook: bookName.get(m.collectionId) ?? "",

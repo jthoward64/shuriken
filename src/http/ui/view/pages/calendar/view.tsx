@@ -129,8 +129,8 @@ export interface CalendarViewProps {
 /** A calendar's colour dot */
 export const Swatch = ({ color }: { color: string }) => (
 	<span
-		class="inline-block size-3 shrink-0 rounded-full ring-1 ring-line"
-		// biome-ignore lint/nursery/noInlineStyles: the swatch colour is per-calendar user data
+		class="ring-line inline-block size-3 shrink-0 rounded-full ring-1"
+		// biome-ignore lint/style/noInlineStyles: the swatch colour is per-calendar user data
 		style={`background-color:${color}`}
 		aria-hidden="true"
 	/>
@@ -223,7 +223,7 @@ const CalendarListItem = ({
 			{isSynthetic ? (
 				<span class="flex min-w-0 flex-1 items-center gap-2">
 					<Swatch color={c.color} />
-					<span data-cal-name class="truncate text-muted text-sm">
+					<span data-cal-name class="text-muted truncate text-sm">
 						{c.displayName}
 					</span>
 				</span>
@@ -240,7 +240,7 @@ const CalendarListItem = ({
 					<span
 						data-cal-name
 						class={`truncate text-sm ${
-							c.active ? "font-semibold text-fg" : "text-muted"
+							c.active ? "text-fg font-semibold" : "text-muted"
 						}`}
 					>
 						{c.displayName}
@@ -263,7 +263,7 @@ const CalendarListItem = ({
 						hx-swap="innerHTML"
 						data-popover={CALENDAR_POPOVER_ID}
 						aria-label={`Edit ${c.displayName}`}
-						class="shrink-0 rounded p-0.5 text-subtle hover:bg-surface hover:text-fg"
+						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded p-0.5"
 					>
 						<IconEdit class="size-3.5" />
 					</a>
@@ -277,7 +277,7 @@ const CalendarListItem = ({
 						formaction={`/ui/api/collections/${c.id}/move/up`}
 						data-nojs-only
 						aria-label={`Move ${c.displayName} up`}
-						class="shrink-0 rounded p-0.5 text-subtle hover:bg-surface hover:text-fg"
+						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded p-0.5"
 					>
 						<IconChevronDown class="size-3.5 rotate-180" />
 					</button>
@@ -287,7 +287,7 @@ const CalendarListItem = ({
 						formaction={`/ui/api/collections/${c.id}/move/down`}
 						data-nojs-only
 						aria-label={`Move ${c.displayName} down`}
-						class="shrink-0 rounded p-0.5 text-subtle hover:bg-surface hover:text-fg"
+						class="text-subtle hover:bg-surface hover:text-fg shrink-0 rounded p-0.5"
 					>
 						<IconChevronDown class="size-3.5" />
 					</button>
@@ -316,7 +316,7 @@ const CalendarList = ({
 		<input type="hidden" name="month" value={monthValue} />
 		<input type="hidden" name="cals" value="1" />
 		<div class="flex items-center justify-between px-1">
-			<h2 class="font-semibold text-subtle text-xs uppercase tracking-wider">
+			<h2 class="text-subtle text-xs font-semibold tracking-wider uppercase">
 				Calendars
 			</h2>
 			{/* No-JS visibility apply; JS toggles sources live instead. */}
@@ -334,7 +334,7 @@ const CalendarList = ({
 				/>
 			))}
 		</ul>
-		<p class="px-1 text-subtle text-xs">
+		<p class="text-subtle px-1 text-xs">
 			The highlighted calendar is where new events, imports, and exports go.
 		</p>
 	</form>
@@ -403,12 +403,12 @@ const ImportForm = ({
 		{/* Button group: a single bordered control split by a divider — the Import
 		    button takes ~2/3, the duplicate-mode select ~1/3. */}
 		<div
-			class={`flex items-stretch overflow-hidden rounded-md border border-line-strong bg-surface text-sm ${
+			class={`border-line-strong bg-surface flex items-stretch overflow-hidden rounded-md border text-sm ${
 				disabled ? "pointer-events-none opacity-50" : ""
 			}`}
 		>
 			<label
-				class="flex basis-2/3 cursor-pointer items-center justify-center gap-2 px-3 py-2 font-medium text-fg hover:bg-surface-2"
+				class="text-fg hover:bg-surface-2 flex basis-2/3 cursor-pointer items-center justify-center gap-2 px-3 py-2 font-medium"
 				title={disabled ? "Read-only calendar" : undefined}
 			>
 				Import .ics
@@ -422,14 +422,14 @@ const ImportForm = ({
 				/>
 			</label>
 			<div
-				class="w-px shrink-0 self-stretch bg-line-strong"
+				class="bg-line-strong w-px shrink-0 self-stretch"
 				aria-hidden="true"
 			/>
 			<Select
 				name="mode"
 				disabled={disabled}
 				options={DUPLICATE_MODE_OPTIONS}
-				class="basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-none focus-visible:bg-surface-2 focus-visible:ring-0 focus-visible:ring-offset-0"
+				class="focus-visible:bg-surface-2 basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
 				aria-label="How to handle duplicate events"
 				title="How to handle duplicate events"
 			/>
@@ -444,7 +444,7 @@ const ImportForm = ({
 		>
 			Upload
 		</Button>
-		<span class="htmx-indicator items-center gap-1 text-muted text-sm">
+		<span class="htmx-indicator text-muted items-center gap-1 text-sm">
 			<IconSpinner class="size-4 animate-spin" />
 			Importing…
 		</span>
@@ -462,7 +462,7 @@ const ExportButton = ({ activeId }: { activeId: string }) => (
 		</LinkButton>
 		<span
 			id="cal-export-indicator"
-			class="hidden items-center text-muted text-sm [&.is-busy]:inline-flex"
+			class="text-muted hidden items-center text-sm [&.is-busy]:inline-flex"
 		>
 			<IconSpinner class="mr-1 size-4 animate-spin" />
 			Preparing…
@@ -513,7 +513,7 @@ const MonthNav = ({
 			<IconChevronLeft class="size-4" />
 			<span class="sr-only">Previous month</span>
 		</LinkButton>
-		<span class="font-semibold text-fg text-sm">{monthLabel}</span>
+		<span class="text-fg text-sm font-semibold">{monthLabel}</span>
 		<LinkButton
 			href={calHref(activeId, visibleIds, nextMonth)}
 			variant="ghost"
@@ -533,13 +533,13 @@ const EventList = ({
 }) => {
 	if (events.length === 0) {
 		return (
-			<p class="px-1 py-6 text-center text-muted text-sm">
+			<p class="text-muted px-1 py-6 text-center text-sm">
 				No events this month.
 			</p>
 		);
 	}
 	return (
-		<ul class="divide-y divide-line">
+		<ul class="divide-line divide-y">
 			{events.map((ev) => {
 				const urls = eventUrls(ev.id);
 				return (
@@ -553,20 +553,20 @@ const EventList = ({
 							rel="noopener"
 							data-open-pane
 							data-hover-preview={urls.preview(ev.recurrenceId, "hover")}
-							class="flex items-start gap-3 px-1 py-3 transition-colors hover:bg-surface-2"
+							class="hover:bg-surface-2 flex items-start gap-3 px-1 py-3 transition-colors"
 						>
 							<span class="mt-1.5">
 								<Swatch color={ev.color} />
 							</span>
 							<span class="min-w-0 flex-1">
-								<span class="block truncate font-medium text-fg">
+								<span class="text-fg block truncate font-medium">
 									{ev.title}
 								</span>
-								<span class="block text-muted text-sm">{ev.when}</span>
+								<span class="text-muted block text-sm">{ev.when}</span>
 							</span>
 							{ev.recurrence ? (
 								<span
-									class="flex shrink-0 items-center gap-1 text-muted text-xs"
+									class="text-muted flex shrink-0 items-center gap-1 text-xs"
 									title={ev.recurrence}
 								>
 									<IconRepeat class="size-3.5" aria-label="Repeats" />
@@ -768,7 +768,7 @@ export const CalendarImportResult = ({
 			title={`${conflicts.length} item(s) already exist with these UIDs:`}
 			class="space-y-2"
 		>
-			<ul class="max-h-32 list-inside list-disc overflow-auto font-mono text-muted text-xs">
+			<ul class="text-muted max-h-32 list-inside list-disc overflow-auto font-mono text-xs">
 				{conflicts.map((c) => (
 					<li key={c}>{c}</li>
 				))}

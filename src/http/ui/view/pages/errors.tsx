@@ -19,7 +19,7 @@ const ErrorBody = ({
 	message: string;
 }) => (
 	<div class="mx-auto max-w-lg py-8 text-center">
-		<p class="font-bold text-5xl text-subtle">{code}</p>
+		<p class="text-subtle text-5xl font-bold">{code}</p>
 		<div class="mt-4">
 			<PageHeader title={title} />
 		</div>

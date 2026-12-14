@@ -99,7 +99,7 @@ const CalendarList = ({
 	showCompleted: boolean;
 }): VNode => (
 	<div class="space-y-2">
-		<h2 class="px-1 font-semibold text-subtle text-xs uppercase tracking-wider">
+		<h2 class="text-subtle px-1 text-xs font-semibold tracking-wider uppercase">
 			Calendars
 		</h2>
 		<ul class="space-y-0.5">
@@ -110,7 +110,7 @@ const CalendarList = ({
 						aria-current={c.selected ? "true" : undefined}
 						class={`block min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-sm ${
 							c.selected
-								? "bg-surface-2 font-semibold text-fg"
+								? "bg-surface-2 text-fg font-semibold"
 								: "text-muted hover:bg-surface-2"
 						}`}
 					>
@@ -160,7 +160,7 @@ const taskColumns = (writable: boolean): ReadonlyArray<Column<TaskRow>> => [
 						type="submit"
 						disabled={!writable}
 						aria-label={t.completed ? "Mark as not done" : "Mark as done"}
-						class="flex size-5 items-center justify-center rounded border border-line text-xs disabled:opacity-40"
+						class="border-line flex size-5 items-center justify-center rounded border text-xs disabled:opacity-40"
 					>
 						{t.completed ? "✓" : ""}
 					</button>
@@ -181,7 +181,7 @@ const taskColumns = (writable: boolean): ReadonlyArray<Column<TaskRow>> => [
 			>
 				{t.recurring ? (
 					<IconRepeat
-						class="size-3.5 shrink-0 text-subtle"
+						class="text-subtle size-3.5 shrink-0"
 						aria-label="Repeats"
 					/>
 				) : null}

@@ -32,7 +32,7 @@ const RECONNECT_DELAY = Duration.seconds(RECONNECT_DELAY_S);
 const drainUntilQuiet = traced("scheduling.outbox.drainUntilQuiet")(
 	function* () {
 		const scheduling = yield* SchedulingService;
-		for (;;) {
+		while (true) {
 			const claimed = yield* scheduling.drainOutbox();
 			if (claimed < OUTBOX_BATCH_SIZE) {
 				return;

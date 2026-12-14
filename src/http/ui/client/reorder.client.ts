@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // biome-ignore-all lint/plugin: plain browser script with no Effect; the linteffect rules flag its try/catch and JSON use regardless
-// biome-ignore-all lint/nursery/noLoopFunc: every loop here binds its subject with `const`, so each closure captures its own
+// biome-ignore-all lint/suspicious/noLoopFunc: every loop here binds its subject with `const`, so each closure captures its own
 // Sidebar reorder — native HTML5 drag-and-drop for `[data-reorder-list]`
 // containers (the calendar and address-book sidebars). Progressive
 // enhancement over the server-rendered Up/Down buttons (`data-nojs-only`,

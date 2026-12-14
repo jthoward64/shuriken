@@ -44,7 +44,7 @@ const RECONNECT_DELAY_MS = 5000;
  */
 const drainUntilQuiet = traced("push.drainUntilQuiet")(function* () {
 	const config = yield* AppConfigService;
-	for (;;) {
+	while (true) {
 		const claimed = yield* drainOnce();
 		if (claimed < config.push.drainBatchSize) {
 			return;

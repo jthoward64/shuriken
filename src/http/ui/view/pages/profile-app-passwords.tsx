@@ -60,7 +60,7 @@ export const AppPasswordsPage = ({
 
 		{generated ? (
 			<Alert tone="success" title="New app password created">
-				<p class="mb-4 text-muted">
+				<p class="text-muted mb-4">
 					Copy these now — the password is shown only once and cannot be
 					retrieved later.
 				</p>
@@ -93,21 +93,21 @@ export const AppPasswordsPage = ({
 
 		<Card title="Your app passwords" pad={false}>
 			{appPasswords.length > 0 ? (
-				<ul class="divide-y divide-line">
+				<ul class="divide-line divide-y">
 					{appPasswords.map((ap) => (
 						<li
 							key={ap.id}
 							class="flex items-center justify-between gap-4 px-5 py-3.5"
 						>
 							<div class="min-w-0">
-								<p class="truncate font-medium text-fg text-sm">
+								<p class="text-fg truncate text-sm font-medium">
 									{ap.label ? (
 										ap.label
 									) : (
 										<span class="text-subtle">No label</span>
 									)}
 								</p>
-								<p class="truncate font-mono text-muted text-xs">
+								<p class="text-muted truncate font-mono text-xs">
 									{ap.username}
 								</p>
 								<p class="text-subtle text-xs">

@@ -48,7 +48,7 @@ export const EmbedCalendarWidgetPage = ({
 			<link rel="stylesheet" href="/static/embed-widget.css" />
 			<script src="/static/embed-widget.js" defer />
 		</head>
-		<body class="min-h-screen bg-surface p-2">
+		<body class="bg-surface min-h-screen p-2">
 			<div
 				id="fullcalendar-embed"
 				data-initial-view={FC_VIEW[view]}

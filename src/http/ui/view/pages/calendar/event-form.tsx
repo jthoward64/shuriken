@@ -180,7 +180,7 @@ export const EventFormPage = ({
 					action={deleteAction}
 					data-confirm="Delete this event?"
 				>
-					<h2 class="mb-2 font-semibold text-danger text-sm">Danger zone</h2>
+					<h2 class="text-danger mb-2 text-sm font-semibold">Danger zone</h2>
 					<Button type="submit" variant="danger">
 						Delete event
 					</Button>

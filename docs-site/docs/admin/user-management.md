@@ -1,8 +1,10 @@
 ---
+
 # SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+
 # SPDX-License-Identifier: AGPL-3.0-or-later
-sidebar_position: 5
----
+
+## sidebar_position: 5
 
 # User & role management
 
@@ -11,11 +13,11 @@ sidebar_position: 5
 Three roles (`src/services/role/policy.ts`), stored as free text so new
 roles never require a schema migration:
 
-| Role | Behavior |
-|---|---|
-| `normal` (default) | No special virtual-resource grants. |
-| `admin` | Granted `DAV:all` on the Users and Groups virtual resources — can manage other users/groups via the UI. |
-| `super_admin` | Same grants as `admin`, **plus bypasses every ACL check entirely**. |
+| Role               | Behavior                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| `normal` (default) | No special virtual-resource grants.                                                                     |
+| `admin`            | Granted `DAV:all` on the Users and Groups virtual resources — can manage other users/groups via the UI. |
+| `super_admin`      | Same grants as `admin`, **plus bypasses every ACL check entirely**.                                     |
 
 Grants are idempotent and re-applied whenever a user is provisioned or
 promoted (`ProvisioningService.ensureAdminAces`).

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// biome-ignore-all lint/nursery/noLoopFunc: every loop here binds its subject with `const`, so each closure captures its own
+// biome-ignore-all lint/suspicious/noLoopFunc: every loop here binds its subject with `const`, so each closure captures its own
 import { Effect, Layer, Option } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { makeEtag } from "#src/data/etag.ts";
@@ -325,7 +325,7 @@ const readCapped = async (
 	const reader = response.body.getReader();
 	const chunks: Array<Uint8Array> = [];
 	let total = 0;
-	for (;;) {
+	while (true) {
 		// biome-ignore lint/performance/noAwaitInLoops: a stream is read one chunk at a time
 		const { done, value } = await reader.read();
 		if (done) {
@@ -455,7 +455,7 @@ const fetchWithGuard = (
 	Effect.gen(function* () {
 		let url = startUrl;
 		let hop = 0;
-		for (;;) {
+		while (true) {
 			yield* assertHostAllowed(url.hostname);
 			const response = yield* Effect.tryPromise({
 				try: () =>

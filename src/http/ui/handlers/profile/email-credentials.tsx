@@ -29,7 +29,7 @@ import { UserService } from "#src/services/user/index.ts";
 // ---------------------------------------------------------------------------
 
 const compilePattern = Option.liftThrowable(
-	// biome-ignore lint/nursery/useUnicodeRegex: the pattern comes from operator config, and the u flag would reject patterns that work today
+	// biome-ignore lint/style/useUnicodeRegex: the pattern comes from operator config, and the u flag would reject patterns that work today
 	(pattern: string) => new RegExp(pattern),
 );
 

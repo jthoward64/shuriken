@@ -93,13 +93,13 @@ const CleanupSuggestion = ({ s }: { s: CleanupSuggestionData }): VNode => (
 				<Badge>{s.title}</Badge>
 				<a
 					href={`/ui/contacts/${s.instanceId}`}
-					class="font-medium text-fg text-sm hover:underline"
+					class="text-fg text-sm font-medium hover:underline"
 				>
 					{s.contactFn}
 				</a>
 			</div>
 			<p class="form-hint">{s.description}</p>
-			<p class="break-all font-mono text-fg text-sm">
+			<p class="text-fg font-mono text-sm break-all">
 				<span class="text-subtle line-through">{s.current}</span>
 				{s.proposed !== "" && (
 					<>

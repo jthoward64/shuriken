@@ -15,7 +15,7 @@
 // Effect composition rules come from the `@catenarycloud/linteffect` Grit plugins
 // listed under "plugins".
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
@@ -30,7 +30,9 @@
 			// standalone image assets, not authored markup
 			"!**/*.svg",
 			// k6 scripts: k6 requires a default export and resolves its own k6/* modules
-			"!external-test-suite/bench"
+			"!external-test-suite/bench",
+			// Go templates, not YAML
+			"!helm/*/templates"
 		]
 	},
 	"formatter": {
@@ -46,49 +48,19 @@
 				"noAstroSetHtmlDirective": "off",
 				"noBaseToString": "error",
 				"noBunModules": "error",
-				// reads the PascalCase keys of an Effect.catchTags handler map as components
-				"noComponentHookFactories": "off",
-				// every hit is a TypeScript narrowing guard whose discriminant the line above already asserted
-				"noConditionalExpect": "off",
-				"noDrizzleDeleteWithoutWhere": "error",
-				"noDrizzleUpdateWithoutWhere": "error",
-				"noDuplicateFieldDefinitionNames": "error",
-				"noDuplicateSelectors": "error",
-				"noEmptyObjectKeys": "error",
-				"noExcessiveNestedCallbacks": "error",
-				"noExcessiveSelectorClasses": "error",
 				"noExtendNative": "error",
 				"noFloatingPromises": "error",
-				"noIdenticalTestTitle": "error",
 				"noImpliedEval": "error",
-				"noInlineStyles": "error",
 				"noInvalidFileInputAccept": "error",
 				"noInvalidPropertyInitValue": "error",
 				"noJsRestrictedProperties": "error",
 				"noJsonUnsafeValues": "error",
-				"noJsxLeakedDollar": "error",
-				"noJsxNamespace": "error",
-				"noLoopFunc": "error",
 				// fires on functions annotated with the shared domain type (BadgeTone, DeliveryOutcome) or a deliberately wide one
 				"noMisleadingReturnType": "off",
 				"noMisusedPromises": "error",
 				"noNegationInEqualityCheck": "error",
 				"noNonScalableViewport": "error",
 				"noObsoleteTags": "error",
-				"noPlaywrightElementHandle": "error",
-				"noPlaywrightEval": "error",
-				"noPlaywrightForceOption": "error",
-				"noPlaywrightMissingAwait": "error",
-				"noPlaywrightNetworkidle": "error",
-				"noPlaywrightPagePause": "error",
-				"noPlaywrightUselessAwait": "error",
-				"noPlaywrightWaitForNavigation": "error",
-				"noPlaywrightWaitForSelector": "error",
-				"noPlaywrightWaitForTimeout": "error",
-				"noReactNativeDeepImports": "off",
-				"noReactNativeLiteralColors": "off",
-				"noReactNativeRawText": "off",
-				"noReactStringRefs": "error",
 				"noRestrictedDependencies": "error",
 				"noReturnInFinally": "error",
 				"noSvelteAtDebugTags": "off",
@@ -97,99 +69,51 @@
 				"noSvelteUnnecessaryStateWrap": "off",
 				"noTailwindArbitraryValue": "error",
 				"noThisOutsideOfClass": "error",
-				"noTopLevelLiterals": "error",
 				"noUndeclaredClasses": "error",
 				"noUndeclaredCustomProperties": "error",
 				"noUnmodifiedLoopCondition": "error",
-				"noUnnecessaryTemplateExpression": "error",
 				"noUnsafeIframeSandbox": "error",
 				"noUnsafePlusOperands": "error",
 				// too broad at 812 sites; the no-model-overlay-cast plugin covers assertions on decoded models
 				"noUnsafeTypeAssertion": "off",
-				// htmx.org declares the 0BSD license under this non-SPDX name
-				"noUntrustedLicenses": {
-					"level": "error",
-					"options": { "allow": ["BSD-0-Clause"] }
-				},
 				// classes reached only from client JS or cx() helpers read as unused
 				"noUnusedClasses": "off",
 				"noUselessTypeConversion": "error",
 				"noVueDeprecatedScopedSlots": "off",
-				"noVueImportCompilerMacros": "off",
-				"noVueRefAsOperand": "off",
 				"noVueUndeclaredDirectives": "off",
-				"noVueVOnNumberValues": "off",
 				"noXorAsExponentiation": "error",
-				"useArraySome": "error",
 				"useAstroClientOnlyDirectiveValue": "off",
 				"useAwaitThenable": "error",
-				"useBaseline": {
-					"level": "on",
-					"options": {
-						"available": "newly",
-						"allowProperties": ["accent-color"],
-						"allowPropertyValues": {
-							"appearance": ["base-select"],
-							"font-family": ["ui-sans-serif"]
-						},
-						"allowSelectors": ["open", "checkmark", "picker-icon", "selection"]
-					}
-				},
 				"useBetterDomTraversing": "error",
 				// declarations and expressions are both used deliberately
 				"useConsistentFunctionStyle": "off",
 				"useConsistentObjectKeys": "error",
-				"useConsistentTestIt": "error",
 				"useControlLabel": "error",
 				"useDisposables": "error",
-				"useDomNodeTextContent": "error",
-				"useDomQuerySelector": "error",
 				"useExhaustiveSwitchCases": "error",
-				// assertions are wrapped in local helpers (expectAllPass, expectAllPassed) that the rule cannot follow
-				"useExpect": "off",
 				// Effect infers the error and requirement channels; hand-written types desync from them
 				"useExplicitReturnType": "off",
 				// Effect infers the error and requirement channels; hand-written types desync from them
 				"useExplicitType": "off",
 				"useFlatMathMinMax": "error",
-				"useIframeSandbox": "error",
-				"useImportsFirst": "error",
 				"useIncludes": "error",
 				// the progressive-enhancement rules must stay unlayered to beat Tailwind utilities
 				"useLayeredStyles": "off",
-				"useMathMinMax": "error",
 				"useModernMathApis": "error",
-				// positional groups are fine in the short parsing regexes
-				"useNamedCaptureGroup": "off",
 				"useNamedLayer": "error",
 				"useNullishCoalescing": "error",
-				"usePlaywrightValidDescribeCallback": "error",
-				"useQwikLoaderLocation": "off",
-				"useReactAsyncServerFunction": "error",
 				"useReactCompiler": "error",
 				// reads plain consts as components, and arrow components are the house style
 				"useReactFunctionComponentDefinition": "off",
 				"useReactNamingConvention": "error",
-				"useReactNativePlatformComponents": "off",
-				"useReduceTypeParameter": "error",
 				"useRegexpExec": "error",
-				"useRegexpTest": "error",
-				"useScopedStyles": "off",
-				"useSortedClasses": "error",
 				"useStringStartsEndsWith": "error",
 				"useSvelteRequireEachKey": "off",
 				"useTailwindShorthandClasses": "error",
-				"useTestHooksInOrder": "error",
-				"useTestHooksOnTop": "error",
-				"useThisInClassMethods": "error",
-				"useUnicodeRegex": "error",
 				// reads `regexp.test(value)` as a test call, and rejects table-driven `it(name, ...)`
 				"useValidTestTitle": "off",
-				"useVarsOnTop": "error",
 				"useVueBaseImport": "off",
-				"useVueConsistentDefinePropsDeclaration": "off",
-				"useVueNextTickPromise": "off",
-				"useVueValidVFor": "off"
+				"useTailwindSortedClasses": "error"
 			},
 			"correctness": {
 				"noBeforeInteractiveScriptOutsideDocument": "off",
@@ -223,7 +147,21 @@
 				"useVueValidVOn": "off",
 				"useVueValidVOnce": "off",
 				"useVueValidVPre": "off",
-				"useVueValidVText": "off"
+				"useVueValidVText": "off",
+				// reads the PascalCase keys of an Effect.catchTags handler map as components
+				"noComponentHookFactories": "off",
+				"noDuplicateFieldDefinitionNames": "error",
+				"noJsxNamespace": "error",
+				"noPlaywrightMissingAwait": "error",
+				"noReactNativeRawText": "off",
+				"noVueImportCompilerMacros": "off",
+				"noVueRefAsOperand": "off",
+				"noVueVOnNumberValues": "off",
+				"usePlaywrightValidDescribeCallback": "error",
+				"useQwikLoaderLocation": "off",
+				"useReactAsyncServerFunction": "error",
+				"useReactNativePlatformComponents": "off",
+				"useVueValidVFor": "off"
 			},
 			"performance": {
 				"noImgElement": "off",
@@ -232,7 +170,8 @@
 				"noUnwantedPolyfillio": "off",
 				"useGoogleFontPreconnect": "off",
 				"useSolidForComponent": "off",
-				"useVueVapor": "off"
+				"useVueVapor": "off",
+				"useDomNodeTextContent": "error"
 			},
 			"style": {
 				// guard-and-continue keeps loop bodies flat
@@ -303,7 +242,26 @@
 				"useVueConsistentVOnStyle": "off",
 				"useVueDefineMacrosOrder": "off",
 				"useVueHyphenatedAttributes": "off",
-				"useVueMultiWordComponentNames": "off"
+				"useVueMultiWordComponentNames": "off",
+				"noInlineStyles": "error",
+				"noPlaywrightElementHandle": "error",
+				"noPlaywrightEval": "error",
+				"noPlaywrightWaitForSelector": "error",
+				"noReactNativeLiteralColors": "off",
+				"noTopLevelLiterals": "error",
+				"useConsistentTestIt": "error",
+				"useDomQuerySelector": "error",
+				"useImportsFirst": "error",
+				// positional groups are fine in the short parsing regexes
+				"useNamedCaptureGroup": "off",
+				"useReduceTypeParameter": "error",
+				"useTestHooksInOrder": "error",
+				"useTestHooksOnTop": "error",
+				"useThisInClassMethods": "error",
+				"useUnicodeRegex": "error",
+				"useVarsOnTop": "error",
+				"useVueConsistentDefinePropsDeclaration": "off",
+				"useVueNextTickPromise": "off"
 			},
 			"suspicious": {
 				"noDocumentImportInPage": "off",
@@ -338,13 +296,51 @@
 				},
 				// preact takes `class`, not `className`
 				"noUnknownAttribute": "off",
-				"noVueArrowFuncInWatch": "off"
+				"noVueArrowFuncInWatch": "off",
+				// every hit is a TypeScript narrowing guard whose discriminant the line above already asserted
+				"noConditionalExpect": "off",
+				"noDrizzleDeleteWithoutWhere": "error",
+				"noDrizzleUpdateWithoutWhere": "error",
+				"noDuplicateSelectors": "error",
+				"noEmptyObjectKeys": "error",
+				"noIdenticalTestTitle": "error",
+				"noJsxLeakedDollar": "error",
+				"noLoopFunc": "error",
+				"noPlaywrightForceOption": "error",
+				"noPlaywrightNetworkidle": "error",
+				"noPlaywrightPagePause": "error",
+				"noPlaywrightWaitForNavigation": "error",
+				"noPlaywrightWaitForTimeout": "error",
+				"noReactNativeDeepImports": "off",
+				"noReactStringRefs": "error",
+				// htmx.org declares the 0BSD license under this non-SPDX name
+				"noUntrustedLicenses": {
+					"level": "error",
+					"options": { "allow": ["BSD-0-Clause"] }
+				},
+				"useBaseline": {
+					"level": "on",
+					"options": {
+						"available": "newly",
+						"allowFunctions": ["anchor"],
+						"allowProperties": ["accent-color"],
+						"allowPropertyValues": {
+							"appearance": ["base-select"],
+							"font-family": ["ui-sans-serif"]
+						},
+						"allowSelectors": ["open", "checkmark", "picker-icon", "selection"]
+					}
+				},
+				// assertions are wrapped in local helpers (expectAllPass, expectAllPassed) that the rule cannot follow
+				"useExpect": "off",
+				"useScopedStyles": "off"
 			},
 			"security": {
 				// entropy heuristic with no real hits: it flags Effect.fn span names
 				// ("SchedulingRepository.findPrincipalByCalAddress"), public Google holiday
 				// calendar URLs, and biome-ignore comments, across ~40 files and growing.
-				"noSecrets": "off"
+				"noSecrets": "off",
+				"useIframeSandbox": "error"
 			},
 			"complexity": {
 				// `void promise` is how deliberate fire-and-forget is marked, which is also what noFloatingPromises asks for
@@ -370,7 +366,14 @@
 					"options": {
 						"max": 4
 					}
-				}
+				},
+				"noExcessiveNestedCallbacks": "error",
+				"noExcessiveSelectorClasses": "error",
+				"noPlaywrightUselessAwait": "error",
+				"noUnnecessaryTemplateExpression": "error",
+				"useArraySome": "error",
+				"useMathMinMax": "error",
+				"useRegexpTest": "error"
 			},
 			"a11y": {
 				"noLabelWithoutControl": {
@@ -407,6 +410,9 @@
 	// are left out: they declare `severity = "warning"`, which Biome rejects
 	// (it accepts hint/info/warn/error), so they error on every file instead of
 	// running. Fixed upstream in @catenarycloud/linteffect, re-add them then.
+	// no-fragmented-const-assembly is left out: this release flags any spread of
+	// a call inside an object, including list building such as
+	// `parameters: [...p.parameters.filter(...)]`.
 	"plugins": [
 		"./node_modules/@catenarycloud/linteffect/rules/no-arrow-ladder.grit",
 		"./node_modules/@catenarycloud/linteffect/rules/no-atom-registry-effect-sync.grit",
@@ -427,7 +433,6 @@
 		"./node_modules/@catenarycloud/linteffect/rules/no-effect-type-alias.grit",
 		"./node_modules/@catenarycloud/linteffect/rules/no-effect-wrapper-alias.grit",
 		"./node_modules/@catenarycloud/linteffect/rules/no-family-collection-read.grit",
-		"./node_modules/@catenarycloud/linteffect/rules/no-fragmented-const-assembly.grit",
 		"./node_modules/@catenarycloud/linteffect/rules/no-fromnullable-nullish-coalesce.grit",
 		"./node_modules/@catenarycloud/linteffect/rules/no-iife-wrapper.grit",
 		"./node_modules/@catenarycloud/linteffect/rules/no-inline-runtime-provide.grit",

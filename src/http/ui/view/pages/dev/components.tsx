@@ -78,7 +78,7 @@ const Section = ({
 	children: ComponentChildren;
 }): VNode => (
 	<Card title={title}>
-		{note !== undefined && <p class="mb-4 text-muted text-sm">{note}</p>}
+		{note !== undefined && <p class="text-muted mb-4 text-sm">{note}</p>}
 		<div class="space-y-4">{children}</div>
 	</Card>
 );
@@ -153,7 +153,7 @@ export const ComponentGalleryPage = (): VNode => (
 		/>
 
 		<Card title="How to read this page">
-			<div class="space-y-2 text-muted text-sm">
+			<div class="text-muted space-y-2 text-sm">
 				<p>
 					Every control here is progressively enhanced. Disable JavaScript and
 					reload: the tag picker becomes a comma-separated text field, the date
@@ -163,7 +163,7 @@ export const ComponentGalleryPage = (): VNode => (
 				</p>
 				<p>
 					Dropdowns use{" "}
-					<code class="rounded bg-surface-2 px-1">appearance: base-select</code>
+					<code class="bg-surface-2 rounded px-1">appearance: base-select</code>
 					. In Chrome and Edge they render the styled picker below, with icons
 					and description lines. Firefox and Safari fall back to the native
 					dropdown showing the labels only - both are correct.

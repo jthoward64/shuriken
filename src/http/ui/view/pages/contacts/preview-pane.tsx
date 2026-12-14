@@ -53,19 +53,20 @@ const TypedValueList = ({
 }): VNode => (
 	<ul class="space-y-1.5">
 		{values.map((v, i) => {
-			const labels = typeLabels(v.types) || v.label || "";
+			const labels =
+				[typeLabels(v.types), v.label ?? ""].find((s) => s !== "") ?? "";
 			return (
 				<li key={`${v.value}-${i}`} class="flex items-center gap-2">
 					<div class="min-w-0 flex-1">
 						{href ? (
-							<a href={href(v.value)} class="link break-words text-sm">
+							<a href={href(v.value)} class="link text-sm break-words">
 								{v.value}
 							</a>
 						) : (
-							<span class="break-words text-fg text-sm">{v.value}</span>
+							<span class="text-fg text-sm break-words">{v.value}</span>
 						)}
 						{labels !== "" && (
-							<span class="ml-2 text-subtle text-xs">{labels}</span>
+							<span class="text-subtle ml-2 text-xs">{labels}</span>
 						)}
 					</div>
 					{v.preferred ? <PreferredBadge /> : null}
@@ -89,10 +90,11 @@ const AddressList = ({
 				[a.locality, a.region, a.postalCode].filter((s) => s !== "").join(" "),
 				a.country,
 			].filter((s) => s.trim() !== "");
-			const labels = typeLabels(a.types) || a.label || "";
+			const labels =
+				[typeLabels(a.types), a.label ?? ""].find((s) => s !== "") ?? "";
 			return (
 				<li key={i} class="flex items-start gap-2">
-					<address class="min-w-0 flex-1 text-fg text-sm not-italic">
+					<address class="text-fg min-w-0 flex-1 text-sm not-italic">
 						{lines.map((line, j) => (
 							<div key={j} class="break-words">
 								{line}
@@ -116,9 +118,9 @@ const ServiceList = ({
 		{values.map((v, i) => (
 			<li key={`${v.value}-${i}`} class="flex items-baseline gap-2 text-sm">
 				{v.service !== "" && (
-					<span class="shrink-0 text-muted">{v.service}</span>
+					<span class="text-muted shrink-0">{v.service}</span>
 				)}
-				<span class="min-w-0 break-words text-fg">{v.value}</span>
+				<span class="text-fg min-w-0 break-words">{v.value}</span>
 			</li>
 		))}
 	</ul>
@@ -163,7 +165,7 @@ const ContactMethods = ({ form }: { form: ContactFormData }): VNode => (
 								href={u}
 								target="_blank"
 								rel="noopener"
-								class="link break-words text-sm"
+								class="link text-sm break-words"
 							>
 								{u}
 							</a>
@@ -234,7 +236,7 @@ const ContactDetails = ({
 		)}
 		{form.note !== "" && (
 			<PaneSection title="Note">
-				<p class="whitespace-pre-wrap break-words text-fg text-sm">
+				<p class="text-fg text-sm break-words whitespace-pre-wrap">
 					{form.note}
 				</p>
 			</PaneSection>
@@ -247,10 +249,10 @@ const ContactDetails = ({
 							key={`${p.name}-${i}`}
 							class="flex items-baseline gap-2 text-sm"
 						>
-							<span class="shrink-0 font-mono text-muted text-xs">
+							<span class="text-muted shrink-0 font-mono text-xs">
 								{p.name}
 							</span>
-							<span class="min-w-0 break-words text-fg">{p.value}</span>
+							<span class="text-fg min-w-0 break-words">{p.value}</span>
 						</li>
 					))}
 				</ul>
@@ -311,22 +313,22 @@ export const ContactPreviewPane = ({
 						src={photoSrc}
 						alt=""
 						loading="lazy"
-						class="size-16 shrink-0 rounded-full bg-surface-2 object-cover"
+						class="bg-surface-2 size-16 shrink-0 rounded-full object-cover"
 					/>
 				) : (
 					<span
-						class="flex size-16 shrink-0 items-center justify-center rounded-full bg-surface-2 font-medium text-muted text-xl"
+						class="bg-surface-2 text-muted flex size-16 shrink-0 items-center justify-center rounded-full text-xl font-medium"
 						aria-hidden="true"
 					>
 						{(form.fn.trim().charAt(0) || "?").toUpperCase()}
 					</span>
 				)}
 				<div class="min-w-0 flex-1">
-					<h2 class="break-words font-semibold text-fg text-lg">
+					<h2 class="text-fg text-lg font-semibold break-words">
 						{form.fn || "(no name)"}
 					</h2>
 					{orgLine !== "" && (
-						<p class="break-words text-muted text-sm">{orgLine}</p>
+						<p class="text-muted text-sm break-words">{orgLine}</p>
 					)}
 				</div>
 				<LinkButton
@@ -362,7 +364,7 @@ export const ContactsPaneContainer = (): VNode => (
 
 // Empty state shown in the desktop pane before a contact is selected.
 const PanePlaceholder = (): VNode => (
-	<div class="flex h-full items-center justify-center p-6 text-center text-muted text-sm">
+	<div class="text-muted flex h-full items-center justify-center p-6 text-center text-sm">
 		Select a contact to preview.
 	</div>
 );

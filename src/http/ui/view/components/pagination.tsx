@@ -42,7 +42,7 @@ export const Pagination = ({
 	return (
 		<nav
 			aria-label={label}
-			class="flex items-center justify-between gap-2 pt-1 text-muted text-sm"
+			class="text-muted flex items-center justify-between gap-2 pt-1 text-sm"
 		>
 			{page > 1 ? (
 				<LinkButton href={hrefFor(page - 1)} size="sm">

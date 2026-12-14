@@ -29,7 +29,7 @@ interface MailProfile {
 
 /** Compiles a profile pattern, absent when the operator wrote an invalid regex. */
 const compileProfile = Option.liftThrowable((profile: MailProfile) => ({
-	// biome-ignore lint/nursery/useUnicodeRegex: the pattern comes from operator config, and the u flag would reject patterns that work today
+	// biome-ignore lint/style/useUnicodeRegex: the pattern comes from operator config, and the u flag would reject patterns that work today
 	regex: new RegExp(profile.pattern),
 	profile,
 }));

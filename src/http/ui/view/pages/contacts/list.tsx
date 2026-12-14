@@ -139,7 +139,7 @@ export const BulkJobProgress = ({
 		data-bulk-job-events={`/ui/api/contacts/bulk-jobs/${jobId}/events`}
 		data-bulk-job-result={resultUrl ?? ""}
 		data-bulk-job-reload={reloadOnDone === true ? "" : undefined}
-		class="space-y-2 rounded-md border border-subtle bg-surface-2 p-3 text-sm"
+		class="border-subtle bg-surface-2 space-y-2 rounded-md border p-3 text-sm"
 	>
 		<div class="flex items-center justify-between">
 			<span data-bulk-job-label>Working…</span>
@@ -176,7 +176,7 @@ export const ImportResult = ({
 			title={`${conflicts.length} item(s) already exist with these UIDs:`}
 			class="space-y-2"
 		>
-			<ul class="max-h-32 list-inside list-disc overflow-auto font-mono text-muted text-xs">
+			<ul class="text-muted max-h-32 list-inside list-disc overflow-auto font-mono text-xs">
 				{conflicts.map((c) => (
 					<li key={c}>{c}</li>
 				))}
@@ -213,7 +213,7 @@ const AddressbookList = ({
 	query: string;
 }): VNode => (
 	<div class="space-y-2">
-		<h2 class="px-1 font-semibold text-subtle text-xs uppercase tracking-wider">
+		<h2 class="text-subtle px-1 text-xs font-semibold tracking-wider uppercase">
 			Address books
 		</h2>
 		<ul
@@ -237,7 +237,7 @@ const AddressbookList = ({
 							aria-current={a.selected ? "true" : undefined}
 							class={`block min-w-0 flex-1 truncate rounded-md px-2 py-1.5 text-sm ${
 								a.selected
-									? "bg-surface-2 font-semibold text-fg"
+									? "bg-surface-2 text-fg font-semibold"
 									: "text-muted hover:bg-surface-2"
 							}`}
 						>
@@ -261,7 +261,7 @@ const AddressbookList = ({
 									<button
 										type="submit"
 										aria-label={`Move ${a.displayName} up`}
-										class="shrink-0 rounded p-0.5 text-subtle hover:bg-surface-2 hover:text-fg"
+										class="text-subtle hover:bg-surface-2 hover:text-fg shrink-0 rounded p-0.5"
 									>
 										<IconChevronDown class="size-3.5 rotate-180" />
 									</button>
@@ -275,7 +275,7 @@ const AddressbookList = ({
 									<button
 										type="submit"
 										aria-label={`Move ${a.displayName} down`}
-										class="shrink-0 rounded p-0.5 text-subtle hover:bg-surface-2 hover:text-fg"
+										class="text-subtle hover:bg-surface-2 hover:text-fg shrink-0 rounded p-0.5"
 									>
 										<IconChevronDown class="size-3.5" />
 									</button>
@@ -317,12 +317,12 @@ const ImportForm = ({
 		{/* Button group: a single bordered control split by a divider — the Import
 		    button takes ~2/3, the duplicate-mode select ~1/3. */}
 		<div
-			class={`flex items-stretch overflow-hidden rounded-md border border-line-strong bg-surface text-sm ${
+			class={`border-line-strong bg-surface flex items-stretch overflow-hidden rounded-md border text-sm ${
 				disabled ? "pointer-events-none opacity-50" : ""
 			}`}
 		>
 			<label
-				class="flex basis-2/3 cursor-pointer items-center justify-center gap-2 px-3 py-2 font-medium text-fg hover:bg-surface-2"
+				class="text-fg hover:bg-surface-2 flex basis-2/3 cursor-pointer items-center justify-center gap-2 px-3 py-2 font-medium"
 				title={disabled ? "Read-only address book" : undefined}
 			>
 				Import .vcf
@@ -336,14 +336,14 @@ const ImportForm = ({
 				/>
 			</label>
 			<div
-				class="w-px shrink-0 self-stretch bg-line-strong"
+				class="bg-line-strong w-px shrink-0 self-stretch"
 				aria-hidden="true"
 			/>
 			<Select
 				name="mode"
 				disabled={disabled}
 				options={DUPLICATE_MODE_OPTIONS}
-				class="basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-none focus-visible:bg-surface-2 focus-visible:ring-0 focus-visible:ring-offset-0"
+				class="focus-visible:bg-surface-2 basis-1/3 border-0 bg-transparent p-2 text-xs focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
 				aria-label="How to handle duplicate contacts"
 				title="How to handle duplicate contacts"
 			/>
@@ -358,7 +358,7 @@ const ImportForm = ({
 		>
 			Upload
 		</Button>
-		<span class="htmx-indicator items-center gap-1 text-muted text-sm">
+		<span class="htmx-indicator text-muted items-center gap-1 text-sm">
 			<IconSpinner class="size-4 animate-spin" />
 			Importing…
 		</span>
@@ -399,7 +399,7 @@ const ContactTools = ({
 					hx-target={`#${CONTACTS_POPOVER_BODY_ID}`}
 					hx-swap="innerHTML"
 					data-popover="contacts-popover"
-					class="block rounded-md px-2 py-1.5 text-muted text-sm hover:bg-surface-2"
+					class="text-muted hover:bg-surface-2 block rounded-md px-2 py-1.5 text-sm"
 				>
 					Find duplicates
 				</a>
@@ -411,7 +411,7 @@ const ContactTools = ({
 					hx-target={`#${CONTACTS_POPOVER_BODY_ID}`}
 					hx-swap="innerHTML"
 					data-popover="contacts-popover"
-					class="block rounded-md px-2 py-1.5 text-muted text-sm hover:bg-surface-2"
+					class="text-muted hover:bg-surface-2 block rounded-md px-2 py-1.5 text-sm"
 				>
 					Clean up
 				</a>
@@ -424,7 +424,7 @@ const ContactTools = ({
 
 const BulkToolbar = ({ writable }: { writable: boolean }): VNode => (
 	<div data-bulk-bar class="flex flex-wrap items-center gap-2">
-		<span class="mr-1 text-muted text-sm">
+		<span class="text-muted mr-1 text-sm">
 			<span data-selected-count>0</span> selected:
 		</span>
 		<Button
@@ -505,11 +505,11 @@ const ContactListRow = ({ c }: { c: ContactRow }): VNode => (
 					src={`/ui/contacts/${c.instanceId}/photo`}
 					alt=""
 					loading="lazy"
-					class="avatar size-10 rounded-full bg-surface-2 object-cover"
+					class="avatar bg-surface-2 size-10 rounded-full object-cover"
 				/>
 			) : (
 				<span
-					class="avatar flex size-10 items-center justify-center rounded-full bg-surface-2 font-medium text-muted text-sm"
+					class="avatar bg-surface-2 text-muted flex size-10 items-center justify-center rounded-full text-sm font-medium"
 					aria-hidden="true"
 				>
 					{c.initial}
@@ -525,11 +525,11 @@ const ContactListRow = ({ c }: { c: ContactRow }): VNode => (
 			rel="noopener"
 			data-open-pane
 			data-hover-preview={`/ui/contacts/${c.instanceId}/preview?variant=hover`}
-			class="min-w-0 flex-1 rounded-md px-2 py-1 hover:bg-surface-2"
+			class="hover:bg-surface-2 min-w-0 flex-1 rounded-md px-2 py-1"
 		>
-			<span class="block truncate text-fg">{c.fn}</span>
+			<span class="text-fg block truncate">{c.fn}</span>
 			{c.subtitle !== "" && (
-				<span class="block truncate text-muted text-sm">{c.subtitle}</span>
+				<span class="text-muted block truncate text-sm">{c.subtitle}</span>
 			)}
 		</a>
 		<a
@@ -549,7 +549,7 @@ const ContactListRows = ({
 }): VNode => (
 	// Small horizontal padding so the selected-avatar ring (a 2px box-shadow on
 	// the flush-left avatar) isn't clipped by the scroll container's edge.
-	<ul class="divide-y divide-line px-1">
+	<ul class="divide-line divide-y px-1">
 		{contacts.map((c) => (
 			<ContactListRow key={c.instanceId} c={c} />
 		))}
@@ -581,7 +581,7 @@ const ContactList = ({
 		hx-target="#contact-list"
 		hx-select="#contact-list"
 		hx-swap="outerHTML"
-		class="contacts-scroll-shadow lg:scrollbar-gutter-stable p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+		class="contacts-scroll-shadow p-2 lg:min-h-0 lg:flex-1 lg:scrollbar-gutter-stable lg:overflow-y-auto"
 	>
 		{contacts.length > 0 ? (
 			<form
@@ -680,7 +680,7 @@ export const ContactsListPage = ({
 					<ContactsDrawerToggle />
 					<form method="GET" action="/ui/contacts" class="relative flex-1">
 						<input type="hidden" name="addressbook" value={selectedId} />
-						<IconSearch class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
+						<IconSearch class="text-subtle pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
 						{/* No submit button: a GET form with a single text input submits
 						    on Enter natively, with or without JS. */}
 						<input
@@ -689,7 +689,7 @@ export const ContactsListPage = ({
 							value={query}
 							placeholder="Search contacts…"
 							aria-label="Search contacts"
-							class="w-full border-0 bg-transparent py-2 pr-2 pl-9 text-base text-fg placeholder:text-subtle focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+							class="text-fg placeholder:text-subtle w-full border-0 bg-transparent py-2 pr-2 pl-9 text-base focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:outline-none"
 						/>
 					</form>
 				</div>

@@ -45,12 +45,12 @@ const ManageLink = ({
 }) => (
 	<a
 		href={href}
-		class="group flex items-center gap-4 rounded-md border border-line bg-surface p-4 transition-colors hover:bg-surface-2"
+		class="group border-line bg-surface hover:bg-surface-2 flex items-center gap-4 rounded-md border p-4 transition-colors"
 	>
-		<span class="shrink-0 text-muted">{icon}</span>
+		<span class="text-muted shrink-0">{icon}</span>
 		<span class="min-w-0 flex-1">
-			<span class="font-medium text-fg">{title}</span>
-			<span class="block text-muted text-sm">{desc}</span>
+			<span class="text-fg font-medium">{title}</span>
+			<span class="text-muted block text-sm">{desc}</span>
 		</span>
 	</a>
 );
@@ -97,7 +97,7 @@ export const ProfilePage = ({
 		</Card>
 
 		<Card title="DAV client setup">
-			<p class="mb-4 text-muted text-sm">
+			<p class="text-muted mb-4 text-sm">
 				Point a CalDAV or CardDAV client at these URLs. If you sign in with SSO,
 				use an{" "}
 				<a href="/ui/profile/app-passwords" class="link">
@@ -154,7 +154,7 @@ export const ProfilePage = ({
 
 		{authSettingsUrl ? (
 			<Card title="Account settings">
-				<p class="mb-4 text-muted text-sm">
+				<p class="text-muted mb-4 text-sm">
 					Password, recovery email, and MFA are managed by your identity
 					provider.
 				</p>

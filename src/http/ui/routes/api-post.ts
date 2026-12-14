@@ -364,7 +364,7 @@ const matchFeedPostRoutes = (route: UiRoute) => {
 	if (!(seg2 && isUuid(seg2)) || seg4) {
 		return Option.none();
 	}
-	const feedId = seg2 as UuidString;
+	const feedId = seg2;
 	if (seg3 === "update") {
 		return Option.some(feedsUpdateHandler(req, ctx, feedId));
 	}

@@ -120,7 +120,7 @@ export const TrashPage = ({
 			subtitle="Deleted calendars, address books, events, and contacts. Restore them or delete them forever."
 		/>
 		<div class="space-y-3">
-			<h2 class="font-semibold text-fg text-sm">
+			<h2 class="text-fg text-sm font-semibold">
 				Calendars &amp; address books
 			</h2>
 			<Table
@@ -131,7 +131,7 @@ export const TrashPage = ({
 			/>
 		</div>
 		<div class="space-y-3">
-			<h2 class="font-semibold text-fg text-sm">Events &amp; contacts</h2>
+			<h2 class="text-fg text-sm font-semibold">Events &amp; contacts</h2>
 			<Table
 				columns={INSTANCE_COLUMNS}
 				rows={instances}

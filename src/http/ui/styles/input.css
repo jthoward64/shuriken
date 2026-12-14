@@ -1048,14 +1048,10 @@ html.js form:has(input[name="id"]:checked) [data-bulk-bar] {
 		color: rgb(var(--muted));
 		@apply text-xs;
 	}
-	/* The closed trigger shows the label alone; the description is picker-only.
-	   <selectedcontent> is part of the customizable-select markup and is simply
-	   newer than the linter's element list. */
-	/* biome-ignore lint/correctness/noUnknownTypeSelector: selectedcontent is a real HTML element (customizable select) */
+	/* The closed trigger shows the label alone; the description is picker-only */
 	selectedcontent .select-option-desc {
 		display: none;
 	}
-	/* biome-ignore lint/correctness/noUnknownTypeSelector: selectedcontent is a real HTML element (customizable select) */
 	selectedcontent .select-option-icon {
 		display: none;
 	}

@@ -209,7 +209,7 @@ const Section = ({
 	children: ComponentChildren;
 }): VNode => (
 	<section class="space-y-2">
-		<h2 class="font-semibold text-fg text-sm">{title}</h2>
+		<h2 class="text-fg text-sm font-semibold">{title}</h2>
 		{children}
 	</section>
 );
@@ -302,7 +302,7 @@ const TypedValueRow = ({
 	const { checked, other } = splitKnownTypes(value.types, options);
 	return (
 		<div
-			class="space-y-2 rounded-md border border-line p-3"
+			class="border-line space-y-2 rounded-md border p-3"
 			data-row-item
 			data-nojs-only={nojsOnly ? "" : undefined}
 		>
@@ -423,7 +423,7 @@ const AddressRow = ({
 	nojsOnly?: boolean;
 }): VNode => (
 	<div
-		class="grid grid-cols-1 gap-2 rounded-md border border-line p-3 md:grid-cols-2"
+		class="border-line grid grid-cols-1 gap-2 rounded-md border p-3 md:grid-cols-2"
 		data-row-item
 		data-nojs-only={nojsOnly ? "" : undefined}
 	>
@@ -1024,7 +1024,7 @@ export const ContactFormPage = ({
 
 				<section>
 					<details class="text-sm" open={form.otherProps.length > 0}>
-						<summary class="cursor-pointer font-semibold text-fg text-sm">
+						<summary class="text-fg cursor-pointer text-sm font-semibold">
 							Other fields ({form.otherProps.length})
 						</summary>
 						<p class="form-hint mt-1 mb-2">
@@ -1072,7 +1072,7 @@ export const ContactFormPage = ({
 						data-guard=""
 						class="card-pad space-y-2"
 					>
-						<h2 class="font-semibold text-danger text-sm">Danger zone</h2>
+						<h2 class="text-danger text-sm font-semibold">Danger zone</h2>
 						<Button type="submit" variant="danger">
 							Delete contact
 						</Button>

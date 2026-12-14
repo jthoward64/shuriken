@@ -33,10 +33,10 @@ export const ItemHeader = ({
 }): VNode => (
 	<div class="flex items-start gap-3">
 		<div class="min-w-0 flex-1">
-			<h2 class="break-words font-semibold text-fg text-lg">
+			<h2 class="text-fg text-lg font-semibold break-words">
 				{title || fallbackTitle}
 			</h2>
-			<p class="mt-0.5 flex items-center gap-1.5 text-muted text-xs">
+			<p class="text-muted mt-0.5 flex items-center gap-1.5 text-xs">
 				<Swatch color={calendar.color} />
 				{calendar.name}
 			</p>

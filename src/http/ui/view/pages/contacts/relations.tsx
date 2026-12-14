@@ -112,13 +112,13 @@ export const RelationList = ({
 			<li key={`${r.label}-${i}`} class="flex items-center gap-2">
 				<div class="min-w-0 flex-1">
 					{r.href !== undefined ? (
-						<a href={r.href} class="link break-words text-sm">
+						<a href={r.href} class="link text-sm break-words">
 							{r.label}
 						</a>
 					) : r.relation.target.kind === "email" ? (
 						<a
 							href={`mailto:${r.relation.target.address}`}
-							class="link break-words text-sm"
+							class="link text-sm break-words"
 						>
 							{r.label}
 						</a>
@@ -126,8 +126,8 @@ export const RelationList = ({
 						<span
 							class={
 								r.relation.target.kind === "contact"
-									? "break-words text-sm text-subtle"
-									: "break-words text-fg text-sm"
+									? "text-subtle text-sm break-words"
+									: "text-fg text-sm break-words"
 							}
 							// A contact reference we could not resolve is shown as the raw
 							// UID: honest about what is stored, and never a broken link.
@@ -141,7 +141,7 @@ export const RelationList = ({
 						</span>
 					)}
 					{r.relation.relation !== "" && (
-						<span class="ml-2 text-subtle text-xs">{r.relation.relation}</span>
+						<span class="text-subtle ml-2 text-xs">{r.relation.relation}</span>
 					)}
 				</div>
 				{r.relation.preferred ? (

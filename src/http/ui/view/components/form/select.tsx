@@ -29,9 +29,7 @@ import { cx } from "../cx.ts";
 // Module augmentation is the only way to teach JSX about a new intrinsic
 // element, and it has no form that avoids a namespace
 declare module "preact" {
-	// biome-ignore lint/style/useNamingConvention: JSX is preact's own namespace name
 	// biome-ignore lint/style/noNamespace: required shape for a JSX intrinsic-element augmentation
-	// biome-ignore lint/suspicious/noShadow: augmenting preact's JSX namespace means reusing its name
 	namespace JSX {
 		interface IntrinsicElements {
 			/** Clone of the selected <option>'s content, shown inside the trigger. */

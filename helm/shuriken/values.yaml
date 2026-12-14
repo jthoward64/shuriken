@@ -11,7 +11,7 @@
 
 image:
   repository: ghcr.io/jthoward64/shuriken
-  tag: ""           # defaults to .Chart.AppVersion when empty
+  tag: "" # defaults to .Chart.AppVersion when empty
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -157,7 +157,7 @@ config:
     # roles (normal | admin | super_admin). When both are set, the role is
     # re-applied on every login (highest-privilege match wins; no match → normal).
     oidcGroupsClaim: ""
-    oidcRoleMap: ""    # e.g. '{"shuriken-admins":"super_admin","staff":"admin"}'
+    oidcRoleMap: "" # e.g. '{"shuriken-admins":"super_admin","staff":"admin"}'
 
   # Who can search the user directory in the Share UI's "pick a user" picker.
   # admin_only (default) — only admin/super_admin can search; everyone else
@@ -222,7 +222,7 @@ config:
     defaultPasswordExistingSecret:
       name: ""
       key: SMTP_PASSWORD
-    defaultSecurity: starttls    # none | starttls | tls
+    defaultSecurity: starttls # none | starttls | tls
     # AES-GCM key used to encrypt per-user SMTP creds at rest. Required
     # when you want users to save their own credentials in the UI.
     credsKey: ""
@@ -308,7 +308,6 @@ ingress:
   #   - secretName: dav-tls
   #     hosts:
   #       - dav.example.com
-
 # ---------------------------------------------------------------------------
 # Gateway API HTTPRoute — the modern alternative to Ingress. Attaches to
 # one or more Gateways managed elsewhere in the cluster (Contour, Istio,
@@ -369,7 +368,6 @@ podDisruptionBudget:
   enabled: false
   minAvailable: 1
   # maxUnavailable: ""
-
 # ---------------------------------------------------------------------------
 # Probes hit /healthz — a public, dependency-free 200 served before auth. Do not
 # point these at /.well-known/{cal,card}dav: those 301-redirect to /dav/, and

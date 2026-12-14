@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Duration, Effect, Layer, ManagedRuntime, Option } from "effect";
+import { Duration, Effect, Layer, ManagedRuntime, Option, Order } from "effect";
 import { describe, expect, it } from "vitest";
 import { davScheduleMessage } from "#src/db/drizzle/schema/index.ts";
 import { runDbQuery } from "#src/db/query.ts";
@@ -74,7 +74,7 @@ const message = (
 
 const subjects = (
 	claimed: ReadonlyArray<{ readonly payload: { readonly subject: string } }>,
-) => claimed.map((m) => m.payload.subject).sort();
+) => claimed.map((m) => m.payload.subject).sort(Order.String);
 
 describe("SchedulingRepository outbox (integration)", () => {
 	it("claims a queued message once, leasing it until the lease runs out", async () => {

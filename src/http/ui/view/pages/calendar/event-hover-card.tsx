@@ -39,7 +39,7 @@ export const EventHoverCard = ({
 }): VNode => (
 	<>
 		<div class="flex items-start justify-between gap-3">
-			<h3 class="break-words font-semibold text-fg">
+			<h3 class="text-fg font-semibold break-words">
 				{detail.title || "Event"}
 			</h3>
 			<LinkButton
@@ -54,19 +54,19 @@ export const EventHoverCard = ({
 		</div>
 		{Option.match(detail.when, {
 			onNone: () => null,
-			onSome: (when) => <p class="mt-1 text-muted text-sm">{when}</p>,
+			onSome: (when) => <p class="text-muted mt-1 text-sm">{when}</p>,
 		})}
 		{Option.match(detail.recurrence, {
 			onNone: () => null,
 			onSome: (label) => <RecurrenceLine label={label} />,
 		})}
 		{detail.location !== "" && (
-			<p class="mt-2 break-words text-fg text-sm">
+			<p class="text-fg mt-2 text-sm break-words">
 				<Linkified text={detail.location} />
 			</p>
 		)}
 		{detail.description !== "" && (
-			<p class="mt-2 line-clamp-6 whitespace-pre-line break-words text-muted text-sm">
+			<p class="text-muted mt-2 line-clamp-6 text-sm break-words whitespace-pre-line">
 				<Linkified text={detail.description} />
 			</p>
 		)}

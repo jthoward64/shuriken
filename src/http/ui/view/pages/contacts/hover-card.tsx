@@ -58,11 +58,11 @@ export const ContactHoverCard = ({
 					src={photoSrc}
 					alt=""
 					loading="lazy"
-					class="size-12 shrink-0 rounded-full bg-surface-2 object-cover"
+					class="bg-surface-2 size-12 shrink-0 rounded-full object-cover"
 				/>
 			) : (
 				<span
-					class="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface-2 font-medium text-base text-muted"
+					class="bg-surface-2 text-muted flex size-12 shrink-0 items-center justify-center rounded-full text-base font-medium"
 					aria-hidden="true"
 				>
 					{(form.fn.trim().charAt(0) || "?").toUpperCase()}
@@ -70,7 +70,7 @@ export const ContactHoverCard = ({
 			)}
 			<div class="min-w-0 flex-1">
 				<div class="flex items-start justify-between gap-3">
-					<h3 class="truncate font-semibold text-fg">
+					<h3 class="text-fg truncate font-semibold">
 						{form.fn || "(no name)"}
 					</h3>
 					<LinkButton
@@ -84,9 +84,9 @@ export const ContactHoverCard = ({
 						<IconEdit class="size-4" />
 					</LinkButton>
 				</div>
-				{orgLine !== "" && <p class="truncate text-muted text-sm">{orgLine}</p>}
-				{email !== "" && <p class="mt-2 truncate text-fg text-sm">{email}</p>}
-				{tel !== "" && <p class="truncate text-fg text-sm">{tel}</p>}
+				{orgLine !== "" && <p class="text-muted truncate text-sm">{orgLine}</p>}
+				{email !== "" && <p class="text-fg mt-2 truncate text-sm">{email}</p>}
+				{tel !== "" && <p class="text-fg truncate text-sm">{tel}</p>}
 			</div>
 		</div>
 	);

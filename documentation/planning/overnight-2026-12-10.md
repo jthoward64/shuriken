@@ -13,6 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 - Verification: `deno task verify` is clean. `deno task test` passes 491 files / 1882 steps. litmus and python-caldav match their baselines. caldav-server-tester output is identical to the pre-session tree. The iMIP harness passes 73/73, the OpenCloud harness 27/27.
 
 Nothing is committed, and the git index is untouched. Each unit's diff is saved as a patch under `~/Projects/Scratch/shuriken/overnight-2026-12-10/`, each relative to the one before:
+
 - `00-baseline-step4.patch`: the uncommitted C0 step 4 that was already in the tree
 - `01-c0-steps5-6.patch`: `ObjectWriter`, UI onto it, inbound iMIP through scheduling, dispatch removed
 - `02-imip-and-fixes.patch`: everything found with the iMIP harness, the default-calendar and trash fixes, and the harness
@@ -23,13 +24,13 @@ Nothing is committed, and the git index is untouched. Each unit's diff is saved 
 
 ## Decisions for review
 
-| # | Decision | Why | Easy to reverse? |
-|-|-|-|-|
-| 1 | Scheduling still runs after the write commits, not inside the write transaction as C0's design says | Scheduling delivers into other users' calendars and patches statuses; holding the PUT transaction across all of that is long and cross-user. Outbox rows are still written by scheduling right after the commit. | Yes |
-| 2 | PUT omits `ETag` whenever the server changed what was sent (filled DTSTAMP, SCHEDULE-STATUS written by scheduling); the stored ETag always follows stored content | Resolves C0's open question. RFC 4791 §5.3.4: a server that modifies the stored data MUST NOT return an ETag. SabreDAV does the same; DAVx5 and Thunderbird re-fetch when it is missing. | Yes, `reportableEtag` in the writer |
-| 3 | Inbound iMIP REQUEST and CANCEL go through `SchedulingService.deliverIncoming`, like REPLY, instead of the event form | The form path was lossy (overrides, VTIMEZONEs and unknown properties dropped). A CANCEL now marks the copy `STATUS:CANCELLED` instead of deleting it, as on-server delivery does (RFC 6638 §4.1) | Yes |
-| 4 | The shared writer is `ObjectWriter` in `src/services/object-writer/` (not `CalObjectWriter`) and covers vCard too | DAV PUT stores vCards through the same steps; leaving them in `put.ts` would keep two write paths | Rename only |
-| 5 | Object removal moves the instance to the trash and keeps its content | The DAV delete dropped the component tree, so restoring a DAV-deleted object from the trash brought back an empty resource (reproduced with a test before the change) | Yes |
+| #   | Decision                                                                                                                                                          | Why                                                                                                                                                                                                              | Easy to reverse?                    |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| 1   | Scheduling still runs after the write commits, not inside the write transaction as C0's design says                                                               | Scheduling delivers into other users' calendars and patches statuses; holding the PUT transaction across all of that is long and cross-user. Outbox rows are still written by scheduling right after the commit. | Yes                                 |
+| 2   | PUT omits `ETag` whenever the server changed what was sent (filled DTSTAMP, SCHEDULE-STATUS written by scheduling); the stored ETag always follows stored content | Resolves C0's open question. RFC 4791 §5.3.4: a server that modifies the stored data MUST NOT return an ETag. SabreDAV does the same; DAVx5 and Thunderbird re-fetch when it is missing.                         | Yes, `reportableEtag` in the writer |
+| 3   | Inbound iMIP REQUEST and CANCEL go through `SchedulingService.deliverIncoming`, like REPLY, instead of the event form                                             | The form path was lossy (overrides, VTIMEZONEs and unknown properties dropped). A CANCEL now marks the copy `STATUS:CANCELLED` instead of deleting it, as on-server delivery does (RFC 6638 §4.1)                | Yes                                 |
+| 4   | The shared writer is `ObjectWriter` in `src/services/object-writer/` (not `CalObjectWriter`) and covers vCard too                                                 | DAV PUT stores vCards through the same steps; leaving them in `put.ts` would keep two write paths                                                                                                                | Rename only                         |
+| 5   | Object removal moves the instance to the trash and keeps its content                                                                                              | The DAV delete dropped the component tree, so restoring a DAV-deleted object from the trash brought back an empty resource (reproduced with a test before the change)                                            | Yes                                 |
 
 | 6 | Added `"pg": "npm:pg@^8.22.0"` to the import map | Needed for the floating-time fix below. Already in the lockfile as `@effect/sql-pg`'s dependency, so nothing new is downloaded or shipped; flagged because you asked to approve dependencies. The no-dependency alternative (rebuilding the wall time from the local `Date`) loses times in a DST gap | Yes |
 | 7 | Inbound REQUEST/CANCEL whose ORGANIZER differs from the recipient's existing copy is refused (LMTP 550) | Lets nobody but the event's organizer rewrite or cancel it; on-server senders always match | Yes, `fromCurrentOrganizer` in `auto-apply.ts` |
@@ -46,6 +47,7 @@ Also: the Schedule-Tag rule-2 test used to have the organizer set bob's PARTSTAT
 ## OpenCloud
 
 **What the research found** (source-checked; repos cloned under `~/Projects/Repos/opencloud-eu/`):
+
 - OpenCloud's new calendar and contacts web apps (`web/packages/web-app-appointments`, `web-app-contacts`, first commit 2026-12-03) do **not** use CalDAV/CardDAV or Radicale. They call OpenCloud's own REST `/groupware/` service, which speaks JMAP to Stalwart (`opencloud` branch `groupware`, `services/groupware`). Backing those apps would mean a JMAP Calendars/Contacts server, or a new non-JMAP supplier in their groupware service; that is a different project from shuriken.
 - Radicale serves only external DAV clients (Thunderbird, DAVx5, Apple). OpenCloud's proxy routes `/caldav/`, `/carddav/` and both `.well-known` paths to it with `X-Remote-User` = the OpenCloud user's UUID and `X-Script-Name` = the prefix (`opencloud-compose/config/opencloud/proxy.yaml`). Radicale auto-creates `def-calendar` and `def-addressbook` per user. The web UI only probes `/.well-known/caldav` and shows the URL on the account page.
 
@@ -54,6 +56,7 @@ Also: the Schedule-Tag rule-2 test used to have the organizer set bob's PARTSTAT
 To deploy it: in OpenCloud's `proxy.yaml`, point the four Radicale routes' `backend` at shuriken; on shuriken set `TRUSTED_PROXIES` to OpenCloud's address, `REMOTE_USER_HEADER=X-Remote-User`, `REMOTE_USER_AUTO_PROVISION=true`.
 
 **Limits of the prototype**
+
 - The proxy sends only the user's UUID, so a provisioned user's email is `<uuid>@remote-user.invalid`: their scheduling address and iMIP identity are not a real mailbox. Linking to OpenCloud's directory (Graph API or LDAP) by UUID would fix it.
 - Provisioning is serialized within one process; two replicas could still race on a user's first contact.
 - The OpenCloud account page tells users to log in with their username while shuriken sees the UUID; harmless, since the proxy authenticates, but the shuriken principal's slug is derived from the UUID.

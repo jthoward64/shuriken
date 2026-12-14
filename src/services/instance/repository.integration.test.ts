@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { eq } from "drizzle-orm";
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Order } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DatabaseClient } from "#src/db/client.ts";
 import {
@@ -545,7 +545,7 @@ describe("InstanceRepository.findMembers (integration)", () => {
 			layer,
 		);
 		expect(result.found.map((i) => i.id).sort()).toEqual(
-			[...result.expected].sort(),
+			[...result.expected].sort(Order.String),
 		);
 		expect(result.none).toEqual([]);
 	});

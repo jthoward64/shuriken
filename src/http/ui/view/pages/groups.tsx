@@ -42,7 +42,7 @@ const GROUP_COLUMNS: ReadonlyArray<Column<GroupListRow>> = [
 	{ header: "Name", cell: (g) => g.displayName },
 	{
 		header: "Slug",
-		cell: (g) => <span class="font-mono text-muted">{g.slug}</span>,
+		cell: (g) => <span class="text-muted font-mono">{g.slug}</span>,
 	},
 	{
 		header: "",
@@ -239,7 +239,7 @@ export const GroupEditPage = (props: GroupEditPageProps): VNode => {
 						/>
 					</Field>
 					<p class="text-muted text-sm">
-						<span class="font-medium text-fg">Slug:</span>{" "}
+						<span class="text-fg font-medium">Slug:</span>{" "}
 						<span class="font-mono">{props.slug}</span>
 					</p>
 					<Button type="submit" variant="primary">
@@ -305,7 +305,7 @@ export const GroupEditPage = (props: GroupEditPageProps): VNode => {
 						membership and act on its behalf.
 					</p>
 					{props.groupAdmins.length > 0 ? (
-						<ul class="divide-y divide-line">
+						<ul class="divide-line divide-y">
 							{props.groupAdmins.map((a) => (
 								<li
 									key={a.aceId}
@@ -338,7 +338,7 @@ export const GroupEditPage = (props: GroupEditPageProps): VNode => {
 						hx-post={grantAdmin}
 						hx-target="body"
 						hx-swap="outerHTML"
-						class="flex flex-wrap items-end gap-2 border-line border-t pt-4"
+						class="border-line flex flex-wrap items-end gap-2 border-t pt-4"
 					>
 						<Field for="adminSlug" label="Add admin (user slug)">
 							<TextInput
@@ -359,19 +359,19 @@ export const GroupEditPage = (props: GroupEditPageProps): VNode => {
 			<Card title="Members">
 				<div class="space-y-4">
 					{props.members.length > 0 ? (
-						<ul class="divide-y divide-line">
+						<ul class="divide-line divide-y">
 							{props.members.map((m) => (
 								<li
 									key={m.id}
 									class="flex items-center justify-between py-2 text-sm"
 								>
-									<span class="flex items-center gap-2 text-fg">
+									<span class="text-fg flex items-center gap-2">
 										{m.label}
 										{m.autoAssignedBy ? (
 											<Badge>Auto-assigned ({m.autoAssignedBy})</Badge>
 										) : null}
 									</span>
-									<span class="font-mono text-muted text-xs">{m.slug}</span>
+									<span class="text-muted font-mono text-xs">{m.slug}</span>
 								</li>
 							))}
 						</ul>

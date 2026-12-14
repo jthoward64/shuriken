@@ -13,11 +13,11 @@ ones not yet wired up, e.g. CalDAVTester):
 
 Currently wired up:
 
-| Suite | What it checks | Source |
-|---|---|---|
+| Suite                  | What it checks                                                                                               | Source                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `caldav-server-tester` | Modern CalDAV probe: calendars, events/todos/journals, RFC 4791 search, sync, free-busy, principal discovery | [python-caldav/caldav-server-tester](https://github.com/python-caldav/caldav-server-tester) |
-| `litmus` | Base WebDAV (RFC 4918): OPTIONS/PUT/GET/MKCOL/DELETE, COPY/MOVE, dead props | [webdav.org/neon/litmus](http://www.webdav.org/neon/litmus/) |
-| `python-caldav` | Real-client interop: the python-caldav library's functional suite | [python-caldav/caldav](https://github.com/python-caldav/caldav) |
+| `litmus`               | Base WebDAV (RFC 4918): OPTIONS/PUT/GET/MKCOL/DELETE, COPY/MOVE, dead props                                  | [webdav.org/neon/litmus](http://www.webdav.org/neon/litmus/)                                |
+| `python-caldav`        | Real-client interop: the python-caldav library's functional suite                                            | [python-caldav/caldav](https://github.com/python-caldav/caldav)                             |
 
 ## How it works
 
@@ -37,13 +37,13 @@ deterministic snapshot, and diffs it against a checked-in **baseline**.
 
 ### Baseline + expected-failures model
 
-The baseline (`<suite>/baseline.txt`) records the *current accepted* output,
+The baseline (`<suite>/baseline.txt`) records the _current accepted_ output,
 **including** failures for things shuriken doesn't implement (locks,
 versioning, nested generic collections, …). A run passes when its normalized
 output matches the baseline exactly. Any difference — a new pass, a new
 failure, a renamed test — is flagged as a regression for you to review and
 either fix or explicitly accept by refreshing the baseline. There is no
-separate "known failures" list to maintain: the baseline *is* the expected
+separate "known failures" list to maintain: the baseline _is_ the expected
 state.
 
 Output normalization strips non-deterministic noise (timestamps, durations,

@@ -1,8 +1,10 @@
 ---
+
 # SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
+
 # SPDX-License-Identifier: AGPL-3.0-or-later
-sidebar_position: 4
----
+
+## sidebar_position: 4
 
 # Authentication modes
 
@@ -14,7 +16,7 @@ request by the composite auth layer (`src/auth/layers/composite.ts`):
    never send this, so it's a no-op for them.
 3. **HTTP Basic auth** — for DAV clients and any browser fallback.
 
-OIDC is a separate layer that *establishes* a session (step 2) rather
+OIDC is a separate layer that _establishes_ a session (step 2) rather
 than being consulted directly in the composite chain.
 
 ## Single-user mode (`AUTO_LOGIN`)

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { Order } from "effect";
 import { describe, expect, it } from "vitest";
 import {
 	type DetectContact,
@@ -17,7 +18,7 @@ const contact = (
 ): DetectContact => ({ instanceId, fn, emails, phones });
 
 const ids = (groups: ReadonlyArray<ReadonlyArray<DetectContact>>) =>
-	groups.map((g) => g.map((c) => c.instanceId).sort());
+	groups.map((g) => g.map((c) => c.instanceId).sort(Order.String));
 
 describe("normalize", () => {
 	it("lowercases and trims email", () => {

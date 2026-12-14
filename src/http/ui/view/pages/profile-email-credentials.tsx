@@ -88,18 +88,18 @@ export const EmailCredentialsPage = ({
 			</div>
 			{activeFromAddress ? (
 				<p class="mt-3 text-sm">
-					<span class="font-medium text-fg">Outgoing From:</span>{" "}
-					<span class="font-mono text-muted">{activeFromAddress}</span>
+					<span class="text-fg font-medium">Outgoing From:</span>{" "}
+					<span class="text-muted font-mono">{activeFromAddress}</span>
 				</p>
 			) : null}
 			{!mailEnabled && (
-				<p class="mt-3 text-muted text-sm">
+				<p class="text-muted mt-3 text-sm">
 					Set <code class="font-mono">MAIL_ENABLED=true</code> in the server
 					config to enable outbound mail.
 				</p>
 			)}
 			{!credsKeyConfigured && (
-				<p class="mt-1 text-muted text-sm">
+				<p class="text-muted mt-1 text-sm">
 					<code class="font-mono">EMAIL_CREDS_KEY</code> is not set, so per-user
 					credentials cannot be saved.
 				</p>
@@ -107,7 +107,7 @@ export const EmailCredentialsPage = ({
 		</Card>
 
 		<Card title="Override with your own SMTP server">
-			<p class="mb-4 text-muted text-sm">
+			<p class="text-muted mb-4 text-sm">
 				If your provider gives you SMTP credentials, enter them here so mail
 				goes out as you.
 			</p>
@@ -196,7 +196,7 @@ export const EmailCredentialsPage = ({
 
 		{existing ? (
 			<Card title="Remove credentials">
-				<p class="mb-4 text-muted text-sm">
+				<p class="text-muted mb-4 text-sm">
 					Fall back to the server profile or default relay.
 				</p>
 				<form

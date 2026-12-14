@@ -75,7 +75,7 @@ const FEED_COLUMNS: ReadonlyArray<Column<FeedListRow>> = [
 		cell: (f) => (
 			<a
 				href={`/ui/feeds/${f.id}`}
-				class="font-medium text-fg hover:text-muted"
+				class="text-fg hover:text-muted font-medium"
 			>
 				{f.displayName}
 			</a>
@@ -93,7 +93,7 @@ const FEED_COLUMNS: ReadonlyArray<Column<FeedListRow>> = [
 					{f.enabled ? "enabled" : "disabled"}
 				</Badge>
 				{f.expiresAt ? (
-					<span class="ml-2 text-subtle text-xs">expires {f.expiresAt}</span>
+					<span class="text-subtle ml-2 text-xs">expires {f.expiresAt}</span>
 				) : null}
 			</>
 		),
@@ -418,7 +418,7 @@ export const FeedEditPage = ({
 
 		{calendars.some((c) => c.embedEnabled) && (
 			<Card class="space-y-3">
-				<h2 class="font-semibold text-fg text-sm">Embed snippet</h2>
+				<h2 class="text-fg text-sm font-semibold">Embed snippet</h2>
 				<p class="text-muted text-sm">
 					Paste this into any page to show a read-only calendar widget. No login
 					required — anyone with this URL can view it.
@@ -435,7 +435,7 @@ export const FeedEditPage = ({
 					<textarea
 						readOnly
 						rows={2}
-						class="block min-w-0 flex-1 select-all resize-none overflow-x-auto rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-fg text-xs"
+						class="border-line bg-surface-2 text-fg block min-w-0 flex-1 resize-none overflow-x-auto rounded-md border px-3 py-2 font-mono text-xs select-all"
 					>
 						{`<iframe src="${feed.embedWidgetUrl}" title="${feed.displayName || "Calendar"}" style="border:0;width:100%;height:600px" loading="lazy"></iframe>`}
 					</textarea>

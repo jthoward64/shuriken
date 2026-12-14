@@ -37,7 +37,7 @@ export const InstanceAclPage = ({
 		<Card>
 			<div class="space-y-2">
 				<p class="text-muted text-sm">
-					Resource slug: <span class="font-mono text-fg">{slug}</span>
+					Resource slug: <span class="text-fg font-mono">{slug}</span>
 				</p>
 				<p class="text-muted text-sm">
 					Parent calendar:{" "}

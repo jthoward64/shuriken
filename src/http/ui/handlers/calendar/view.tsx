@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** biome-ignore-all lint/style/noMagicNumbers: date/time component arithmetic */
-import { Effect, Option } from "effect";
+import { Effect, Option, Order } from "effect";
 import { AppConfigService } from "#src/config.ts";
 import { instantOf } from "#src/data/icalendar/occurrences.ts";
 import { UTC } from "#src/data/icalendar/resolve-floating.ts";
@@ -217,7 +217,7 @@ export const calendarViewHandler = (
 			month: yearMonth.toString(),
 			active: requestedActiveId,
 			explicitSelection,
-			visible: [...requestedVisible].sort(),
+			visible: [...requestedVisible].sort(Order.String),
 			collections: withSharing.map((c) => [
 				c.row.id,
 				c.row.synctoken,

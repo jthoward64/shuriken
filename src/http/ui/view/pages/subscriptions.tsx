@@ -52,9 +52,9 @@ const SyncStatus = ({ sub }: { sub: SubscriptionRow }) => {
 			<Badge tone={sub.lastSyncStatus === "failure" ? "danger" : "success"}>
 				{sub.lastSyncStatus}
 			</Badge>
-			<span class="ml-2 text-subtle text-xs">{sub.lastSyncAt}</span>
+			<span class="text-subtle ml-2 text-xs">{sub.lastSyncAt}</span>
 			{sub.lastSyncError ? (
-				<div class="mt-1 text-danger text-xs">{sub.lastSyncError}</div>
+				<div class="text-danger mt-1 text-xs">{sub.lastSyncError}</div>
 			) : null}
 		</div>
 	);
@@ -67,17 +67,17 @@ const SUBSCRIPTION_COLUMNS: ReadonlyArray<Column<SubscriptionRow>> = [
 			<span class="inline-flex items-center gap-2">
 				<span
 					class="inline-block size-3 shrink-0 rounded-full"
-					// biome-ignore lint/nursery/noInlineStyles: the swatch colour is per-subscription user data
+					// biome-ignore lint/style/noInlineStyles: the swatch colour is per-subscription user data
 					style={{ backgroundColor: sub.color ?? "rgb(var(--subtle))" }}
 				/>
-				<span class="font-medium text-fg">{sub.displayName}</span>
+				<span class="text-fg font-medium">{sub.displayName}</span>
 			</span>
 		),
 	},
 	{
 		header: "Source",
 		cell: (sub) => (
-			<span class="block max-w-md break-all font-mono text-muted text-xs">
+			<span class="text-muted block max-w-md font-mono text-xs break-all">
 				{sub.url}
 			</span>
 		),
@@ -230,13 +230,13 @@ export const SubscriptionsNewPage = ({
 
 			{!preset && (
 				<Card>
-					<h2 class="mb-3 font-semibold text-fg text-sm">Holiday presets</h2>
+					<h2 class="text-fg mb-3 text-sm font-semibold">Holiday presets</h2>
 					<ul class="grid gap-1 sm:grid-cols-2">
 						{presets.map((p) => (
 							<li key={p.id}>
 								<a
 									href={`/ui/subscriptions/new?preset=${p.id}`}
-									class="block rounded-md px-2 py-1.5 text-muted text-sm transition-colors hover:bg-surface-2 hover:text-fg"
+									class="text-muted hover:bg-surface-2 hover:text-fg block rounded-md px-2 py-1.5 text-sm transition-colors"
 								>
 									{p.displayName}
 								</a>
@@ -301,7 +301,7 @@ export const SubscriptionsNewPage = ({
 							type="color"
 							id={fieldId("color")}
 							name="color"
-							class="h-10 w-20 rounded-md border border-line-strong"
+							class="border-line-strong h-10 w-20 rounded-md border"
 						/>
 					</Field>
 					<Field for={fieldId("syncIntervalS")} label="Sync frequency">

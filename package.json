@@ -60,8 +60,8 @@
 		"timezones-ical-library": "^2.2.1"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.5.14",
-		"@catenarycloud/linteffect": "0.0.7",
+		"@biomejs/biome": "2.6.10",
+		"@catenarycloud/linteffect": "0.0.9",
 		"@effect/sql-pglite": "4.2.1",
 		"@electric-sql/pglite": "^0.5.3",
 		"@electric-sql/pglite-icu-full": "^0.1.0",

@@ -340,7 +340,9 @@ if (similar) {
 		if (candidate.left.path === candidate.right.path) {
 			continue;
 		}
-		const key = [candidate.left.path, candidate.right.path].sort().join("|");
+		const key = [candidate.left.path, candidate.right.path]
+			.sort((a, b) => a.localeCompare(b))
+			.join("|");
 		if (seen.has(key)) {
 			continue;
 		}

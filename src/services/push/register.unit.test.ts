@@ -173,6 +173,7 @@ describe("parsePushRegister", () => {
 
 describe("negotiateRegistration", () => {
 	it("downgrades infinity to depth 1 on a calendar (draft example 2)", () => {
+		// biome-ignore lint/plugin: an explicitly typed result constant, which the rule permits but does not recognise
 		const result: NegotiatedTriggers = Effect.runSync(
 			negotiateRegistration(
 				{ contentDepth: Option.some(-1), propertyDepth: Option.some(1) },
@@ -184,6 +185,7 @@ describe("negotiateRegistration", () => {
 	});
 
 	it("drops property updates on a home and keeps content updates", () => {
+		// biome-ignore lint/plugin: an explicitly typed result constant, which the rule permits but does not recognise
 		const result: NegotiatedTriggers = Effect.runSync(
 			negotiateRegistration(
 				{ contentDepth: Option.some(1), propertyDepth: Option.some(0) },
@@ -195,6 +197,7 @@ describe("negotiateRegistration", () => {
 	});
 
 	it("rejects when every requested trigger is unsupported (draft example 3)", () => {
+		// biome-ignore lint/plugin: an explicitly typed result constant, which the rule permits but does not recognise
 		const failure: PushRegisterRejected = Effect.runSync(
 			negotiateRegistration(
 				{ contentDepth: Option.none(), propertyDepth: Option.some(0) },

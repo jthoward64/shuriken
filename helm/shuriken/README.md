@@ -41,20 +41,20 @@ helm install shuriken ./helm/shuriken \
 
 Everything is documented inline in [values.yaml](./values.yaml). Highlights:
 
-| Key | What it does |
-| --- | --- |
-| `config.database.url` | Postgres connection string (rendered into the Secret) |
-| `config.auth.autoLogin` / `basicAuthEnabled` | Single-user and Basic-auth (DAV + app passwords) selection |
-| `config.auth.oidcEnabled` / `oidcIssuer` / `oidcClientId` / `oidcClientSecret` | OIDC single sign-on for the web UI (client secret → Secret) |
-| `config.auth.trustedProxies` | Trusted ingress IPs for `X-Forwarded-*` / SMTP headers (not an auth method; see note below) |
-| `config.mail.enabled` + `mail.*` | Outbound SMTP + iMIP LMTP |
-| `existingSecret.name` | Read env vars from an out-of-band Secret |
-| `migrations.enabled` | Run schema migrations as a Helm hook Job |
-| `ingress.enabled` / `ingress.hosts` | Expose via classic `networking.k8s.io/v1` Ingress |
-| `httpRoute.enabled` / `httpRoute.parentRefs` | Expose via Gateway API `HTTPRoute` (mutually exclusive with `ingress.enabled`) |
-| `autoscaling.enabled` | Horizontal Pod Autoscaler |
-| `networkPolicy.enabled` | Lock down traffic with NetworkPolicy |
-| `podSecurityContext` / `containerSecurityContext` | Pod / container hardening knobs |
+| Key                                                                            | What it does                                                                                |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `config.database.url`                                                          | Postgres connection string (rendered into the Secret)                                       |
+| `config.auth.autoLogin` / `basicAuthEnabled`                                   | Single-user and Basic-auth (DAV + app passwords) selection                                  |
+| `config.auth.oidcEnabled` / `oidcIssuer` / `oidcClientId` / `oidcClientSecret` | OIDC single sign-on for the web UI (client secret → Secret)                                 |
+| `config.auth.trustedProxies`                                                   | Trusted ingress IPs for `X-Forwarded-*` / SMTP headers (not an auth method; see note below) |
+| `config.mail.enabled` + `mail.*`                                               | Outbound SMTP + iMIP LMTP                                                                   |
+| `existingSecret.name`                                                          | Read env vars from an out-of-band Secret                                                    |
+| `migrations.enabled`                                                           | Run schema migrations as a Helm hook Job                                                    |
+| `ingress.enabled` / `ingress.hosts`                                            | Expose via classic `networking.k8s.io/v1` Ingress                                           |
+| `httpRoute.enabled` / `httpRoute.parentRefs`                                   | Expose via Gateway API `HTTPRoute` (mutually exclusive with `ingress.enabled`)              |
+| `autoscaling.enabled`                                                          | Horizontal Pod Autoscaler                                                                   |
+| `networkPolicy.enabled`                                                        | Lock down traffic with NetworkPolicy                                                        |
+| `podSecurityContext` / `containerSecurityContext`                              | Pod / container hardening knobs                                                             |
 
 Schema is validated by [values.schema.json](./values.schema.json) — bad
 values fail at `helm template` / `helm install` time.

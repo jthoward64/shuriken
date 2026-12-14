@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect } from "effect";
+import { Effect, Order } from "effect";
 import { describe, expect, it } from "vitest";
 import { DavError } from "#src/domain/errors.ts";
 import { CollectionId, InstanceId, PrincipalId } from "#src/domain/ids.ts";
@@ -585,8 +585,12 @@ describe("AclService.batchMemberPrivileges", () => {
 		expect(batch.get(instB)).not.toContain("DAV:write-content");
 
 		// Parity with calling currentUserPrivileges() per member.
-		expect([...(batch.get(instA) ?? [])].sort()).toEqual([...singleA].sort());
-		expect([...(batch.get(instB) ?? [])].sort()).toEqual([...singleB].sort());
+		expect([...(batch.get(instA) ?? [])].sort(Order.String)).toEqual(
+			[...singleA].sort(Order.String),
+		);
+		expect([...(batch.get(instB) ?? [])].sort(Order.String)).toEqual(
+			[...singleB].sort(Order.String),
+		);
 	});
 
 	it("returns an empty map for no members", async () => {

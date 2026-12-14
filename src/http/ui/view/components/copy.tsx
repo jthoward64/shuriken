@@ -60,7 +60,7 @@ export const CopyField = ({ label, value, hint }: CopyFieldProps): VNode => (
 	<div class="form-group">
 		<span class="form-label">{label}</span>
 		<div class="flex items-stretch gap-2">
-			<code class="block min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap rounded-md border border-line bg-surface-2 px-3 py-2 font-mono text-fg text-sm">
+			<code class="border-line bg-surface-2 text-fg block min-w-0 flex-1 overflow-x-auto rounded-md border px-3 py-2 font-mono text-sm whitespace-nowrap select-all">
 				{value}
 			</code>
 			<CopyButton value={value} label={label} />

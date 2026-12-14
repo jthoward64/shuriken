@@ -60,12 +60,12 @@ export const linkSegments = (text: string): ReadonlyArray<LinkSegment> => {
 /** Plain text with its URLs and email addresses as links; text is escaped by Preact, never parsed as HTML */
 export const Linkified = ({ text }: { readonly text: string }): VNode => {
 	// Segments are keyed by where they start in the text
+	const keyed: Array<{ readonly seg: LinkSegment; readonly at: number }> = [];
 	let offset = 0;
-	const keyed = linkSegments(text).map((seg) => {
-		const at = offset;
+	for (const seg of linkSegments(text)) {
+		keyed.push({ seg, at: offset });
 		offset += seg.text.length;
-		return { seg, at };
-	});
+	}
 	return (
 		<>
 			{keyed.map(({ seg, at }) =>

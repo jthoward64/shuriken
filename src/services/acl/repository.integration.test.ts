@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Effect, Layer, Option } from "effect";
+import { Effect, Layer, Option, Order } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 import type {
 	PrincipalType,
@@ -322,7 +322,7 @@ describe("AclRepository.getGrantedPrivileges (integration)", () => {
 			layer,
 		);
 
-		const sorted = [...result].sort();
+		const sorted = [...result].sort(Order.String);
 		expect(sorted).toEqual(["DAV:read", "DAV:write-content"]);
 	});
 });
@@ -713,7 +713,7 @@ describe("AclRepository.getAccess (integration)", () => {
 			}).pipe(Effect.orDie),
 			layer,
 		);
-		expect([...result].sort()).toEqual([
+		expect([...result].sort(Order.String)).toEqual([
 			"DAV:all",
 			"DAV:bind",
 			"DAV:read",
@@ -802,7 +802,7 @@ describe("AclRepository.getAccess (integration)", () => {
 			layer,
 		);
 		expect(result.role).toBe("super_admin");
-		expect([...result.privileges].sort()).toEqual([
+		expect([...result.privileges].sort(Order.String)).toEqual([
 			"DAV:all",
 			"DAV:bind",
 			"DAV:read",

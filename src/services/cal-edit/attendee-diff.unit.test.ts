@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Option } from "effect";
+import { Option, Order } from "effect";
 import { describe, expect, it } from "vitest";
 import { buildVeventComponent } from "#src/services/cal-edit/build-vevent.ts";
 import { parseVeventToForm } from "#src/services/cal-edit/parse-vevent.ts";
@@ -63,7 +63,7 @@ describe("attendee diff", () => {
 		const oldAddrs = extractAttendeeAddresses(oldVevent);
 		const newSet = new Set(["alice@x"]);
 		const removed = oldAddrs.filter((a) => !newSet.has(a.toLowerCase()));
-		expect(removed.sort()).toEqual(["bob@x", "carol@x"]);
+		expect(removed.sort(Order.String)).toEqual(["bob@x", "carol@x"]);
 	});
 
 	it("extractAttendeeAddresses tolerates an empty VEVENT", () => {

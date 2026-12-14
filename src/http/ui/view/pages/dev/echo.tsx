@@ -31,7 +31,7 @@ const Value = ({ children }: { children: string }): VNode =>
 	children === "" ? (
 		<span class="text-subtle italic">empty</span>
 	) : (
-		<code class="rounded bg-surface-2 px-1 text-xs">{children}</code>
+		<code class="bg-surface-2 rounded px-1 text-xs">{children}</code>
 	);
 
 const Line = ({
@@ -42,7 +42,7 @@ const Line = ({
 	children: preact.ComponentChildren;
 }): VNode => (
 	<div class="flex flex-wrap items-baseline gap-2 py-1">
-		<span class="w-40 shrink-0 font-medium text-muted text-xs">{field}</span>
+		<span class="text-muted w-40 shrink-0 text-xs font-medium">{field}</span>
 		<span class="text-fg text-sm">{children}</span>
 	</div>
 );
@@ -72,7 +72,7 @@ export const ComponentEchoPanel = ({
 			</Badge>
 		}
 	>
-		<div class="divide-y divide-line">
+		<div class="divide-line divide-y">
 			<Line field="categoriesCsv">
 				<TagList tags={data.tags} />
 			</Line>
@@ -101,7 +101,7 @@ export const ComponentEchoPanel = ({
 				{data.descriptionText === "" ? (
 					<span class="text-subtle italic">empty</span>
 				) : (
-					<pre class="whitespace-pre-wrap rounded bg-surface-2 p-2 text-xs">
+					<pre class="bg-surface-2 rounded p-2 text-xs whitespace-pre-wrap">
 						{data.descriptionText}
 					</pre>
 				)}
@@ -110,9 +110,9 @@ export const ComponentEchoPanel = ({
 
 		{data.descriptionHtml !== "" && (
 			<div class="space-y-1">
-				<p class="font-medium text-muted text-xs">Sanitized markup, rendered</p>
+				<p class="text-muted text-xs font-medium">Sanitized markup, rendered</p>
 				<div
-					class="rich-content rounded border border-line p-3 text-sm"
+					class="rich-content border-line rounded border p-3 text-sm"
 					dangerouslySetInnerHTML={{
 						// biome-ignore lint/style/useNamingConvention: preact's own prop name
 						__html: data.descriptionHtml,

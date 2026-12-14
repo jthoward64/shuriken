@@ -90,7 +90,7 @@ export const PaneSection = ({
 	readonly children: ComponentChildren;
 }): VNode => (
 	<section class="space-y-1.5">
-		<h3 class="font-semibold text-subtle text-xs uppercase tracking-wider">
+		<h3 class="text-subtle text-xs font-semibold tracking-wider uppercase">
 			{title}
 		</h3>
 		{children}
@@ -106,8 +106,8 @@ export const DetailRow = ({
 	readonly children: ComponentChildren;
 }): VNode => (
 	<div class="flex items-baseline justify-between gap-3">
-		<span class="shrink-0 text-muted text-sm">{label}</span>
-		<span class="min-w-0 break-words text-right text-fg text-sm">
+		<span class="text-muted shrink-0 text-sm">{label}</span>
+		<span class="text-fg min-w-0 text-right text-sm break-words">
 			{children}
 		</span>
 	</div>

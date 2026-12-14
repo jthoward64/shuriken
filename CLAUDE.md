@@ -23,7 +23,7 @@ A CalDAV/CardDAV server implementation in TypeScript.
 - **Module specifiers**: relative and `#src/*` imports must carry explicit `.ts` extensions. `#src/*` maps to `./src/*` through `package.json` `"imports"`.
 - **Scripts**: in `package.json`, run via `bun run <name>`: `start` (Bun, from source; loads `.env`), `dev` (builds the UI assets, then `scripts/dev.ts` rebuilds them and restarts the server on change), `build` (the AOT executable `dist/shuriken`), `bundle:node`/`start:node`, `test:unit` (`*.unit.test.ts`, no `.env`, no DB), `test:integration` (`*.integration.test.ts`, loads `.env`), `test:node:unit`/`test:node:integration` (the same on Node), `check` (`tsc`), `lint`/`format`/`fix` (Biome), `verify` (`check` + Biome `check` - run this before considering work done), `migrations:gen`/`migrations:run` (drizzle-kit), `db:reset`/`db:seed`, `studio` (drizzle-kit studio), `ui:css`/`ui:js`/`ui:compress`/`ui:assets` (UI asset build), `hooks` (installs the `.husky` git hooks path).
 - **Commands**: the server (`src/cli.ts`) applies pending migrations and then serves; `migrate` only applies them. Nobody migrates by hand: the container's default command does it.
-- **TypeScript**: TypeScript 7 (`tsc`, the native compiler), configured by `tsconfig.json`. Strict mode (plus `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`). No `any` ever. Use `unknown` and then narrow with runtime checks as needed. The only time `any` is allowed is internal to very small functions in order to satisfy *extremely* complex generics.
+- **TypeScript**: TypeScript 7 (`tsc`, the native compiler), configured by `tsconfig.json`. Strict mode (plus `noUncheckedIndexedAccess`, `noImplicitOverride`, `verbatimModuleSyntax`). No `any` ever. Use `unknown` and then narrow with runtime checks as needed. The only time `any` is allowed is internal to very small functions in order to satisfy _extremely_ complex generics.
 - **Biome**: Use Biome (`biome.jsonc`) for linting and formatting, pinned to 2.5.14 in `package.json`. Warnings, errors, and infos should all be fixed. Prefer using Biome's autofix features (`bun run fix`) where possible, but feel free to make manual adjustments as needed. Disabling or ignoring lint rules requires express approval from the user.
 
 ## Effect
@@ -34,14 +34,14 @@ All application logic must use [Effect](https://effect.website) (`effect` 4.2.1,
 - Write logic in small composable functions and effects.
 - Write wrappers for external APIs (HTTP, DB, file system) that return `Effect`.
 - Model errors as `Data.TaggedError` classes (e.g. `class NotFound extends Data.TaggedError("NotFound")<{ ... }> {}`); never use plain `{ _tag }` object literals or raw `Error` subclasses.
-- Use `Context.Service` (the v4 DI API) for dependency injection; never import service implementations directly in business logic. (`Effect.Service` and `Context.Tag` are not used in this codebase - some XML helper files even have a comment noting they're deliberately *not* an `Effect.Service`.)
+- Use `Context.Service` (the v4 DI API) for dependency injection; never import service implementations directly in business logic. (`Effect.Service` and `Context.Tag` are not used in this codebase - some XML helper files even have a comment noting they're deliberately _not_ an `Effect.Service`.)
 - Use `Layer` to compose and provide dependencies at the application boundary (see `src/layers.ts` for the top-level `AppLayer`).
 - Prefer `Schema` from `effect` for runtime validation and parsing at system boundaries (incoming requests, DB results). In practice most service/repository interfaces are still plain `Context.Service` shapes rather than `Schema`-derived — reach for `Schema` at true external boundaries (HTTP bodies, DB rows) rather than internal service contracts.
 - Use `Logger` from `effect` for structured logging; never `console.log` in application code.
 - Use `FiberRef` or `Span` to propagate request-scoped context (e.g. `requestId`) through the effect system for traceability. Current usage is narrow (`FiberRef` in `src/services/component/repository.live.ts` and `src/http/smtp-headers-ref.ts`; `withSpan` in a handful of files) — there is no single `requestId` `FiberRef` threaded through every request yet. Follow the rule for new code; don't treat existing narrow usage as the ceiling.
 - Use `Effect.gen` for complex effectful logic that would be unwieldy with manual chaining.
 - Use `@effect/platform` for filesystem, kv storage, paths, workers, etc.
-- Functions should *accept* and return Options or Results where appropriate, rather than nullable/undefined values or throwing errors. This keeps consistency in types (we don't have to convert to/from undefined/null/throw at every boundary) and forces handling of edge cases.
+- Functions should _accept_ and return Options or Results where appropriate, rather than nullable/undefined values or throwing errors. This keeps consistency in types (we don't have to convert to/from undefined/null/throw at every boundary) and forces handling of edge cases.
 - Do not directly access internal properties of Effect objects (e.g. `_tag`, `_A`, `_E`, `_R`); use effect's combinators and utilities to work with them instead. The internal structure of Effect is an implementation detail that may change, and relying on it can lead to brittle code.
 - When working with `Option`, always prefer combinators over manual `isSome`/`isNone` + `.value` access:
   - Transform the inner value: `Option.map(opt, f)` instead of `isSome(opt) ? f(opt.value) : Option.none()`
@@ -120,7 +120,7 @@ All runtime-specific APIs (`Bun.*`, `node:*` for sockets, file I/O, DNS, paths, 
 
 - ORM: **Drizzle**, via **`drizzle-orm/effect-postgres`** (`PgDrizzle.makeWithDefaults({ relations })`) layered over **`@effect/sql-pg`**'s `PgClient`, wired as an Effect `Layer`/`Context.Service` in `src/db/client.ts`. This superseded the older plain `drizzle-orm/postgres-js` + `drizzle({ client, schema })` construction — don't reintroduce that pattern. The relational API is driven by a `relations` object (`src/db/drizzle/relations.ts`), not a `schema` object.
   - `@effect/sql-pg` 4.x is its own client speaking Postgres' **binary** protocol (not node-postgres). It prepares and caches statements itself (`preparedStatementCacheSize`), and decodes `timestamp` to a `Date` carrying the wall time in UTC fields, `date` to text and `bytea` to `Uint8Array`. Types it has no codec for (our `dav_datetime` composite) and types whose decoded shape the schema does not read (`interval`) get codecs in `src/db/pg-types.ts`, registered on the client's `PgTypes.Registry`; the composite's OIDs are looked up at connect time.
-  - `PgClient` itself *is* used directly: the WebDAV-Push and iMIP outbox workers call `PgClient.listen` (via `src/db/listen.ts`), which Drizzle does not surface. Each LISTEN holds one pool connection for the process lifetime, and the pool is sized for them. `DatabaseClientLive` therefore requires `PgClient` rather than providing its own, so `src/layers.ts` can build one pool for both.
+  - `PgClient` itself _is_ used directly: the WebDAV-Push and iMIP outbox workers call `PgClient.listen` (via `src/db/listen.ts`), which Drizzle does not surface. Each LISTEN holds one pool connection for the process lifetime, and the pool is sized for them. `DatabaseClientLive` therefore requires `PgClient` rather than providing its own, so `src/layers.ts` can build one pool for both.
   - The `postgres` npm package is only used by `scripts/db-reset.ts`.
   - `runDbQuery` (`src/db/query.ts`) is the entry point for every Drizzle builder. `runDbRaw` is the escape hatch for statements Drizzle models as raw SQL (`db.execute`), which carry no `.toSQL()` — session settings and advisory locks.
   - The plain `postgres({ client, schema })` pattern does still show up in test setup (`src/testing/pglite.ts`, using PGlite for test migrations) — that's a test-only concern, not the production client shape.
@@ -155,7 +155,7 @@ All runtime-specific APIs (`Bun.*`, `node:*` for sockets, file I/O, DNS, paths, 
   DATE-TIME at its wall time. A NULL `dtstart_utc` therefore means the component
   has **no** DTSTART (a VTODO with only DUE, a VFREEBUSY without one), not that it
   was floating - do not reintroduce NULL for floating values, because the RRULE
-  bucket narrowing computes offsets *from* `dtstart_utc` and a NULL there makes the
+  bucket narrowing computes offsets _from_ `dtstart_utc` and a NULL there makes the
   whole clause NULL, silently dropping the series.
   It is only ever a **pre-filter superset** - the exact check happens in memory - so
   a non-UTC zone widens the scanned window (`zonePaddedRange` in
@@ -166,7 +166,7 @@ All runtime-specific APIs (`Bun.*`, `node:*` for sockets, file I/O, DNS, paths, 
   day. `build-vevent.ts` emits this shape whenever the form's end field is blank.
 - Outbound iMIP invitations are the one place floating values are anchored before
   leaving the server (`src/services/imip/build-message.ts`): a floating time would
-  otherwise be read as the *recipient's* local time.
+  otherwise be read as the _recipient's_ local time.
 - Store timestamps as timestamptz in the database; parse them back to Temporal objects at the DB boundary via custom codecs in `src/db/drizzle/schema/types.ts` (`timestampTz`, `timestampStr`). Note these codecs explicitly handle both `string` and `Date` driver values (`fromDriver(value: Date | string)`) — the underlying `@effect/sql-pg` driver does not guarantee raw-string-only delivery the way the old `drizzle-orm/postgres-js` "transparent parser" setup did, so don't assume the value is always a string without checking.
 
 ## XML
@@ -256,24 +256,29 @@ which is what DAVx5 speaks. `webdav-push` is advertised in the `DAV:` header.
 Top level: `src/` (app code), `documentation/rfcs/` (RFC/spec reference material only - see Documentation section), `scripts/` (CSS build, DB reset/seed), `docker/` + `helm/` (deployment), `external-test-suite/` (litmus, caldav-server-tester, python-caldav conformance suites run against a live server), `TODO.md` (planning notes). Entry points: `src/main.bun.ts`/`src/main.node.ts` (per-runtime, provide the `HttpListener`), `src/cli.ts` (commands: migrate, then serve), `src/server.ts` (`ServerLayer`: startup tasks and listeners), `src/startup.ts` (auth/startup tasks, e.g. first-boot admin password), `src/config.ts` (`AppConfigService`/`AppConfigLive`), `src/layers.ts` (top-level `AppLayer` composition).
 
 ### `src/http/` — HTTP edge and routing
+
 - `router.ts` — top-level dispatch to the DAV/UI/feed/metrics/timezones sub-routers; also `context.ts`, `cookie.ts`, `forwarded-url.ts`, `trusted-proxy.ts`, `status.ts`, `smtp-headers-*.ts` (shared HTTP utilities).
 - `src/http/dav/` — the WebDAV/CalDAV/CardDAV protocol engine. `router.ts` (dispatch + `parseDavPath`), `encode-segment.ts`; `methods/` has one file per HTTP verb (`propfind.ts`, `proppatch.ts`, `mkcol.ts`, `get.ts`, `delete.ts`, `copy.ts`/`copy-move.ts`, `move.ts`, `options.ts`, `acl.ts`, `instance-props.ts`) plus `report.ts` + `report/sync-collection.ts` (RFC 6578 sync-collection, calendar-query/addressbook-query); `methods/groups/` holds group-specific PROPFIND/PROPPATCH/MKCOL/member-put/member-delete; `xml/` holds the parser/builder (see XML section above), `clark.ts` (Clark-notation namespacing), `multistatus.ts`, `ns.ts`. Tests for this area live in `src/http/dav/__tests__/`.
 - `src/http/ui/` — the web UI (see Web UI section). `handlers/` — one subdir per feature (auth, calendar, contacts, collections, groups, feeds, instances, profile, subscriptions, tasks, trash, users); `api/` — JSON API endpoints mirroring the handlers (incl. `acl/`); `view/` — JSX/TSX templates, split into `components/` (reusable, with `form/` and `controls/` subfolders), `shell/` (`layout.tsx`, `nav.tsx`, `render.tsx`, `assets.tsx`) and `pages/`; `client/` — client-side JS bundled at build time (`calendar.client.ts`, `reorder.client.ts`, `compile.ts`); `css/`/`styles/`/`static/` — Tailwind + static assets; `page-cache/` — response caching.
 - `src/http/feed/`, `src/http/metrics/`, `src/http/timezones/` — small single-purpose routes (iCal feed export, Prometheus metrics, timezone data).
 
 ### `src/auth/` and related services — authentication
+
 - `src/auth/` — `service.ts`, `layers/basic.ts`, `layers/single-user.ts`, `layers/composite.ts` (the `CompositeAuthLayer`, see Auth section).
 - `src/services/oidc/` — `service.ts`/`service.live.ts`, `map-user.ts` (identity linking), `role-mapping.ts`, `error.ts`.
 - `src/services/session/` — session/token management: `token.ts`, `repository.ts`, `oidc-login-repository.ts`, `cleanup.live.ts`.
 
 ### `src/services/` — one directory per domain aggregate
+
 Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repository.live.ts` pattern. Notable ones beyond auth/session above:
+
 - `acl/` — WebDAV ACL (RFC 3744), incl. an `allow-all` permissive-mode implementation.
 - `scheduling/` and `imip/` — CalDAV Scheduling (RFC 6638) / iTIP: outbound message building and dispatch, inbound handling via an LMTP server (`imip/lmtp-server.ts`, `lmtp-protocol.ts`) for receiving iMIP mail, `event-hook.ts`.
 - `push/` — WebDAV-Push (see the WebDAV-Push section): `resource.ts`/`topic.ts`/`capabilities`, `register.ts`, `message.ts`, `drain.ts`, `delivery.ts` (with the `PushTransport` seam), `worker.live.ts`, `webpush/` (RFC 8291 encryption, RFC 8292 VAPID).
 - `principal`, `collection`, `entity`/`component`/`domain-entity` (generic CalDAV/CardDAV object storage), `cal-index`/`card-index` (query indexes), `card-merge`/`contact-merge`, `contact-cleanup`, `group`, `user`, `role`, `provisioning`, `share-link`, `app-password`, `email-credential`, `external-calendar`, `feed`, `birthday`, `bulk-job`, `tombstone`, `trash`, `mailer`, `timezone`, `instance`.
 
 ### Other top-level `src/` directories
+
 - `src/data/` — format codecs, protocol-agnostic: `icalendar/` (RFC 5545 + `recurrence/` RRULE engine, `freebusy.ts`, `timezone.ts`), `vcard/` (RFC 6350 + `vcard21.ts` legacy support), shared `component-tree.ts`, `content-line.ts`, `ir.ts` (intermediate representation), `etag.ts`, `base64url.ts`, `bytes.ts` (`CryptoBytes`, the `Uint8Array<ArrayBuffer>` shape Web Crypto requires), `http-date.ts` (IMF-fixdate, formatted and parsed on Temporal).
 - `src/db/` — see Database section: `client.ts`, `query.ts`, `transaction.ts`, `drizzle/schema/`, `drizzle/migrations/`, `drizzle/relations.ts`.
 - `src/domain/` — core domain types/errors: `errors.ts`, `ids.ts`, `calendar-color.ts`, `virtual-resources.ts`; `types/` (`calendar.ts`, `contact.ts`, `dav.ts`, `path.ts`, `collection-namespace.ts`, `strings.ts`).
@@ -314,7 +319,7 @@ Each generally follows a `service.ts`/`service.live.ts` + `repository.ts`/`repos
 ### Project structure
 
 - No barrel files (they encourage bad import practices and make it easy to accidentally create circular dependencies)
-  - Most `src/services/*/index.ts` files are *not* barrels despite the name — they double as Effect Layer-composition modules (pre-wired `*DomainLayer` constants) alongside re-exports, which is the intended pattern, not a violation.
+  - Most `src/services/*/index.ts` files are _not_ barrels despite the name — they double as Effect Layer-composition modules (pre-wired `*DomainLayer` constants) alongside re-exports, which is the intended pattern, not a violation.
   - `src/domain/types/index.ts` is a genuine pure re-export barrel with no Layer logic — this is a known violation of this rule; flag it to the user before assuming it should just be deleted, since callers may depend on the aggregated import path.
   - `src/db/drizzle/schema/index.ts` re-exports all schema files for Drizzle's schema-object wiring — this is required by Drizzle's API shape, not a violation.
 - Many small files over fewer large ones; keep well defined boundaries between modules and codebase areas
@@ -388,6 +393,7 @@ Don't justify code or explain why you wrote it, comments exist for the reader to
 
 - The project is licensed `AGPL-3.0-or-later` and follows the [REUSE](https://reuse.software) spec. `bun run reuse` runs `reuse lint` (installed via `mise.toml`); it must pass.
 - Every new file starts with this header, in the file's comment syntax, after any shebang:
+
   ```
   // SPDX-FileCopyrightText: 2026 Tag Howard <tag@jthoward.dev>
   // SPDX-License-Identifier: AGPL-3.0-or-later

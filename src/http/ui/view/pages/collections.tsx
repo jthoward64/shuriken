@@ -213,7 +213,7 @@ const CalendarOnlyFields = ({
 					id="color"
 					name="color"
 					value={calendarColor}
-					class="h-9 w-14 cursor-pointer rounded border border-line bg-surface-2 p-1"
+					class="border-line bg-surface-2 h-9 w-14 cursor-pointer rounded border p-1"
 				/>
 				<span class="text-muted text-xs">
 					Shown as the event colour in the calendar and in CalDAV clients.
@@ -350,14 +350,14 @@ export const CollectionEditPage = (props: CollectionEditPageProps): VNode => {
 						/>
 					) : null}
 					<p class="text-muted text-sm">
-						<span class="font-medium text-fg">Slug:</span>{" "}
+						<span class="text-fg font-medium">Slug:</span>{" "}
 						<span class="font-mono">{props.slug}</span>
-						<span class="ml-2 text-subtle text-xs">
+						<span class="text-subtle ml-2 text-xs">
 							(changing this breaks DAV client sync)
 						</span>
 					</p>
 					<p class="text-muted text-sm">
-						<span class="font-medium text-fg">Type:</span>{" "}
+						<span class="text-fg font-medium">Type:</span>{" "}
 						{props.collectionType}
 					</p>
 					<div class="flex items-center gap-3 pt-2">
@@ -372,7 +372,7 @@ export const CollectionEditPage = (props: CollectionEditPageProps): VNode => {
 					</div>
 				</form>
 				{popover && actions !== null && (
-					<div class="mt-4 flex items-center gap-3 border-line border-t pt-4">
+					<div class="border-line mt-4 flex items-center gap-3 border-t pt-4">
 						{actions}
 					</div>
 				)}

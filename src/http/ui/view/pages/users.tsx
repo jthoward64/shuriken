@@ -372,7 +372,7 @@ export const UserEditPage = (props: UserEditPageProps): VNode => {
 									key={g.id}
 									class="border-line border-b pb-3 last:border-0 last:pb-0"
 								>
-									<p class="mb-2 flex items-center gap-2 font-medium text-fg text-sm">
+									<p class="text-fg mb-2 flex items-center gap-2 text-sm font-medium">
 										{g.label}
 										{g.autoAssignedBy ? (
 											<Badge>Auto-assigned ({g.autoAssignedBy})</Badge>
@@ -400,12 +400,12 @@ export const UserEditPage = (props: UserEditPageProps): VNode => {
 									</form>
 								</div>
 							) : (
-								<div key={g.id} class="flex items-center gap-2 text-fg text-sm">
+								<div key={g.id} class="text-fg flex items-center gap-2 text-sm">
 									<span
 										class={
 											g.isMember
-												? "inline-block size-3 rounded-full bg-success"
-												: "inline-block size-3 rounded-full bg-surface-2"
+												? "bg-success inline-block size-3 rounded-full"
+												: "bg-surface-2 inline-block size-3 rounded-full"
 										}
 									/>
 									{g.label}
