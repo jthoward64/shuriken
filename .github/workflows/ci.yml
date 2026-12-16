@@ -90,7 +90,7 @@ jobs:
             }' > /tmp/expected-assets.txt
           cat /tmp/expected-assets.txt
           while read -r asset; do
-            grep -q "loaded client asset.*name: \"$asset\"" /tmp/boot.log \
+            grep -A1 'loaded client asset' /tmp/boot.log | grep -q "name: \"$asset\"" \
               || { echo "::error::compiled server never loaded $asset"; exit 1; }
           done < /tmp/expected-assets.txt
 
