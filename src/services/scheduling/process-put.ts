@@ -26,6 +26,7 @@ import {
 	extractOrganizerCalAddress,
 	extractSorUid,
 	isSor,
+	organizerScheduleAgent,
 } from "./itip-extract.ts";
 import { queueImip } from "./outbox.ts";
 import { patchScheduleStatuses, type ScheduleStatusPatch } from "./persist.ts";
@@ -385,7 +386,11 @@ export const processAfterPut = traced("SchedulingService.processAfterPut")(
 
 		if (role === "organizer") {
 			yield* processOrganizerPut(deps, ctx);
-		} else if (role === "attendee" && !opts.suppressReply) {
+		} else if (
+			role === "attendee" &&
+			!opts.suppressReply &&
+			organizerScheduleAgent(opts.doc) === "SERVER"
+		) {
 			yield* processAttendeePut(deps, ctx);
 		}
 

@@ -69,6 +69,19 @@ const readScheduleAgent = (
 	return agent === "NONE" ? "NONE" : "SERVER";
 };
 
+/** SCHEDULE-AGENT on the first ORGANIZER, which decides whether the server sends an attendee's replies (RFC 6638 §3.2.2) */
+export const organizerScheduleAgent = (
+	doc: IrDocument,
+): AttendeeInfo["scheduleAgent"] => {
+	for (const comp of schedulableComponents(doc)) {
+		const prop = comp.properties.find((p) => p.name === "ORGANIZER");
+		if (prop) {
+			return readScheduleAgent(prop.parameters);
+		}
+	}
+	return "SERVER";
+};
+
 /** Every distinct ATTENDEE across the document, first occurrence winning */
 export const extractAttendees = (
 	doc: IrDocument,

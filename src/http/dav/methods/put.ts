@@ -20,6 +20,7 @@ import {
 	type ResolvedDavPath,
 } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
+import { suppressesReply } from "#src/http/dav/schedule-reply.ts";
 import { HTTP_CREATED, HTTP_NO_CONTENT } from "#src/http/status.ts";
 import { traced } from "#src/observability/traced.ts";
 import { InstanceService } from "#src/services/instance/index.ts";
@@ -197,7 +198,7 @@ export const putHandler = (
 			actingPrincipalId: principal.principalId,
 			target,
 			doc,
-			suppressReply: req.headers.get("Schedule-Reply") === "no",
+			suppressReply: suppressesReply(req.headers),
 		});
 		return new Response(null, {
 			status: result.created ? HTTP_CREATED : HTTP_NO_CONTENT,

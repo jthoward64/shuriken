@@ -25,6 +25,7 @@ import {
 	extractOrganizerCalAddress,
 	extractSorUid,
 	isSor,
+	organizerScheduleAgent,
 } from "./itip-extract.ts";
 import { queueImip } from "./outbox.ts";
 import { actingCalAddress, determineRole } from "./principal-role.ts";
@@ -83,7 +84,7 @@ const cancelForAttendees = traced("SchedulingService.cancelForAttendees")(
 	},
 );
 
-/** Attendee DELETE with RSVP=TRUE: REPLY DECLINED to the organizer, through their Inbox or over iMIP */
+/** Attendee DELETE: REPLY DECLINED to the organizer, through their Inbox or over iMIP */
 const declineForAttendee = traced("SchedulingService.declineForAttendee")(
 	function* (deps: SchedulingDeps, ctx: DeleteContext) {
 		const myAddrOpt = yield* actingCalAddress(deps, ctx.actingPrincipalId);
@@ -91,10 +92,10 @@ const declineForAttendee = traced("SchedulingService.declineForAttendee")(
 			return;
 		}
 		const myAddr = myAddrOpt.value;
-		const attendeeInfo = extractAttendees(ctx.doc).find(
+		const isAttendee = extractAttendees(ctx.doc).some(
 			(a) => a.calAddress.toLowerCase() === myAddr.toLowerCase(),
 		);
-		if (!attendeeInfo?.rsvp) {
+		if (!isAttendee) {
 			return;
 		}
 		const replyDoc = buildItipReply(
@@ -174,7 +175,11 @@ export const processAfterDelete = traced(
 	};
 	if (role === "organizer") {
 		yield* cancelForAttendees(deps, ctx);
-	} else if (role === "attendee" && !opts.suppressReply) {
+	} else if (
+		role === "attendee" &&
+		!opts.suppressReply &&
+		organizerScheduleAgent(opts.doc) === "SERVER"
+	) {
 		yield* declineForAttendee(deps, ctx);
 	}
 });

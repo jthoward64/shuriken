@@ -16,6 +16,7 @@ import {
 import type { PrincipalId } from "#src/domain/ids.ts";
 import type { ResolvedDavPath } from "#src/domain/types/path.ts";
 import type { HttpRequestContext } from "#src/http/context.ts";
+import { suppressesReply } from "#src/http/dav/schedule-reply.ts";
 import { HTTP_NO_CONTENT } from "#src/http/status.ts";
 import { traced } from "#src/observability/traced.ts";
 import { AclService } from "#src/services/acl/index.ts";
@@ -134,7 +135,7 @@ const deleteInstanceResource = traced("dav.delete.instance")(function* (
 	yield* (yield* ObjectWriter).remove({
 		actingPrincipalId: principalId,
 		instance,
-		suppressReply: ctx.headers.get("Schedule-Reply") === "no",
+		suppressReply: suppressesReply(ctx.headers),
 	});
 	return new Response(null, { status: HTTP_NO_CONTENT });
 });
