@@ -66,10 +66,11 @@ jobs:
             sleep 0.1
           done
 
-          timeout 90 ./dist/shuriken > /tmp/boot.log 2>&1 || true
+          # `serve` skips the migrations, which would wait on the database before any asset loads
+          timeout 90 ./dist/shuriken serve > /tmp/boot.log 2>&1 || true
           cat /tmp/boot.log
           if grep -qE 'missing compiled|ENOENT' /tmp/boot.log; then
-            echo "::error::compiled server failed to resolve its UI assets"
+            echo "::error::compiled server could not find a file on disk; see the boot log above"
             exit 1
           fi
           # Assert positively that every asset loaded, so neither an early crash
